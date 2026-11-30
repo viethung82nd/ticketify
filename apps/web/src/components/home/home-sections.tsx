@@ -2,40 +2,85 @@ import { MovieStatus } from '@ticketify/shared';
 import { ArrowRight, MapPin } from 'lucide-react';
 import { Link } from 'react-router';
 import { BookingStepper } from '@/components/booking/booking-stepper';
-import { MovieGrid } from '@/components/catalog/movie-grid';
-import { SectionPanel } from '@/components/layout/section-panel';
+import { MovieCarousel } from '@/components/catalog/movie-carousel';
+import { type SectionAccent, SectionPanel } from '@/components/layout/section-panel';
 import { useMovies } from '@/features/catalog/use-catalog';
 
-/** First 8 NOW_SHOWING movies, newest release first (same order as /movies). */
-const NOW_SHOWING_QUERY = { status: MovieStatus.NOW_SHOWING, pageSize: 8 };
+/** "Xem tất cả" link to the movie list on one status tab. */
+function SeeAll({ status }: { status: MovieStatus }) {
+  return (
+    <Link
+      to={`/movies?status=${status}`}
+      className="flex items-center gap-1 rounded-lg text-sm font-semibold text-brand underline-offset-4 hover:underline"
+    >
+      Xem tất cả <ArrowRight className="size-4" aria-hidden />
+    </Link>
+  );
+}
 
-export function NowShowing() {
-  const { data, isPending, error, refetch } = useMovies(NOW_SHOWING_QUERY);
+/** One status as a carousel: the 12 newest releases, same order as /movies. */
+function StatusCarousel({
+  id,
+  status,
+  title,
+  description,
+  accent,
+  empty,
+}: {
+  id: string;
+  status: MovieStatus;
+  title: string;
+  description: string;
+  accent: SectionAccent;
+  empty: string;
+}) {
+  const { data, isPending, error, refetch } = useMovies({ status, pageSize: 12 });
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-16">
+    <div className="mx-auto max-w-7xl px-4 pt-10">
       <SectionPanel
-        id="dang-chieu"
-        title="Đang chiếu"
-        description="Phim mới nhất đang chiếu tại rạp — đặt vé ngay hôm nay."
-        action={
-          <Link
-            to={`/movies?status=${MovieStatus.NOW_SHOWING}`}
-            className="flex items-center gap-1 rounded-lg text-sm font-semibold text-brand underline-offset-4 hover:underline"
-          >
-            Xem tất cả <ArrowRight className="size-4" aria-hidden />
-          </Link>
-        }
+        id={id}
+        title={title}
+        description={description}
+        accent={accent}
+        action={<SeeAll status={status} />}
       >
-        <MovieGrid
+        <MovieCarousel
+          label={title}
           movies={data?.items}
           isPending={isPending}
           error={error}
           onRetry={() => void refetch()}
-          empty="Hiện chưa có phim đang chiếu. Hãy quay lại sau nhé."
+          empty={empty}
         />
       </SectionPanel>
     </div>
+  );
+}
+
+export function NowShowing() {
+  return (
+    <StatusCarousel
+      id="dang-chieu"
+      status={MovieStatus.NOW_SHOWING}
+      title="Đang chiếu"
+      description="Phim đang chiếu tại rạp — đặt vé ngay hôm nay."
+      accent="brand"
+      empty="Hiện chưa có phim đang chiếu. Hãy quay lại sau nhé."
+    />
+  );
+}
+
+export function ComingSoon() {
+  return (
+    <StatusCarousel
+      id="sap-chieu"
+      status={MovieStatus.COMING_SOON}
+      title="Sắp chiếu"
+      description="Phim sắp ra rạp — xem trước lịch khởi chiếu."
+      accent="rose"
+      empty="Chưa có phim nào sắp chiếu."
+    />
   );
 }
 
