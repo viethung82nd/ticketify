@@ -140,7 +140,7 @@ Phản hồi của create và của query **không** được kiểm chữ ký (
 5. Kiểm tra bằng một giao dịch nhỏ trước, đối chiếu `provider_transaction_id` với lịch sử giao dịch trên M4B.
 6. Hoàn tiền (đơn `NEEDS_REVIEW`, `Payment` `REFUND_REQUIRED`) **làm tay** trên M4B bằng `transId` (`provider_transaction_id`, hiện ở trang admin "Cần xử lý"). Không có API hoàn tiền trong dự án.
 
-## 10. Hành vi đã chốt (tự quyết, chờ duyệt — xem ROADMAP "Đã chốt")
+## 10. Hành vi đã chốt (Claude tự quyết, chủ dự án duyệt 01/12/2026 — xem ROADMAP "Đã chốt")
 
 - **Một lần thử MoMo đang mở cho mỗi đơn**: gọi lại khi `Payment` MoMo còn `PENDING` thì nhận lại đúng lần đó (`reused: true`, cùng `orderId`, cùng `payUrl`), không mở order MoMo thứ hai; các lần tạo MoMo của cùng đơn xếp hàng trên khóa `FOR NO KEY UPDATE` của dòng đơn. Một lần VNPay và một lần MoMo có thể cùng mở (khách đổi cổng); trả cả hai → lần sau `REFUND_REQUIRED` như VNPay.
 - **Timeout khi create**: lần thử giữ `PENDING`, `503 PAYMENT_PROVIDER_UNAVAILABLE`; lần bấm sau gửi lại **y nguyên** request (cùng `requestId`) — MoMo trả lời idempotent theo `requestId`, nên không bao giờ tạo order thứ hai.
