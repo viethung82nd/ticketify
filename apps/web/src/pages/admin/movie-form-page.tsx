@@ -5,6 +5,7 @@ import {
   CATALOG_LIMITS,
   CatalogErrorCode,
   createMovieRequestSchema,
+  type MovieImageKind,
   MovieStatus,
   slugSchema,
   type UpdateMovieRequest,
@@ -26,7 +27,7 @@ import { FormAlert } from '@/features/auth/auth-card';
 import { createMovie, updateMovie } from '@/features/catalog/catalog-api';
 import { catalogErrorMessage, errorCodeOf, errorFieldsOf } from '@/features/catalog/catalog-errors';
 import { AGE_RATING_LABELS, STATUS_LABELS } from '@/features/catalog/movie-labels';
-import { PosterUploader } from '@/features/catalog/poster-uploader';
+import { ImageUploader } from '@/features/catalog/image-uploader';
 import { catalogKeys, useAdminMovie, useGenres } from '@/features/catalog/use-catalog';
 
 /** Create schema + the slug, which only the edit form shows. */
@@ -36,6 +37,7 @@ type MovieFormValues = z.output<typeof movieFormSchema>;
 
 const FORM_FIELDS: FieldPath<MovieFormInput>[] = [
   'title',
+  'originalTitle',
   'slug',
   'synopsis',
   'duration',
@@ -44,6 +46,7 @@ const FORM_FIELDS: FieldPath<MovieFormInput>[] = [
   'releaseDate',
   'genreIds',
   'posterKey',
+  'backdropKey',
 ];
 const isFormField = (field: string): field is FieldPath<MovieFormInput> =>
   (FORM_FIELDS as string[]).includes(field);
@@ -53,14 +56,21 @@ const FIELD_OF_CODE: Partial<Record<string, FieldPath<MovieFormInput>>> = {
   [CatalogErrorCode.SLUG_TAKEN]: 'slug',
   [CatalogErrorCode.INVALID_GENRES]: 'genreIds',
   [CatalogErrorCode.POSTER_NOT_UPLOADED]: 'posterKey',
+  [CatalogErrorCode.BACKDROP_NOT_UPLOADED]: 'backdropKey',
 };
+
+/** Uploads in progress, by image; saving waits for all of them. */
+type Uploading = Record<MovieImageKind, boolean>;
 
 function MovieForm({ movie }: { movie?: AdminMovie }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const genres = useGenres();
   const [formError, setFormError] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState<Uploading>({ poster: false, backdrop: false });
+  const uploadingFor = (kind: MovieImageKind) => (busy: boolean) =>
+    setUploading((current) => ({ ...current, [kind]: busy }));
+  const anyUploading = uploading.poster || uploading.backdrop;
 
   const {
     register,
@@ -73,6 +83,7 @@ function MovieForm({ movie }: { movie?: AdminMovie }) {
     defaultValues: movie
       ? {
           title: movie.title,
+          originalTitle: movie.originalTitle ?? '',
           slug: movie.slug,
           synopsis: movie.synopsis ?? '',
           duration: movie.duration,
@@ -81,22 +92,35 @@ function MovieForm({ movie }: { movie?: AdminMovie }) {
           releaseDate: movie.releaseDate,
           genreIds: movie.genres.map((genre) => genre.id),
           posterKey: movie.posterKey,
+          backdropKey: movie.backdropKey,
         }
-      : { synopsis: '', status: MovieStatus.COMING_SOON, genreIds: [], posterKey: null },
+      : {
+          originalTitle: '',
+          synopsis: '',
+          status: MovieStatus.COMING_SOON,
+          genreIds: [],
+          posterKey: null,
+          backdropKey: null,
+        },
   });
 
   const onSubmit = async (values: MovieFormValues) => {
     setFormError(null);
-    const { slug, posterKey, ...fields } = values;
+    const { slug, posterKey, backdropKey, ...fields } = values;
     try {
       if (movie) {
         const body: UpdateMovieRequest = { ...fields };
-        // Only send what changed: an unchanged poster needs no storage round-trip.
+        // Only send what changed: an unchanged image needs no storage round-trip.
         if (slug !== undefined && slug !== movie.slug) body.slug = slug;
         if ((posterKey ?? null) !== movie.posterKey) body.posterKey = posterKey ?? null;
+        if ((backdropKey ?? null) !== movie.backdropKey) body.backdropKey = backdropKey ?? null;
         await updateMovie(movie.id, body);
       } else {
-        await createMovie({ ...fields, posterKey: posterKey ?? null });
+        await createMovie({
+          ...fields,
+          posterKey: posterKey ?? null,
+          backdropKey: backdropKey ?? null,
+        });
       }
       await queryClient.invalidateQueries({ queryKey: catalogKeys.all });
       await navigate('/admin/movies');
@@ -127,6 +151,13 @@ function MovieForm({ movie }: { movie?: AdminMovie }) {
         <FormAlert message={formError} />
         <FormField label="Tên phim" error={errors.title}>
           <Input maxLength={CATALOG_LIMITS.titleMax} {...register('title')} />
+        </FormField>
+        <FormField
+          label="Tên gốc"
+          error={errors.originalTitle}
+          hint="Không bắt buộc. Tên tiếng Anh hoặc tiếng gốc của phim nhập khẩu; khách có thể tìm theo tên này."
+        >
+          <Input maxLength={CATALOG_LIMITS.titleMax} {...register('originalTitle')} />
         </FormField>
         {movie && (
           <FormField
@@ -231,7 +262,7 @@ function MovieForm({ movie }: { movie?: AdminMovie }) {
         <div className="flex flex-wrap gap-3 pt-2">
           <Button
             type="submit"
-            disabled={isSubmitting || uploading}
+            disabled={isSubmitting || anyUploading}
             className="h-11 rounded-xl px-6 font-semibold"
           >
             {isSubmitting && <Loader2 className="animate-spin" aria-hidden />}
@@ -243,21 +274,40 @@ function MovieForm({ movie }: { movie?: AdminMovie }) {
         </div>
       </div>
 
-      <Controller
-        control={control}
-        name="posterKey"
-        render={({ field, fieldState }) => (
-          <PosterUploader
-            title={title}
-            value={field.value}
-            savedKey={movie?.posterKey ?? null}
-            savedUrl={movie?.posterUrl ?? null}
-            onChange={field.onChange}
-            onUploadingChange={setUploading}
-            error={fieldState.error?.message}
-          />
-        )}
-      />
+      <div className="space-y-8">
+        <Controller
+          control={control}
+          name="posterKey"
+          render={({ field, fieldState }) => (
+            <ImageUploader
+              kind="poster"
+              title={title}
+              value={field.value}
+              savedKey={movie?.posterKey ?? null}
+              savedUrl={movie?.posterUrl ?? null}
+              onChange={field.onChange}
+              onUploadingChange={uploadingFor('poster')}
+              error={fieldState.error?.message}
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name="backdropKey"
+          render={({ field, fieldState }) => (
+            <ImageUploader
+              kind="backdrop"
+              title={title}
+              value={field.value}
+              savedKey={movie?.backdropKey ?? null}
+              savedUrl={movie?.backdropUrl ?? null}
+              onChange={field.onChange}
+              onUploadingChange={uploadingFor('backdrop')}
+              error={fieldState.error?.message}
+            />
+          )}
+        />
+      </div>
     </form>
   );
 }
