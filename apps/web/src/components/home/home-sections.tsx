@@ -1,5 +1,5 @@
 import { MovieStatus } from '@ticketify/shared';
-import { ArrowRight, MapPin } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { BookingStepper } from '@/components/booking/booking-stepper';
 import { MovieCarousel } from '@/components/catalog/movie-carousel';
@@ -84,6 +84,13 @@ export function ComingSoon() {
   );
 }
 
+/** Facts about how Ticketify works (PLAN §1), not marketing numbers. */
+const FACTS = [
+  { value: '10 phút', label: 'Giữ ghế trong khi thanh toán' },
+  { value: '6 ghế', label: 'Tối đa cho mỗi đơn' },
+  { value: '0 vé trùng', label: 'Mỗi ghế chỉ bán một lần' },
+];
+
 export function HowItWorks() {
   return (
     <div className="mx-auto max-w-7xl px-4 pt-10">
@@ -91,7 +98,7 @@ export function HowItWorks() {
         id="rap"
         title="Đặt vé trong 4 bước"
         description="Một rạp, nhiều phòng chiếu. Ghế được giữ cho bạn trong lúc thanh toán."
-        accent="sky"
+        accent="emerald"
       >
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           <div className="space-y-6">
@@ -101,13 +108,14 @@ export function HowItWorks() {
               thanh toán qua VNPay và nhận vé có mã QR qua email.
             </p>
           </div>
-          <div className="flex items-start gap-3 rounded-xl border border-white/10 p-4">
-            <MapPin className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
-            <div className="space-y-1 text-sm">
-              <p className="font-semibold text-cream">Rạp Ticketify</p>
-              <p className="text-muted-foreground">Địa chỉ và lịch chiếu sẽ có ở giai đoạn 1.</p>
-            </div>
-          </div>
+          <dl className="grid grid-cols-3 gap-3 rounded-xl border border-white/10 p-4 lg:grid-cols-1">
+            {FACTS.map((fact) => (
+              <div key={fact.label} className="flex flex-col-reverse gap-0.5">
+                <dt className="text-xs text-muted-foreground sm:text-sm">{fact.label}</dt>
+                <dd className="text-xl font-bold text-cream sm:text-2xl">{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </SectionPanel>
     </div>
