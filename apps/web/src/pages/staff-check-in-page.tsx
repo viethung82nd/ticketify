@@ -12,6 +12,7 @@ import { useCallback, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuthStore } from '@/features/auth/auth-store';
+import { checkInFailureMessage } from '@/features/tickets/check-in-errors';
 import { checkInTicket } from '@/features/tickets/tickets-api';
 import { useQrScanner } from '@/features/tickets/use-qr-scanner';
 import { cinemaDate, cinemaTime } from '@/lib/cinema-time';
@@ -122,7 +123,8 @@ function Verdict({ response }: { response: CheckInResponse }) {
  * a phone screen is too dark, or the browser cannot use the camera at all.
  *
  * Every verdict comes back as HTTP 200, so there is one place to render and no error handling in
- * the happy path; only a network or permission problem becomes a message of its own.
+ * the happy path; only a network or permission problem, or too many typed codes that matched no
+ * ticket (429: the camera still works), becomes a message of its own.
  */
 export function StaffCheckInPage() {
   const user = useAuthStore((state) => state.user);
@@ -136,9 +138,9 @@ export function StaffCheckInPage() {
     setFailure(null);
     try {
       setResponse(await checkInTicket(body));
-    } catch {
+    } catch (error) {
       setResponse(null);
-      setFailure('Không gửi được yêu cầu soát vé. Kiểm tra kết nối rồi thử lại.');
+      setFailure(checkInFailureMessage(error));
     } finally {
       setBusy(false);
     }
