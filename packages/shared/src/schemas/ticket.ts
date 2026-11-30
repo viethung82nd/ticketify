@@ -87,5 +87,10 @@ export const TicketErrorCode = {
   BOOKING_NOT_CONFIRMED: 'BOOKING_NOT_CONFIRMED',
   /** Confirmed, but the worker has not uploaded the file yet: try again in a moment. */
   TICKET_PDF_NOT_READY: 'TICKET_PDF_NOT_READY',
+  /**
+   * Check-in: too many hand-typed codes that matched no ticket, per staff member and window
+   * (`details.retryAfterSeconds`). QR scans are never limited.
+   */
+  TOO_MANY_ATTEMPTS: 'TOO_MANY_ATTEMPTS',
 } as const;
 export type TicketErrorCode = (typeof TicketErrorCode)[keyof typeof TicketErrorCode];
