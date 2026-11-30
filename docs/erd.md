@@ -67,10 +67,12 @@ erDiagram
     movies {
         uuid id PK
         text title
+        text original_title "nullable, original-language title"
         text slug UK
         text synopsis "nullable, plot summary"
         int duration "minutes"
         text poster_key "nullable, object storage key"
+        text backdrop_key "nullable, object storage key"
         age_rating age_rating "P | K | T13 | T16 | T18 | C"
         date release_date
         movie_status status "COMING_SOON | NOW_SHOWING | ENDED"
