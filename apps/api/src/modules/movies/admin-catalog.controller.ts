@@ -141,6 +141,6 @@ export class AdminUploadsController {
       'this Content-Type and size, then send key as posterKey',
   })
   presignPoster(@Body() dto: PosterUploadDto): Promise<PosterUpload> {
-    return this.storage.presignPosterUpload(dto.contentType, dto.sizeBytes);
+    return this.storage.presignImageUpload('poster', dto.contentType, dto.sizeBytes);
   }
 }

@@ -153,7 +153,7 @@ export class MoviesService {
   // ─── Writes ───
 
   async create(dto: CreateMovieDto): Promise<AdminMovie> {
-    if (dto.posterKey) await this.storage.verifyPoster(dto.posterKey);
+    if (dto.posterKey) await this.storage.verifyImage('poster', dto.posterKey);
     const base = slugify(dto.title) || FALLBACK_SLUG;
 
     for (let attempt = 1; ; attempt++) {
@@ -193,7 +193,7 @@ export class MoviesService {
   }
 
   async update(id: string, dto: UpdateMovieDto): Promise<AdminMovie> {
-    if (dto.posterKey) await this.storage.verifyPoster(dto.posterKey);
+    if (dto.posterKey) await this.storage.verifyImage('poster', dto.posterKey);
 
     let result: { movie: MovieWithGenres; previousPosterKey: string | null };
     try {
@@ -311,10 +311,10 @@ export class MoviesService {
   }
 
   private async toView(movie: MovieWithGenres): Promise<MovieView> {
-    return toMovieView(movie, await this.storage.posterUrl(movie.posterKey));
+    return toMovieView(movie, await this.storage.imageUrl(movie.posterKey));
   }
 
   private async toAdminView(movie: MovieWithGenres): Promise<AdminMovie> {
-    return toAdminMovieView(movie, await this.storage.posterUrl(movie.posterKey));
+    return toAdminMovieView(movie, await this.storage.imageUrl(movie.posterKey));
   }
 }

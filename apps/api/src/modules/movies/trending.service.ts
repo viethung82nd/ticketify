@@ -75,7 +75,7 @@ export class TrendingService {
         items.map(async (item, index) => ({
           rank: index + 1,
           ticketsSold: item.ticketsSold,
-          movie: toMovieView(item.movie, await this.storage.posterUrl(item.movie.posterKey)),
+          movie: toMovieView(item.movie, await this.storage.imageUrl(item.movie.posterKey)),
         })),
       ),
     };

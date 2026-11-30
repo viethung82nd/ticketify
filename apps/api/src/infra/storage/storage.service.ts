@@ -3,11 +3,11 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   CATALOG_LIMITS,
   CatalogErrorCode,
-  isPosterKey,
+  imageContentTypeOfKey,
+  MOVIE_IMAGES,
+  type MovieImageKind,
   POSTER_CONTENT_TYPES,
-  POSTER_KEY_PREFIX,
   type PosterContentType,
-  posterContentTypeOfKey,
   type PosterUpload,
 } from '@ticketify/shared';
 import { apiException } from '../../common/errors/api-error';
@@ -20,19 +20,31 @@ const storageUnavailable = () =>
     'File storage is temporarily unavailable, please try again later',
   );
 
-const posterNotUploaded = (reason: string) =>
-  apiException(
-    HttpStatus.UNPROCESSABLE_ENTITY,
-    CatalogErrorCode.POSTER_NOT_UPLOADED,
-    'Poster has not been uploaded',
-    { field: 'posterKey', reason },
-  );
+/** The 422 for each image kind, pointing at the request field that holds the key. */
+const NOT_UPLOADED = {
+  poster: {
+    code: CatalogErrorCode.POSTER_NOT_UPLOADED,
+    message: 'Poster has not been uploaded',
+    field: 'posterKey',
+  },
+  backdrop: {
+    code: CatalogErrorCode.BACKDROP_NOT_UPLOADED,
+    message: 'Backdrop has not been uploaded',
+    field: 'backdropKey',
+  },
+} satisfies Record<MovieImageKind, { code: CatalogErrorCode; message: string; field: string }>;
+
+const notUploaded = (kind: MovieImageKind, reason: string) => {
+  const { code, message, field } = NOT_UPLOADED[kind];
+  return apiException(HttpStatus.UNPROCESSABLE_ENTITY, code, message, { field, reason });
+};
 
 /**
- * Poster files in object storage (PLAN §2: RustFS). Uploads go browser → storage directly:
- * 1. `presignPosterUpload` reserves a server-generated key and signs a short PUT for exactly
+ * Movie images (posters and backdrops) in object storage (PLAN §2: RustFS). Uploads go
+ * browser → storage directly:
+ * 1. `presignImageUpload` reserves a server-generated key and signs a short PUT for exactly
  *    that type and size;
- * 2. `verifyPoster` checks the object really landed before a movie may reference it.
+ * 2. `verifyImage` checks the object really landed before a movie may reference it.
  *
  * Storage outages surface as `503 STORAGE_UNAVAILABLE`, never as SDK details.
  */
@@ -43,11 +55,12 @@ export class StorageService {
   constructor(private readonly storage: ObjectStorage) {}
 
   /** Validation of type and size is done by the DTO; this only signs. */
-  async presignPosterUpload(
+  async presignImageUpload(
+    kind: MovieImageKind,
     contentType: PosterContentType,
     sizeBytes: number,
   ): Promise<PosterUpload> {
-    const key = `${POSTER_KEY_PREFIX}${randomUUID()}.${POSTER_CONTENT_TYPES[contentType]}`;
+    const key = `${MOVIE_IMAGES[kind].prefix}${randomUUID()}.${POSTER_CONTENT_TYPES[contentType]}`;
     const expiresIn = CATALOG_LIMITS.posterUploadTtlSeconds;
     const uploadUrl = await this.guard(() =>
       this.storage.presignUpload({
@@ -61,22 +74,22 @@ export class StorageService {
   }
 
   /**
-   * `422 POSTER_NOT_UPLOADED` unless `key` is a server-shaped poster key whose object exists
-   * with the type implied by its extension and an allowed size.
+   * `422 POSTER_NOT_UPLOADED` (or `BACKDROP_NOT_UPLOADED`) unless `key` is a server-shaped key
+   * of that kind whose object exists with the type implied by its extension and an allowed size.
    */
-  async verifyPoster(key: string): Promise<void> {
-    const expectedType = isPosterKey(key) ? posterContentTypeOfKey(key) : undefined;
-    if (!expectedType) throw posterNotUploaded('invalid_key');
+  async verifyImage(kind: MovieImageKind, key: string): Promise<void> {
+    const expectedType = imageContentTypeOfKey(kind, key);
+    if (!expectedType) throw notUploaded(kind, 'invalid_key');
 
     const head = await this.guard(() => this.storage.headObject(key));
-    if (!head) throw posterNotUploaded('missing');
-    if (head.contentType !== expectedType) throw posterNotUploaded('content_type');
+    if (!head) throw notUploaded(kind, 'missing');
+    if (head.contentType !== expectedType) throw notUploaded(kind, 'content_type');
     const size = head.contentLength ?? 0;
-    if (size < 1 || size > CATALOG_LIMITS.posterMaxBytes) throw posterNotUploaded('size');
+    if (size < 1 || size > MOVIE_IMAGES[kind].maxBytes) throw notUploaded(kind, 'size');
   }
 
-  /** Presigned GET for a poster, or `null` without one. */
-  posterUrl(key: string | null): Promise<string | null> {
+  /** Presigned GET for a poster or backdrop, or `null` without one. */
+  imageUrl(key: string | null): Promise<string | null> {
     if (!key) return Promise.resolve(null);
     return this.guard(() => this.storage.presignDownload(key, CATALOG_LIMITS.posterUrlTtlSeconds));
   }
