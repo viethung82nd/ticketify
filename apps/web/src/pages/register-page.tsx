@@ -33,7 +33,7 @@ export function RegisterPage() {
       await registerAccount(values);
       await navigate(from, { replace: true });
     } catch (error) {
-      setFormError(authErrorMessage(error));
+      setFormError(authErrorMessage(error, 'register'));
     }
   };
 

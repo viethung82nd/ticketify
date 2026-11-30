@@ -8,6 +8,7 @@ import { AuthService } from './auth.service';
 import { LoginRateLimiter } from './login-rate-limiter';
 import { PasswordHasher } from './password/password-hasher';
 import { RefreshCookie } from './refresh-cookie';
+import { RegisterRateLimiter } from './register-rate-limiter';
 import { AccessTokenIssuer } from './tokens/access-token.issuer';
 import { AccessTokenVerifier } from './tokens/access-token.verifier';
 import { RefreshTokenService } from './tokens/refresh-token.service';
@@ -23,6 +24,7 @@ import { RefreshTokenService } from './tokens/refresh-token.service';
     RefreshCookie,
     RateLimitService,
     LoginRateLimiter,
+    RegisterRateLimiter,
     // Global guards run in registration order: authenticate first, then check roles.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },

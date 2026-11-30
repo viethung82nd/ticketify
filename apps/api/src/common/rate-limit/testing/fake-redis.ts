@@ -1,9 +1,11 @@
+import { REFUND_SCRIPT } from '../rate-limit.service';
+
 type Reply = [Error | null, unknown];
 
 /**
  * In-memory stand-in for the ioredis calls RateLimitService makes:
- * `multi().incr().expire(…, 'NX').ttl().exec()` and `del()`. TTLs only move when a test sets them
- * or calls `elapse()`.
+ * `multi().incr().expire(…, 'NX').ttl().exec()`, `del()` and the refund script (`eval`). TTLs only
+ * move when a test sets them or calls `elapse()`.
  */
 export class FakeRedis {
   readonly values = new Map<string, number>();
@@ -37,6 +39,17 @@ export class FakeRedis {
       exec: (): Promise<Reply[]> => this.settle(() => ops.map((op): Reply => [null, op()])),
     };
     return chain;
+  }
+
+  /** Only knows `REFUND_SCRIPT`: decrements a key that exists, leaves a missing one alone. */
+  eval(script: string, _numKeys: 1, key: string): Promise<number> {
+    return this.settle(() => {
+      if (script !== REFUND_SCRIPT) throw new Error('FakeRedis only runs REFUND_SCRIPT');
+      const value = this.values.get(key);
+      if (value === undefined) return 0;
+      this.values.set(key, value - 1);
+      return value - 1;
+    });
   }
 
   del(key: string): Promise<number> {

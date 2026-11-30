@@ -1,8 +1,11 @@
 import { AuthErrorCode, tooManyAttemptsDetailsSchema } from '@ticketify/shared';
 import { apiErrorOf, isNetworkError } from '@/lib/api-error';
 
-/** Vietnamese message for an auth API failure, based on its error `code`. */
-export function authErrorMessage(error: unknown): string {
+/**
+ * Vietnamese message for an auth API failure, based on its error `code`. `action` says which form
+ * failed: both login and sign-up answer `429 TOO_MANY_ATTEMPTS`, for different reasons.
+ */
+export function authErrorMessage(error: unknown, action: 'login' | 'register' = 'login'): string {
   if (isNetworkError(error)) return 'Không kết nối được máy chủ. Vui lòng thử lại sau.';
 
   const apiError = apiErrorOf(error);
@@ -16,7 +19,9 @@ export function authErrorMessage(error: unknown): string {
       const minutes = details.success
         ? Math.max(1, Math.ceil(details.data.retryAfterSeconds / 60))
         : 15;
-      return `Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ${minutes} phút.`;
+      return action === 'register'
+        ? `Có quá nhiều lượt đăng ký từ mạng của bạn. Vui lòng thử lại sau ${minutes} phút.`
+        : `Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ${minutes} phút.`;
     }
     case 'VALIDATION_FAILED':
       return 'Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.';

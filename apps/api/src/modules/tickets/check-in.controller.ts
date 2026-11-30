@@ -5,6 +5,7 @@ import {
   ApiForbiddenResponse,
   ApiOkResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import { type CheckInResponse, Role } from '@ticketify/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -18,7 +19,8 @@ import { CheckInDto } from './dto/check-in.dto';
  *
  * Every verdict is HTTP 200 with a `result`, including `NOT_FOUND`: a device at the door wants an
  * answer to put on screen, and "this code does not exist" is as normal an answer as "welcome in".
- * A `400` is kept for a malformed request — neither a token nor a code, or both at once.
+ * A `400` is kept for a malformed request — neither a token nor a code, or both at once — and a
+ * `429` for a member of staff whose typed codes matched no ticket too often (QR scans still work).
  */
 @ApiTags('tickets')
 @ApiBearerAuth()
@@ -39,6 +41,11 @@ export class CheckInController {
     description: 'VALIDATION_FAILED: neither token nor code, both at once, or a bad showtimeId',
   })
   @ApiForbiddenResponse({ description: 'FORBIDDEN: not a STAFF or ADMIN account' })
+  @ApiTooManyRequestsResponse({
+    description:
+      'TOO_MANY_ATTEMPTS: too many typed codes matching no ticket for this staff member ' +
+      '(details.retryAfterSeconds). QR tokens are never limited',
+  })
   scan(@CurrentUser() staff: AuthUser, @Body() dto: CheckInDto): Promise<CheckInResponse> {
     if (Boolean(dto.token) === Boolean(dto.code)) {
       throw validationFailed([

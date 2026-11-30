@@ -33,11 +33,15 @@ export class AuthController {
   @HttpCode(HttpStatus.CREATED)
   @ApiCreatedResponse({ description: 'Account created and signed in; sets the refresh cookie' })
   @ApiConflictResponse({ description: 'EMAIL_TAKEN' })
+  @ApiTooManyRequestsResponse({
+    description: 'TOO_MANY_ATTEMPTS (sign-ups per client IP), details.retryAfterSeconds',
+  })
   async register(
     @Body() dto: RegisterDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthSession> {
-    const { session, refreshToken } = await this.auth.register(dto);
+    const { session, refreshToken } = await this.auth.register(dto, req.ip ?? 'unknown');
     this.cookie.set(res, refreshToken);
     return session;
   }

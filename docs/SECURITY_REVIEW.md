@@ -2,8 +2,9 @@
 
 Phạm vi: API NestJS (`apps/api`) và các dependency của monorepo. Rà bằng cách đọc code, chạy test
 hiện có và `pnpm audit`; không có kiểm thử xâm nhập từ bên ngoài. Kết quả: **không còn lỗ hổng mức
-high/critical** trong `pnpm audit`; đã thêm `helmet` (PLAN mục 11 có, code chưa có). Những việc
-còn mở ở cuối trang là **đề xuất**, chưa làm.
+high/critical** trong `pnpm audit`; đã thêm `helmet` (PLAN mục 11 có, code chưa có). Ba đề xuất ở
+cuối trang (rate limit đăng ký, giới hạn mã check-in nhập tay, `shadcn` sang dev) đã làm ngày
+30/11/2026; việc còn lại thuộc giai đoạn 7 (deploy).
 
 ## 1. IDOR: user chỉ xem/tải/thao tác được tài nguyên của mình
 
@@ -49,8 +50,8 @@ HMAC-SHA512, MoMo HMAC-SHA256, SePay HMAC-SHA256 trên raw body).
 | Socket.IO: tham gia phòng suất | `REALTIME_LIMITS.joinsMax` mỗi cửa sổ, tối đa `subscriptionsMax` phòng mỗi socket | |
 | IPN/webhook cổng thanh toán | Không giới hạn (đúng thiết kế) | Cổng gọi theo lịch riêng; request không chữ ký chỉ tốn một HMAC |
 | `POST /auth/refresh` | Không giới hạn | Token ngẫu nhiên 256 bit, không đoán được |
-| `POST /auth/register` | **Không giới hạn** | Xem đề xuất 1 |
-| Check-in nhập mã tay (nhân viên) | **Không giới hạn** | Dòng "Rate limit cho …" trong ROADMAP "Quyết định chờ": chủ dự án quyết, xem đề xuất 2 |
+| `POST /auth/register` | **Thêm 30/11/2026**: `REGISTER_RATE_LIMIT_MAX` (10) mỗi IP mỗi giờ (`REGISTER_RATE_LIMIT_WINDOW_SECONDS`) | Đếm trước khi băm argon2, kể cả `409 EMAIL_TAKEN` (cũng làm chậm việc dò email đã đăng ký); fail-open như login. Test: `auth/auth.int-spec.ts` › "register rate limit" |
+| Check-in nhập mã tay (nhân viên) | **Thêm 30/11/2026**: `CHECKIN_CODE_MISS_LIMIT_MAX` (10) mã **không khớp vé nào** mỗi nhân viên mỗi 15 phút | Lấy lượt trước khi tra cứu (burst song song không lọt), trả lại khi mã tìm thấy vé (mọi kết quả trừ `NOT_FOUND`): cửa soát vé đông mà mã đúng không bao giờ bị chậm. Quét QR (có chữ ký) không bị giới hạn, nên nhân viên bị chặn vẫn quét được. Test: `delivery/check-in.int-spec.ts` › "limit on typed codes…", `infra/rate-limit.int-spec.ts` |
 
 ## 4. `pnpm audit`
 
@@ -60,25 +61,27 @@ Trước 6.5: 2 high, 8 moderate, 1 low. Sau 6.5: **0 high, 0 critical**, 8 mode
 |---|---|---|---|
 | `multer` 2.4.0 | high (DoS khi `fileFilter` còn treo sau khi request bị hủy) | `@nestjs/platform-express` 12.2.0 ghim cứng | `overrides` → 2.5.0 (minor) |
 | `effect` 3.20.0 | high (ReDoS trong regex `Schema.TemplateLiteral`) | `@prisma/config` 7.10.1 ghim cứng | `overrides` → 3.22.5 (minor) |
-| `hono`, `@hono/node-server` (7 mục) | moderate/low | `shadcn` → `@modelcontextprotocol/sdk` | Không sửa: chỉ có trong CLI `shadcn` (thêm component lúc dev), không nằm trong bản build web hay API. Xem đề xuất 3 |
+| `hono`, `@hono/node-server` (7 mục) | moderate/low | `shadcn` → `@modelcontextprotocol/sdk` | Không có trong bản build web hay API. **30/11/2026**: `shadcn` chuyển sang `devDependencies`, `pnpm audit --prod` hết mọi mục |
 | `glob` (AbortSignal), `minimatch` (DoS) | moderate | `testcontainers`, `jest`, `eslint`, `shadcn` | Không sửa: công cụ dev/test, không chạy với dữ liệu từ ngoài |
 
 Hai `overrides` nằm trong `pnpm-workspace.yaml`, kèm ghi chú bỏ đi khi gói cha tự dùng bản đã vá.
-Không nâng major nào.
+Không nâng major nào. Ngày 30/11/2026: `pnpm audit` còn 8 moderate, 1 low, tất cả ở công cụ dev
+(`shadcn`, `testcontainers`, `jest`, `eslint`); `pnpm audit --prod`: **No known vulnerabilities**.
 
-## 5. Đề xuất (chưa làm, chủ dự án quyết)
+## 5. Đề xuất và quyết định
 
-1. **Rate limit cho `POST /auth/register`**: mỗi lần đăng ký chạy argon2 (tốn CPU) và tạo một
-   user; hiện không giới hạn nên một IP có thể làm nghẽn CPU hoặc tạo hàng loạt tài khoản. Đề xuất:
-   giới hạn theo IP như login (ví dụ 5 lần mỗi giờ), dùng lại `RateLimitService`, fail-open như
-   login; cần thêm biến môi trường nên để chủ dự án chốt con số.
-2. **Check-in nhập mã tay** (dòng "Rate limit cho …" trong "Quyết định chờ"): mã vé 12 ký tự trong
-   bảng 32 ký tự (khoảng 10¹⁸ giá trị) nên dò mù không thực tế, nhưng endpoint không giới hạn. Hai
-   hướng: (a) giới hạn theo **nhân viên** (ví dụ 60 lần mỗi phút, đủ cho cửa soát vé đông); (b) chỉ
-   giới hạn số lần **sai** liên tiếp theo nhân viên. Hướng (b) không làm chậm cửa soát vé khi mọi mã
-   đúng.
-3. **Chuyển `shadcn` sang `devDependencies`** của `apps/web`: nó là CLI, không được import trong
-   code; chuyển đi thì `pnpm audit --prod` không còn báo các mục `hono`.
+Chủ dự án giao Claude tự quyết các đề xuất 1–3 ngày 30/11/2026; cả ba đã làm.
+
+1. **Rate limit cho `POST /auth/register`**: đã thêm, theo IP, 10 lần mỗi giờ. Nơi nhiều người
+   dùng chung một IP (văn phòng, ký túc xá) có thể chạm giới hạn; khi đó tăng
+   `REGISTER_RATE_LIMIT_MAX`. Vượt giới hạn thì web báo "quá nhiều lượt đăng ký từ mạng của bạn"
+   kèm số phút chờ.
+2. **Check-in nhập mã tay**: chọn hướng (b), chỉ giới hạn mã **sai** theo nhân viên (10 mỗi 15
+   phút). Không chọn (a) vì giới hạn mọi lần nhập sẽ làm chậm cửa soát vé đông. Không reset bộ đếm
+   khi nhập đúng: reset thì chỉ cần xen một mã thật (dù đã dùng) giữa các lần dò là thoát giới hạn.
+   Đánh đổi: lượt đang xử lý cũng tính, nên một tài khoản gửi **cùng lúc** nhiều hơn 10 mã thì phần
+   dư nhận 429 dù đúng; người gõ tay không làm được vậy.
+3. **`shadcn` sang `devDependencies`**: đã chuyển; `pnpm audit --prod` không còn mục nào.
 4. Khi deploy (giai đoạn 7): đặt CSP cho trang web tĩnh ở Caddy (helmet chỉ bảo vệ response của
-   API), bật `TRUST_PROXY=1` sau Caddy để giới hạn theo IP dùng IP thật, và kiểm lại cookie
-   `Secure` qua HTTPS.
+   API), bật `TRUST_PROXY=1` sau Caddy để giới hạn theo IP dùng IP thật (nay gồm cả đăng ký), và
+   kiểm lại cookie `Secure` qua HTTPS.
