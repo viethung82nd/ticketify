@@ -16,6 +16,9 @@ import {
   type PosterUpload,
   type PosterUploadRequest,
   posterUploadSchema,
+  type TrendingMovies,
+  trendingMoviesSchema,
+  type TrendingQuery,
   type UpdateMovieRequest,
 } from '@ticketify/shared';
 import axios from 'axios';
@@ -37,6 +40,12 @@ function toParams(query: Partial<MovieListQuery>): Record<string, string | numbe
 export async function listMovies(query: Partial<MovieListQuery>): Promise<Page<Movie>> {
   const res = await apiClient.get<unknown>('/movies', { params: toParams(query) });
   return moviePageSchema.parse(res.data);
+}
+
+/** Movies ranked by tickets sold in the window, topped up with new releases. */
+export async function listTrendingMovies(query: TrendingQuery): Promise<TrendingMovies> {
+  const res = await apiClient.get<unknown>('/movies/trending', { params: query });
+  return trendingMoviesSchema.parse(res.data);
 }
 
 /** Safety stop: 100 pages × 50 is far more than one cinema ever shows. */
