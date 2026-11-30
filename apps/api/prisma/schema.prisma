@@ -200,20 +200,24 @@ model RefreshToken {
 // ───────────────────────────── Catalog ─────────────────────────────
 
 model Movie {
-  id          String      @id @default(uuid(7)) @db.Uuid
-  title       String
-  slug        String      @unique
+  id            String      @id @default(uuid(7)) @db.Uuid
+  title         String
+  /// Title in the original language (e.g. the English title of an imported film).
+  originalTitle String?     @map("original_title")
+  slug          String      @unique
   /// Plot summary shown on the movie page. Length is limited by the API (CATALOG_LIMITS).
-  synopsis    String?
+  synopsis      String?
   /// Running time in minutes.
-  duration    Int
+  duration      Int
   /// Object-storage key of the poster image.
-  posterKey   String?     @map("poster_key")
-  ageRating   AgeRating   @map("age_rating")
-  releaseDate DateTime    @map("release_date") @db.Date
-  status      MovieStatus @default(COMING_SOON)
-  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  posterKey     String?     @map("poster_key")
+  /// Object-storage key of the wide backdrop image shown behind the title.
+  backdropKey   String?     @map("backdrop_key")
+  ageRating     AgeRating   @map("age_rating")
+  releaseDate   DateTime    @map("release_date") @db.Date
+  status        MovieStatus @default(COMING_SOON)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   genres    MovieGenre[]
   showtimes Showtime[]
