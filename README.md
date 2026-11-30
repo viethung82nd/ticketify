@@ -87,6 +87,7 @@ pnpm test:integration
 - **Tìm kiếm không dấu** (`GET /movies?q=`): so khớp `lower(translate(title, …))` với chuỗi tìm kiếm đã bỏ dấu, không cần cột mới hay extension `unaccent`. Giới hạn:
   - chỉ bỏ dấu các chữ cái tiếng Việt ở phía database (tìm `nino` không ra `Niño`);
   - quét tuần tự, không dùng index. Đủ cho danh mục vài trăm phim của một rạp; nếu cần nhanh hơn thì thêm `unaccent` + index `pg_trgm` bằng migration.
+- **Top bán chạy** (`GET /movies/trending?window=day|week&limit=1..20`): xếp phim theo số vé của đơn `CONFIRMED` có `confirmed_at` trong 24 giờ hoặc 7 ngày gần nhất (bỏ vé `VOID` và phim `ENDED`), thiếu thì bù phim mới phát hành với `ticketsSold: 0`. Thứ hạng được cache trong Redis 60 giây (fail-open sang Postgres); slug `trending` được giữ chỗ cho route này.
 - Poster cũ bị xóa khi đổi poster hoặc xóa phim, sau khi transaction đã commit. Xóa lỗi chỉ ghi log cảnh báo, nên có thể còn object mồ côi trên storage (chưa có job dọn).
 
 ## Suất chiếu và lịch chiếu (API)

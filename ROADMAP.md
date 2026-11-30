@@ -252,6 +252,19 @@ Tài liệu này chia nhỏ mục 12 của [PLAN.md](PLAN.md) thành công việ
 
 ---
 
+## Làm mới giao diện (30/11/2026, giữa giai đoạn 6 và 7)
+
+Chủ dự án yêu cầu giao diện công khai theo kiểu trang danh mục phim (khung bo góc nền xanh than, băng chuyền poster, slider ảnh nền, top xếp hạng). Ảnh tham khảo chỉ dùng cho bố cục, không lấy tên, logo hay nội dung. Chủ dự án chốt: **giữ màu vàng thương hiệu, nền chuyển sang xanh than**; top xếp theo **số vé đã bán**; **có ảnh nền thật** (`Movie.backdropKey`). Mỗi mục một PR, merge khi CI xanh.
+
+- [x] **UI.1** Theme xanh than + `SectionPanel` (PR #51)
+- [x] **UI.2** Header: ô tìm kiếm thật, nhóm menu dạng viên thuốc + menu thể loại; 6 ô truy cập nhanh (PR #52)
+- [x] **UI.3** Thẻ poster có huy hiệu góc; băng chuyền Đang chiếu / Sắp chiếu (shadcn carousel, Embla) (PR #53)
+- [x] **UI.4** Slider "Phim mới nhất" (ảnh nền tạm là poster làm mờ) thay hero chữ (PR #54)
+- [x] **UI.5** `GET /movies/trending` (xếp theo vé đã bán, cache 60 s) + mục "Top bán chạy" có tab 7 ngày / 24 giờ
+- [ ] **UI.6** `Movie.backdropKey` + `originalTitle` (migration), admin tải ảnh nền, slider dùng ảnh nền thật khi có
+
+---
+
 ## Giai đoạn 7 — Deploy & tài liệu (tuần 22–24)
 
 ### Tuần 22: Hạ tầng
@@ -360,6 +373,10 @@ Dòng ghi **đã duyệt 22/11/2026**: Claude tự quyết khi làm task, rồi 
 | Rate limit `POST /auth/register` (6.5) | Claude quyết 30/11/2026 (chủ dự án giao): theo IP (`req.ip`, theo `TRUST_PROXY`), `REGISTER_RATE_LIMIT_MAX` 10 lần mỗi `REGISTER_RATE_LIMIT_WINDOW_SECONDS` 3600 giây, `RegisterRateLimiter` dùng lại `RateLimitService`. Đếm mọi lần vào service trước khi băm argon2, kể cả `409 EMAIL_TAKEN`; vượt thì `429 TOO_MANY_ATTEMPTS` + `retryAfterSeconds`; fail-open khi Redis lỗi như login. Nơi nhiều người dùng chung IP có thể cần tăng con số. Web báo riêng cho form đăng ký |
 | Giới hạn check-in nhập mã tay (6.5) | Claude quyết 30/11/2026 (chủ dự án giao), hướng (b) của [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md): chỉ mã nhập tay **không khớp vé nào** bị tính, theo nhân viên, `CHECKIN_CODE_MISS_LIMIT_MAX` 10 mỗi `CHECKIN_CODE_MISS_WINDOW_SECONDS` 900 giây. Lấy lượt trước khi tra cứu (burst song song không lọt), `RateLimitService.refund()` (Lua: chỉ giảm khi khóa còn) trả lại khi mã tìm thấy vé, bất kể kết quả. Không reset khi nhập đúng (xen một mã thật sẽ thoát giới hạn). Quét QR không bị giới hạn; vượt thì `429 TOO_MANY_ATTEMPTS` (`TicketErrorCode`), web nhắc quét QR. Đánh đổi: hơn 10 mã gửi **cùng lúc** từ một tài khoản thì phần dư bị 429 dù đúng |
 | `shadcn` là `devDependencies` (6.5) | Claude quyết 30/11/2026 (chủ dự án giao): CLI và file CSS Tailwind đọc lúc build, không có import lúc chạy. Cùng phiên bản; `pnpm audit --prod` hết mọi mục (trước đó 8 mục moderate/low đều qua `shadcn`) |
+| Giao diện công khai (UI refresh) | Chủ dự án chốt 30/11/2026: giữ vàng `#fcfc65` và chữ kem, nền và các lớp bề mặt chuyển sang xanh than (`--background` `#0e1220`, `--surface` `#151a2c`, `--surface-raised` `#1d2339`); mọi cặp chữ/nền ≥ 4,5:1, thấp nhất 5,9:1. Top xếp theo vé đã bán; có ảnh nền thật (UI.6) |
+| Cách xếp hạng `GET /movies/trending` (UI.5) | Claude quyết 30/11/2026, **chờ duyệt**: cửa sổ trượt (`day` = 24 giờ, `week` = 7 ngày, mặc định `week`) theo `bookings.confirmed_at`, không theo ngày lịch của rạp (đầu ngày danh sách không bị trống). Đếm vé của đơn `CONFIRMED`, bỏ vé `VOID`, vé đã check-in vẫn tính; bỏ phim `ENDED`. Hòa thì phim phát hành mới hơn, rồi theo tên. Thiếu thì bù phim mới phát hành với `ticketsSold` 0. `limit` 1–20, mặc định 10 |
+| Cache top bán chạy (UI.5) | Claude quyết 30/11/2026, **chờ duyệt**: chỉ cache thứ hạng (id + số vé, top 20) theo cửa sổ trong Redis 60 giây; thông tin phim và URL poster đọc mới mỗi lần, nên đổi tên hiện ngay và phim vừa `ENDED` rơi khỏi danh sách dù đang cache. Fail-open sang Postgres khi Redis lỗi hoặc quá 500 ms |
+| Slug dành riêng `trending` (UI.5) | Claude quyết 30/11/2026, **chờ duyệt**: route `/movies/trending` khai báo trước `/movies/:slug`, nên không phim nào được slug `trending`: tạo phim tên "Trending" ra `trending-2`, admin tự đặt slug `trending` bị `409 SLUG_TAKEN` |
 | `showtime_seats` gần như không có HOT update (6.3) | Claude quyết 30/11/2026 (chủ dự án giao): **không đổi gì** lúc này. Đo trên DB tải: 278 999 UPDATE, 339 HOT, vì giữ/nhả ghế đổi `booking_id` có index. Hậu quả đo được nhỏ (sơ đồ ghế suất hot sau khoảng 25 lần chạy: 81 trang heap thay vì 17, vẫn 0,44 ms). Giữ index `showtime_seats_booking_id_idx` (dùng khi nhả ghế theo đơn); không chỉnh autovacuum riêng khi chưa có số đo production. Xem lại khi deploy (giai đoạn 7) bằng `pg_stat_user_tables` (`n_tup_hot_upd`, `n_dead_tup`) |
 
 ## Quyết định chờ
