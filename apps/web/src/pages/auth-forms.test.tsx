@@ -140,17 +140,27 @@ describe('Register form', () => {
     expect(JSON.stringify(sent)).not.toContain('phone');
   });
 
-  it('an email already registered: an alert, nothing else changes', async () => {
-    registerMock.mockRejectedValue(apiError(409, AuthErrorCode.EMAIL_TAKEN));
-    const { user } = renderAt('/register');
+  it.each([
+    [
+      'an email already registered',
+      apiError(409, AuthErrorCode.EMAIL_TAKEN),
+      'Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác.',
+    ],
+    [
+      'too many sign-ups from one network',
+      apiError(429, AuthErrorCode.TOO_MANY_ATTEMPTS, { retryAfterSeconds: 3000 }),
+      'Có quá nhiều lượt đăng ký từ mạng của bạn. Vui lòng thử lại sau 50 phút.',
+    ],
+  ])('%s: an alert, the visitor stays on the page', async (_label, error, message) => {
+    registerMock.mockRejectedValue(error);
+    const { router, user } = renderAt('/register');
 
     await user.type(field('Họ và tên'), 'Nguyễn Văn An');
     await user.type(field('Email'), 'an@example.com');
     await user.type(field('Mật khẩu'), 'mat-khau-dai');
     await user.click(screen.getByRole('button', { name: 'Đăng ký' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(router.state.location.pathname).toBe('/register');
   });
 });
