@@ -23,7 +23,7 @@ export function MoviePoster({
   return (
     <div
       className={cn(
-        'relative aspect-[2/3] overflow-hidden rounded-xl bg-gradient-to-b from-[#2a2a2a] to-[#1a1a1a]',
+        'relative aspect-[2/3] overflow-hidden rounded-xl bg-gradient-to-b from-secondary to-surface',
         className,
       )}
     >

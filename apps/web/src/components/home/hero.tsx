@@ -14,9 +14,9 @@ const FACTS = [
 export function Hero() {
   return (
     <section className="relative isolate overflow-hidden px-4 pt-20 pb-16 sm:pt-28">
-      {/* Glow: dark green + faint yellow behind the title. No photography. */}
+      {/* Glow: navy blue + faint yellow behind the title. No photography. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute -top-40 left-1/2 h-[520px] w-[880px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(46_92_52/0.55),transparent)] blur-2xl" />
+        <div className="absolute -top-40 left-1/2 h-[520px] w-[880px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(56_82_170/0.5),transparent)] blur-2xl" />
         <div className="absolute top-24 left-[58%] h-[260px] w-[420px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(252_252_101/0.14),transparent)] blur-2xl" />
         <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-background" />
       </div>

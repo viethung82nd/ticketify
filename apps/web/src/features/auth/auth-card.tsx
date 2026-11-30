@@ -16,7 +16,7 @@ export function AuthCard({
   return (
     <section className="relative isolate px-4 py-14 sm:py-20">
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-32 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(46_92_52/0.45),transparent)] blur-2xl" />
+        <div className="absolute -top-32 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(56_82_170/0.4),transparent)] blur-2xl" />
       </div>
       <div className="mx-auto w-full max-w-md rounded-3xl border border-white/10 bg-surface p-6 shadow-2xl sm:p-8">
         <div className="mb-7 space-y-2 text-center">

@@ -17,6 +17,7 @@
   --color-brand-foreground: var(--brand-foreground);
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
+  --color-sunken: var(--sunken);
   --color-cream: var(--cream);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -59,18 +60,21 @@
 }
 
 /*
- * Ticketify dark theme, styled after the Figma reference (values estimated from the overview
- * image, not exported tokens). Text colours are chosen for WCAG AA on --background/--surface.
+ * Ticketify dark theme: the brand yellow and cream text on navy surfaces (UI refresh, 30/11/2026).
+ * Every text colour keeps WCAG AA (≥ 4.5:1) on every surface below; the lowest pair is
+ * --muted-foreground on --secondary at 5.9:1.
  */
 :root {
   color-scheme: dark;
   --brand: #fcfc65;
   --brand-foreground: #0b0b0b;
   --cream: #fcfce8;
-  --surface: #141414;
-  --surface-raised: #1c1c1c;
+  /* Darkest navy: header and footer bars. */
+  --sunken: #0a0d18;
+  --surface: #151a2c;
+  --surface-raised: #1d2339;
 
-  --background: #0b0b0b;
+  --background: #0e1220;
   --foreground: var(--cream);
   --card: var(--surface);
   --card-foreground: var(--cream);
@@ -78,11 +82,11 @@
   --popover-foreground: var(--cream);
   --primary: var(--brand);
   --primary-foreground: var(--brand-foreground);
-  --secondary: #242424;
+  --secondary: #262d47;
   --secondary-foreground: var(--cream);
-  --muted: #1c1c1c;
-  --muted-foreground: #a8a8a0;
-  --accent: #242424;
+  --muted: #1d2339;
+  --muted-foreground: #a3aac4;
+  --accent: #262d47;
   --accent-foreground: var(--cream);
   --destructive: #ff8a7a;
   --border: rgb(255 255 255 / 10%);
@@ -98,10 +102,22 @@
   --sidebar-foreground: var(--cream);
   --sidebar-primary: var(--brand);
   --sidebar-primary-foreground: var(--brand-foreground);
-  --sidebar-accent: #242424;
+  --sidebar-accent: #262d47;
   --sidebar-accent-foreground: var(--cream);
   --sidebar-border: rgb(255 255 255 / 10%);
   --sidebar-ring: var(--brand);
+}
+
+/* Section titles: the brand yellow fading into a warmer gold. */
+@utility text-gradient-brand {
+  background-image: linear-gradient(90deg, var(--brand), #f5c451);
+  background-clip: text;
+  color: transparent;
+  /* High-contrast mode drops background images: fall back to plain system text. */
+  @media (forced-colors: active) {
+    background-image: none;
+    color: CanvasText;
+  }
 }
 
 @layer base {
