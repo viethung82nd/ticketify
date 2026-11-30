@@ -16,6 +16,13 @@ const REDIS_TIMEOUT_MS = 1_000;
 const ALLOW: RateLimitResult = { allowed: true, count: 0, retryAfterSeconds: 0 };
 
 /**
+ * Takes one hit back, but only from a window that still exists: a plain `DECR` on a key that
+ * expired in between would create a counter of -1 with no TTL.
+ */
+export const REFUND_SCRIPT =
+  "if redis.call('EXISTS', KEYS[1]) == 1 then return redis.call('DECR', KEYS[1]) end return 0";
+
+/**
  * Fixed-window counters in Redis: `INCR` + `EXPIRE … NX` (+ `TTL`) in one MULTI.
  *
  * `EXPIRE NX` only sets a TTL when the key has none, so the window starts at the first hit
@@ -51,6 +58,19 @@ export class RateLimitService {
     } catch (error) {
       this.logger.warn(`Rate limit skipped (fail-open) for ${key}: ${messageOf(error)}`);
       return ALLOW;
+    }
+  }
+
+  /**
+   * Gives back one hit of the current window, for limits that only count failures: the hit is
+   * taken up front (so a burst cannot slip past the limit) and refunded once the request
+   * turns out not to be one. Best effort, like `hit`.
+   */
+  async refund(key: string): Promise<void> {
+    try {
+      await withTimeout(this.redis.eval(REFUND_SCRIPT, 1, key));
+    } catch (error) {
+      this.logger.warn(`Rate limit refund failed for ${key}: ${messageOf(error)}`);
     }
   }
 

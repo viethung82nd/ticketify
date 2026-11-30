@@ -58,6 +58,27 @@ describe('RateLimitService', () => {
     await expect(service.hit('k', 1, 60)).resolves.toMatchObject({ allowed: true, count: 1 });
   });
 
+  it('refund() gives one hit back, so only the hits kept count toward the limit', async () => {
+    await service.hit('k', 1, 60);
+    await service.refund('k');
+
+    await expect(service.hit('k', 1, 60)).resolves.toMatchObject({ allowed: true, count: 1 });
+    expect(redis.ttls.get('k')).toBe(60);
+  });
+
+  it('refund() leaves an expired window alone instead of going below zero', async () => {
+    await service.refund('k');
+
+    expect(redis.values.has('k')).toBe(false);
+  });
+
+  it('refund() only logs when Redis errors', async () => {
+    redis.mode = 'error';
+
+    await expect(service.refund('k')).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('refund failed for k'));
+  });
+
   it('fails open and logs a warning when Redis errors', async () => {
     redis.mode = 'error';
 
