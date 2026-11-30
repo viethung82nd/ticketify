@@ -1,47 +1,34 @@
-import { Role } from '@ticketify/shared';
-import { LogIn, LogOut, Menu, Search, UserRound, X } from 'lucide-react';
+import { LogIn, LogOut, Menu, UserRound, X } from 'lucide-react';
 import { useState } from 'react';
-import { Link, NavLink } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Logo } from '@/components/brand/logo';
 import { logout } from '@/features/auth/auth-api';
-import { NotificationBell } from '@/features/notifications/notification-bell';
 import { useAuthStore } from '@/features/auth/auth-store';
+import { useGenres } from '@/features/catalog/use-catalog';
+import { NotificationBell } from '@/features/notifications/notification-bell';
 import { cn } from '@/lib/utils';
+import { GenreMenu } from './genre-menu';
+import { HeaderSearch } from './header-search';
+import { isGenreMenuActive, navItemsFor } from './nav-items';
 
-interface NavItem {
-  to: string;
-  label: string;
-}
-
-const PUBLIC_NAV: NavItem[] = [{ to: '/movies', label: 'Phim' }];
-
-function useNavItems(): NavItem[] {
-  const role = useAuthStore((state) => state.user?.role);
-  const items = [...PUBLIC_NAV];
-  if (role) items.push({ to: '/me/bookings', label: 'Vé của tôi' });
-  if (role === Role.STAFF || role === Role.ADMIN) items.push({ to: '/staff', label: 'Soát vé' });
-  if (role === Role.ADMIN) items.push({ to: '/admin/movies', label: 'Quản trị' });
-  return items;
-}
-
-/** "Rạp" has no page yet: shown disabled so the nav matches the design. */
-function CinemasSoon() {
-  return (
-    <span
-      aria-disabled="true"
-      title="Sắp có"
-      className="cursor-not-allowed rounded-full px-3 py-2 text-sm text-muted-foreground/70"
-    >
-      Rạp <span className="sr-only">(sắp có)</span>
-    </span>
-  );
-}
-
-const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+/** Pill links: the page on screen is yellow-tinted, like a selected tab. */
+const pillClass = (active: boolean) =>
   cn(
-    'rounded-full px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-cream',
-    isActive && 'text-cream',
+    'rounded-xl px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-colors',
+    active
+      ? 'bg-brand/15 text-brand ring-1 ring-brand/40'
+      : 'text-cream/85 hover:bg-white/5 hover:text-cream',
   );
+
+function useNav() {
+  const role = useAuthStore((state) => state.user?.role);
+  const { pathname, search } = useLocation();
+  const params = new URLSearchParams(search);
+  return {
+    items: navItemsFor(role).map((item) => ({ ...item, active: item.isActive(pathname, params) })),
+    genresActive: isGenreMenuActive(pathname, params),
+  };
+}
 
 /** Right-hand side: guest links or the signed-in user's name + logout. */
 function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
@@ -63,7 +50,7 @@ function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
       <div className="flex min-w-0 items-center gap-3">
         <span className="flex min-w-0 items-center gap-2 text-sm text-cream">
           <UserRound className="size-4 shrink-0 text-brand" aria-hidden />
-          <span className="truncate" title={user.email}>
+          <span className="max-w-40 truncate" title={user.email}>
             {user.fullName}
           </span>
         </span>
@@ -102,54 +89,48 @@ function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export function SiteHeader() {
-  const navItems = useNavItems();
+  const { items, genresActive } = useNav();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <header className="sticky top-0 z-40 px-4 pt-4">
-      {/* Desktop: two dark pills, like the reference design. */}
-      <div className="mx-auto hidden max-w-6xl gap-3 md:flex">
-        <div className="flex h-14 flex-1 items-center gap-8 rounded-2xl border border-white/10 bg-sunken/80 px-6 backdrop-blur">
-          <Link to="/" aria-label="Ticketify – trang chủ">
-            <Logo />
-          </Link>
-          <nav aria-label="Điều hướng chính" className="flex items-center gap-2">
-            {navItems.map((item) => (
-              <NavLink key={item.to} to={item.to} className={navLinkClass}>
-                {item.label}
-              </NavLink>
-            ))}
-            <CinemasSoon />
-          </nav>
-        </div>
-        <div className="flex h-14 items-center gap-3 rounded-2xl border border-white/10 bg-sunken/80 px-4 backdrop-blur">
-          <Link
-            to="/movies"
-            aria-label="Tìm phim"
-            className="rounded-full p-2 text-cream transition-colors hover:text-brand"
-          >
-            <Search className="size-5" aria-hidden />
-          </Link>
-          <NotificationBell />
-          <span className="h-6 w-px bg-white/15" aria-hidden />
-          <AuthActions />
-        </div>
-      </div>
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-sunken/85 backdrop-blur">
+      <div className="mx-auto flex h-18 max-w-7xl items-center gap-4 px-4">
+        <Link to="/" aria-label="Ticketify – trang chủ" onClick={closeMenu} className="shrink-0">
+          <Logo />
+        </Link>
 
-      {/* Mobile: one pill + disclosure menu. */}
-      <div className="md:hidden">
-        <div className="flex h-14 items-center justify-between rounded-2xl border border-white/10 bg-sunken/85 px-4 backdrop-blur">
-          <Link to="/" aria-label="Ticketify – trang chủ" onClick={closeMenu}>
-            <Logo />
-          </Link>
+        {/* Wide screens: the whole nav in one row of pills. */}
+        <nav
+          aria-label="Điều hướng chính"
+          className="hidden items-center gap-1 rounded-2xl border border-white/10 bg-surface/60 p-1 xl:flex"
+        >
+          {items.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              aria-current={item.active ? 'page' : undefined}
+              className={pillClass(item.active)}
+            >
+              {item.label}
+            </Link>
+          ))}
+          <GenreMenu triggerClassName={pillClass(genresActive)} />
+        </nav>
+
+        <div className="ml-auto flex min-w-0 items-center gap-2">
+          <HeaderSearch className="hidden w-52 sm:flex 2xl:w-64" />
+          <NotificationBell />
+          <div className="hidden xl:block">
+            <AuthActions />
+          </div>
           <button
             type="button"
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
             aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
             onClick={() => setMenuOpen((open) => !open)}
-            className="rounded-full p-2 text-cream"
+            className="rounded-xl p-2 text-cream xl:hidden"
           >
             {menuOpen ? (
               <X className="size-5" aria-hidden />
@@ -158,26 +139,59 @@ export function SiteHeader() {
             )}
           </button>
         </div>
-        {menuOpen && (
-          <div
-            id="mobile-menu"
-            className="mt-2 space-y-3 rounded-2xl border border-white/10 bg-surface p-4 shadow-xl"
-          >
-            <nav aria-label="Điều hướng chính" className="flex flex-col">
-              {navItems.map((item) => (
-                <NavLink key={item.to} to={item.to} onClick={closeMenu} className={navLinkClass}>
+      </div>
+
+      {/* Narrower screens: a disclosure panel with the same links. */}
+      {menuOpen && (
+        <div id="mobile-menu" className="border-t border-white/10 bg-surface xl:hidden">
+          <div className="mx-auto max-w-7xl space-y-4 px-4 py-4">
+            <HeaderSearch onSearch={closeMenu} className="sm:hidden" />
+            <nav aria-label="Điều hướng chính" className="flex flex-wrap gap-1">
+              {items.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={closeMenu}
+                  aria-current={item.active ? 'page' : undefined}
+                  className={pillClass(item.active)}
+                >
                   {item.label}
-                </NavLink>
+                </Link>
               ))}
-              <CinemasSoon />
             </nav>
-            <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-3">
+            <GenreChips onNavigate={closeMenu} />
+            <div className="border-t border-white/10 pt-3">
               <AuthActions onNavigate={closeMenu} />
-              <NotificationBell />
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </header>
+  );
+}
+
+/** Genres as chips in the mobile menu (a dropdown inside a disclosure is awkward to use). */
+function GenreChips({ onNavigate }: { onNavigate: () => void }) {
+  const genres = useGenres();
+  if (!genres.data?.length) return null;
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+        Thể loại
+      </p>
+      <ul className="flex flex-wrap gap-1.5">
+        {genres.data.map((genre) => (
+          <li key={genre.id}>
+            <Link
+              to={`/movies?genre=${genre.slug}`}
+              onClick={onNavigate}
+              className="block rounded-lg border border-white/10 px-2.5 py-1 text-xs text-cream/85 hover:border-brand/50 hover:text-brand"
+            >
+              {genre.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

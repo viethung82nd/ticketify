@@ -22,6 +22,12 @@ const TABS: { status: MovieStatus | undefined; label: string }[] = [
 /** Search box that writes `q` to the URL 300 ms after the user stops typing. */
 function SearchBox({ initial, onSearch }: { initial: string; onSearch: (q: string) => void }) {
   const [text, setText] = useState(initial);
+  // The header search can change `q` too: show it, unless it is just this box's own text.
+  const [seen, setSeen] = useState(initial);
+  if (initial !== seen) {
+    setSeen(initial);
+    if (initial !== text.trim()) setText(initial);
+  }
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 

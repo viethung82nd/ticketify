@@ -6,22 +6,6 @@ import { MovieGrid } from '@/components/catalog/movie-grid';
 import { SectionPanel } from '@/components/layout/section-panel';
 import { useMovies } from '@/features/catalog/use-catalog';
 
-/** Thin announcement strip between the hero and the catalog. */
-export function PromoBanner() {
-  return (
-    <div className="border-y border-white/10 bg-surface/80">
-      <p className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-3.5 text-center text-sm text-cream">
-        <span className="font-medium">
-          Ghế bạn chọn được giữ 10 phút trong lúc thanh toán — không ai đặt mất.
-        </span>
-        <Link to="/#rap" className="font-semibold text-brand underline-offset-4 hover:underline">
-          Xem thêm
-        </Link>
-      </p>
-    </div>
-  );
-}
-
 /** First 8 NOW_SHOWING movies, newest release first (same order as /movies). */
 const NOW_SHOWING_QUERY = { status: MovieStatus.NOW_SHOWING, pageSize: 8 };
 
@@ -29,7 +13,7 @@ export function NowShowing() {
   const { data, isPending, error, refetch } = useMovies(NOW_SHOWING_QUERY);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-16">
+    <div className="mx-auto max-w-7xl px-4 pt-16">
       <SectionPanel
         id="dang-chieu"
         title="Đang chiếu"
@@ -57,7 +41,7 @@ export function NowShowing() {
 
 export function HowItWorks() {
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-10">
+    <div className="mx-auto max-w-7xl px-4 pt-10">
       <SectionPanel
         id="rap"
         title="Đặt vé trong 4 bước"
