@@ -7,8 +7,9 @@ import {
 import { GenresService } from './genres.service';
 import { GenresController, MoviesController } from './movies.controller';
 import { MoviesService } from './movies.service';
+import { TrendingService } from './trending.service';
 
-/** Catalog: movies, genres and poster uploads (ROADMAP 1.6–1.7). */
+/** Catalog: movies, genres, poster uploads (ROADMAP 1.6–1.7) and the trending ranking. */
 @Module({
   controllers: [
     MoviesController,
@@ -17,6 +18,6 @@ import { MoviesService } from './movies.service';
     AdminGenresController,
     AdminUploadsController,
   ],
-  providers: [MoviesService, GenresService],
+  providers: [MoviesService, GenresService, TrendingService],
 })
 export class MoviesModule {}
