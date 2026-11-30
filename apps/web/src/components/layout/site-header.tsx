@@ -1,5 +1,5 @@
 import { Role } from '@ticketify/shared';
-import { LogIn, LogOut, Menu, Search, UserRound, X } from 'lucide-react';
+import { LogIn, LogOut, Menu, UserRound, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router';
 import { Logo } from '@/components/brand/logo';
@@ -7,6 +7,7 @@ import { logout } from '@/features/auth/auth-api';
 import { NotificationBell } from '@/features/notifications/notification-bell';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { cn } from '@/lib/utils';
+import { HeaderSearch } from './header-search';
 
 interface NavItem {
   to: string;
@@ -124,13 +125,7 @@ export function SiteHeader() {
           </nav>
         </div>
         <div className="flex h-14 items-center gap-3 rounded-2xl border border-white/10 bg-sunken/80 px-4 backdrop-blur">
-          <Link
-            to="/movies"
-            aria-label="Tìm phim"
-            className="rounded-full p-2 text-cream transition-colors hover:text-brand"
-          >
-            <Search className="size-5" aria-hidden />
-          </Link>
+          <HeaderSearch className="h-9 w-56 bg-transparent" />
           <NotificationBell />
           <span className="h-6 w-px bg-white/15" aria-hidden />
           <AuthActions />
@@ -163,6 +158,7 @@ export function SiteHeader() {
             id="mobile-menu"
             className="mt-2 space-y-3 rounded-2xl border border-white/10 bg-surface p-4 shadow-xl"
           >
+            <HeaderSearch onSearch={closeMenu} />
             <nav aria-label="Điều hướng chính" className="flex flex-col">
               {navItems.map((item) => (
                 <NavLink key={item.to} to={item.to} onClick={closeMenu} className={navLinkClass}>
