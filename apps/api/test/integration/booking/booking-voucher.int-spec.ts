@@ -763,7 +763,7 @@ describe('Voucher on a booking — POST /bookings voucherCode (real Postgres + R
       ).toBe('CONFIRMED');
       expect(await useOf(booking.id)).toBe('CONSUMED');
       expect(await useOf(rival.id)).toBe('RESERVED');
-      // Documented consequence (ROADMAP "Đã chốt", awaiting review): one use over usageLimit.
+      // Documented consequence (ROADMAP "Đã chốt", approved 22/11/2026): one use over usageLimit.
       expect(
         await db.prisma.voucherUsage.count({
           where: { voucherId: v.id, status: { in: ['RESERVED', 'CONSUMED'] } },
