@@ -125,6 +125,12 @@ export const envSchema = z
     /** `GET /payments/vnpay/return` requests allowed per client IP inside one window (ROADMAP 3.3). */
     PAYMENT_RETURN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
     PAYMENT_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
+    /**
+     * Hand-typed check-in codes that match no ticket, allowed per staff member inside one window
+     * (ROADMAP 6.5). Codes that match a ticket and QR scans do not count.
+     */
+    CHECKIN_CODE_MISS_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+    CHECKIN_CODE_MISS_WINDOW_SECONDS: z.coerce.number().int().positive().default(900),
 
     /** S3-compatible object storage (RustFS in dev). */
     S3_ENDPOINT: z.url({ protocol: /^https?$/ }),

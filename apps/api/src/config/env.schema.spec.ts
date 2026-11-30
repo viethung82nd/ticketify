@@ -33,6 +33,8 @@ describe('validateEnv', () => {
     expect(env.LOGIN_RATE_LIMIT_WINDOW_SECONDS).toBe(900);
     expect(env.REGISTER_RATE_LIMIT_MAX).toBe(10);
     expect(env.REGISTER_RATE_LIMIT_WINDOW_SECONDS).toBe(3600);
+    expect(env.CHECKIN_CODE_MISS_LIMIT_MAX).toBe(10);
+    expect(env.CHECKIN_CODE_MISS_WINDOW_SECONDS).toBe(900);
     expect(env.BOOKING_RATE_LIMIT_MAX).toBe(10);
     expect(env.BOOKING_RATE_LIMIT_WINDOW_SECONDS).toBe(60);
   });
@@ -110,6 +112,7 @@ describe('validateEnv', () => {
     ['ACCESS_TOKEN_TTL_SECONDS', '0'],
     ['LOGIN_RATE_LIMIT_MAX', '-1'],
     ['REGISTER_RATE_LIMIT_MAX', '0'],
+    ['CHECKIN_CODE_MISS_WINDOW_SECONDS', '0'],
     ['BOOKING_RATE_LIMIT_MAX', '0'],
     ['BOOKING_RATE_LIMIT_WINDOW_SECONDS', '1.5'],
     ['TRUST_PROXY', 'true'],

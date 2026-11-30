@@ -9,7 +9,7 @@ import { FakeClock } from '../../../src/infra/clock/testing/fake-clock';
 import { AccessTokenIssuer } from '../../../src/modules/auth/tokens/access-token.issuer';
 import { ticketToken } from '../../../src/modules/tickets/ticket-token';
 import { appTestEnv } from '../../support/app-env';
-import { accessTokenFor } from '../../support/auth';
+import { accessTokenFor, userIdWithRole } from '../../support/auth';
 import { createTestDatabase, type TestDatabase } from '../../support/database';
 import { createFixtures, type Fixtures } from '../../support/fixtures';
 import { bodyOf, errorOf } from '../../support/http';
@@ -18,6 +18,11 @@ import { createTestRedis, type TestRedis } from '../../support/redis';
 const NOW = '2026-11-05T12:20:00.000Z';
 const QR_SECRET = 'integration-test-ticket-qr-secret-0123456789';
 const UNKNOWN_SHOWTIME = '01a3a1aa-0000-7000-8000-000000000000';
+/**
+ * Typed codes matching no ticket allowed per staff member in this suite. Above the 6 parallel
+ * scans of the two-doors test: an attempt counts until it is answered (see CheckInCodeLimiter).
+ */
+const MISS_MAX = 8;
 
 describe('Check-in — POST /tickets/check-in (real Postgres + Redis)', () => {
   let db: TestDatabase;
@@ -32,7 +37,13 @@ describe('Check-in — POST /tickets/check-in (real Postgres + Redis)', () => {
 
   beforeAll(async () => {
     [db, redis] = await Promise.all([createTestDatabase(), createTestRedis()]);
-    Object.assign(process.env, appTestEnv({ databaseUrl: db.url, redisUrl: redis.url }));
+    Object.assign(
+      process.env,
+      appTestEnv(
+        { databaseUrl: db.url, redisUrl: redis.url },
+        { CHECKIN_CODE_MISS_LIMIT_MAX: String(MISS_MAX), CHECKIN_CODE_MISS_WINDOW_SECONDS: '900' },
+      ),
+    );
     fixtures = createFixtures(db.prisma);
 
     const { AppModule } = await import('../../../src/app.module.js');
@@ -55,7 +66,11 @@ describe('Check-in — POST /tickets/check-in (real Postgres + Redis)', () => {
     await Promise.all([db?.drop(), redis?.close()]);
   });
 
-  beforeEach(() => clock.set(NOW));
+  beforeEach(async () => {
+    clock.set(NOW);
+    // The typed-code miss counter is per staff member and the suite has one.
+    await redis.client.flushdb();
+  });
 
   // ─── Helpers ───
 
@@ -312,5 +327,77 @@ describe('Check-in — POST /tickets/check-in (real Postgres + Redis)', () => {
     }
     expect(res.status).toBe(400);
     expect(errorOf(res).code).toBe('VALIDATION_FAILED');
+  });
+
+  // ─── 6.5 Typed codes that match no ticket ───
+
+  describe('limit on typed codes that match no ticket', () => {
+    const miss = (token = staffToken) => scan(token, { code: 'NOSUCHCODE12' });
+
+    it(`${MISS_MAX} misses per staff member, then 429 even for a real code; QR still works`, async () => {
+      const scene = await sold(2);
+      for (let i = 0; i < MISS_MAX; i++) {
+        expect(bodyOf<CheckInResponse>(await miss()).result).toBe(CheckInResult.NOT_FOUND);
+      }
+
+      const typed = await scan(staffToken, { code: scene.tickets[0]!.code });
+
+      expect(typed.status).toBe(429);
+      const error = errorOf(typed);
+      expect(error.code).toBe('TOO_MANY_ATTEMPTS');
+      const { retryAfterSeconds } = error.details as { retryAfterSeconds: number };
+      expect(retryAfterSeconds).toBeGreaterThan(0);
+      expect(retryAfterSeconds).toBeLessThanOrEqual(900);
+      expect(await stored(scene.tickets[0]!.code)).toMatchObject({ status: 'ISSUED' });
+
+      const scanned = await scan(staffToken, {
+        token: ticketToken(scene.tickets[1]!.code, QR_SECRET),
+      });
+      expect(bodyOf<CheckInResponse>(scanned).result).toBe(CheckInResult.OK);
+    });
+
+    it('codes that find a ticket cost nothing, whatever the verdict', async () => {
+      const scene = await sold(2);
+      const voided = await sold(1, 'VOID');
+      await scan(staffToken, { code: scene.tickets[0]!.code });
+
+      for (let i = 0; i < MISS_MAX + 2; i++) {
+        const res = await scan(staffToken, { code: scene.tickets[0]!.code });
+        expect(bodyOf<CheckInResponse>(res).result).toBe(CheckInResult.ALREADY_USED);
+      }
+      await scan(staffToken, { code: voided.tickets[0]!.code });
+      for (let i = 0; i < MISS_MAX - 1; i++) await miss();
+
+      const last = await miss();
+
+      expect(bodyOf<CheckInResponse>(last).result).toBe(CheckInResult.NOT_FOUND);
+      expect((await miss()).status).toBe(429);
+    });
+
+    it('a burst of parallel misses lets exactly the limit through', async () => {
+      const responses = await Promise.all(Array.from({ length: MISS_MAX + 5 }, () => miss()));
+
+      expect(responses.filter((res) => res.status === 200)).toHaveLength(MISS_MAX);
+      expect(responses.filter((res) => res.status === 429)).toHaveLength(5);
+    });
+
+    it('counts per staff member: one at the limit does not stop another', async () => {
+      for (let i = 0; i < MISS_MAX + 1; i++) await miss();
+      const otherStaff = app
+        .get(AccessTokenIssuer)
+        .issue({ id: await userIdWithRole(db.prisma, Role.STAFF), role: Role.STAFF }).token;
+
+      expect((await miss(otherStaff)).status).toBe(200);
+      expect((await miss()).status).toBe(429);
+    });
+
+    it('forged QR tokens are not limited', async () => {
+      for (let i = 0; i < MISS_MAX + 2; i++) {
+        const res = await scan(staffToken, { token: 'NOSUCHCODE12.AAAAAAAAAAAAAAAAAAAAAAAAAAA' });
+        expect(bodyOf<CheckInResponse>(res).result).toBe(CheckInResult.NOT_FOUND);
+      }
+
+      expect((await miss()).status).toBe(200);
+    });
   });
 });

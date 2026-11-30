@@ -8,6 +8,7 @@ import {
 import { AppConfig } from '../../config/app-config.service';
 import { ClockService } from '../../infra/clock/clock.service';
 import { PrismaService } from '../../infra/prisma/prisma.service';
+import { CheckInCodeLimiter } from './check-in-code-limiter';
 import { readTicketToken } from './ticket-token';
 
 /** What the check-in was asked to let in, and at which door. */
@@ -60,6 +61,9 @@ const viewOf = (row: TicketRow, checkedInAt: Date | null, status: TicketStatus):
  *
  * A signed QR token is only a cheap filter: a forged or mistyped code is refused without touching
  * the database. It grants nothing by itself — the status check above is what lets someone in.
+ *
+ * A typed code has no signature, so typed codes that match no ticket are limited per staff member
+ * (`CheckInCodeLimiter`); a typed code that finds a ticket, whatever its verdict, costs nothing.
  */
 @Injectable()
 export class CheckInService {
@@ -69,9 +73,27 @@ export class CheckInService {
     private readonly prisma: PrismaService,
     private readonly clock: ClockService,
     private readonly config: AppConfig,
+    private readonly codeLimiter: CheckInCodeLimiter,
   ) {}
 
   async check(input: CheckInInput): Promise<CheckInResponse> {
+    if (input.token) return this.verdict(input);
+
+    await this.codeLimiter.take(input.staffId);
+    let response: CheckInResponse;
+    try {
+      response = await this.verdict(input);
+    } catch (error) {
+      await this.codeLimiter.giveBack(input.staffId);
+      throw error;
+    }
+    if (response.result !== CheckInResult.NOT_FOUND) {
+      await this.codeLimiter.giveBack(input.staffId);
+    }
+    return response;
+  }
+
+  private async verdict(input: CheckInInput): Promise<CheckInResponse> {
     const code = this.codeOf(input);
     if (!code) return { result: CheckInResult.NOT_FOUND };
 
