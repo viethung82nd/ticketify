@@ -22,6 +22,9 @@ export function formatReleaseDate(isoDate: string): string {
   return year && month && day ? `${day}/${month}/${year}` : isoDate;
 }
 
+/** `2026-11-14` → `2026`. */
+export const releaseYear = (isoDate: string): string => isoDate.slice(0, 4);
+
 /** `128` → `2 giờ 8 phút`. */
 export function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60);

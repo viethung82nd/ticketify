@@ -12,7 +12,8 @@ interface MovieGridProps {
   empty: ReactNode;
 }
 
-const GRID = 'grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4';
+const GRID =
+  'grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 xl:grid-cols-5';
 
 /** Grid of movie cards with loading (skeleton), error (retry) and empty states. */
 export function MovieGrid({
