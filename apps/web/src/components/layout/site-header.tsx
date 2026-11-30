@@ -110,7 +110,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 px-4 pt-4">
       {/* Desktop: two dark pills, like the reference design. */}
       <div className="mx-auto hidden max-w-6xl gap-3 md:flex">
-        <div className="flex h-14 flex-1 items-center gap-8 rounded-2xl border border-white/10 bg-black/80 px-6 backdrop-blur">
+        <div className="flex h-14 flex-1 items-center gap-8 rounded-2xl border border-white/10 bg-sunken/80 px-6 backdrop-blur">
           <Link to="/" aria-label="Ticketify – trang chủ">
             <Logo />
           </Link>
@@ -123,7 +123,7 @@ export function SiteHeader() {
             <CinemasSoon />
           </nav>
         </div>
-        <div className="flex h-14 items-center gap-3 rounded-2xl border border-white/10 bg-black/80 px-4 backdrop-blur">
+        <div className="flex h-14 items-center gap-3 rounded-2xl border border-white/10 bg-sunken/80 px-4 backdrop-blur">
           <Link
             to="/movies"
             aria-label="Tìm phim"
@@ -139,7 +139,7 @@ export function SiteHeader() {
 
       {/* Mobile: one pill + disclosure menu. */}
       <div className="md:hidden">
-        <div className="flex h-14 items-center justify-between rounded-2xl border border-white/10 bg-black/85 px-4 backdrop-blur">
+        <div className="flex h-14 items-center justify-between rounded-2xl border border-white/10 bg-sunken/85 px-4 backdrop-blur">
           <Link to="/" aria-label="Ticketify – trang chủ" onClick={closeMenu}>
             <Logo />
           </Link>

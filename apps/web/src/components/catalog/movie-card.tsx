@@ -33,7 +33,7 @@ export function MovieCard({ movie }: { movie: Movie }) {
   return (
     <Link
       to={`/movies/${movie.slug}`}
-      className="group block h-full rounded-2xl bg-surface p-2 transition-colors outline-none hover:bg-surface-raised focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="group block h-full rounded-2xl bg-surface-raised p-2 transition-colors outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <div className="relative">
         <MoviePoster
@@ -62,7 +62,7 @@ export function MovieCard({ movie }: { movie: Movie }) {
 
 export function MovieCardSkeleton() {
   return (
-    <div className="rounded-2xl bg-surface p-2" aria-hidden>
+    <div className="rounded-2xl bg-surface-raised p-2" aria-hidden>
       <div className="aspect-[2/3] animate-pulse rounded-xl bg-white/5" />
       <div className="space-y-2 px-1.5 pt-3 pb-1.5">
         <div className="h-4 w-3/4 animate-pulse rounded bg-white/10" />
