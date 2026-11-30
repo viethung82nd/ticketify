@@ -179,6 +179,33 @@ export const movieListQuerySchema = z.object({
 });
 export type MovieListQuery = z.infer<typeof movieListQuerySchema>;
 
+/**
+ * `GET /movies/trending`: movies ranked by tickets sold in a rolling window (`day` = the last
+ * 24 hours, `week` = the last 7 days), topped up with the newest releases when fewer movies
+ * sold anything.
+ */
+export const TRENDING_WINDOWS = ['day', 'week'] as const;
+export type TrendingWindow = (typeof TRENDING_WINDOWS)[number];
+
+export const TRENDING_LIMITS = {
+  limitMax: 20,
+  limitDefault: 10,
+  windowDefault: 'week' satisfies TrendingWindow,
+  /** Length of each window, in hours. */
+  windowHours: { day: 24, week: 7 * 24 } satisfies Record<TrendingWindow, number>,
+} as const;
+
+export const trendingQuerySchema = z.object({
+  window: z.enum(TRENDING_WINDOWS).catch(TRENDING_LIMITS.windowDefault),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(TRENDING_LIMITS.limitMax)
+    .catch(TRENDING_LIMITS.limitDefault),
+});
+export type TrendingQuery = z.infer<typeof trendingQuerySchema>;
+
 // ─── Responses ───
 
 export const genreSchema = z.object({
@@ -208,6 +235,21 @@ export const movieSchema = z.object({
   genres: z.array(genreSchema),
 });
 export type Movie = z.infer<typeof movieSchema>;
+
+export const trendingMovieSchema = z.object({
+  /** 1-based position in the list. */
+  rank: z.number().int().min(1),
+  /** Tickets of confirmed bookings in the window; 0 for a movie added to fill the list. */
+  ticketsSold: z.number().int().min(0),
+  movie: movieSchema,
+});
+export type TrendingMovie = z.infer<typeof trendingMovieSchema>;
+
+export const trendingMoviesSchema = z.object({
+  window: z.enum(TRENDING_WINDOWS),
+  items: z.array(trendingMovieSchema),
+});
+export type TrendingMovies = z.infer<typeof trendingMoviesSchema>;
 
 /** Admin view: also exposes the storage key so the edit form can keep it. */
 export const adminMovieSchema = movieSchema.extend({

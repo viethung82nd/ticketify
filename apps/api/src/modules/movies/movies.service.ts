@@ -23,7 +23,14 @@ import {
   toMovieView,
 } from './movie-view';
 import { pageOf, resolvePaging } from './paging';
-import { firstFreeSlug, SEARCH_FOLD_FROM, SEARCH_FOLD_TO, searchPattern, slugify } from './slug';
+import {
+  firstFreeSlug,
+  RESERVED_SLUGS,
+  SEARCH_FOLD_FROM,
+  SEARCH_FOLD_TO,
+  searchPattern,
+  slugify,
+} from './slug';
 
 type Tx = Prisma.TransactionClient;
 
@@ -292,6 +299,7 @@ export class MoviesService {
   }
 
   private async assertSlugFree(tx: Tx, slug: string, movieId: string): Promise<void> {
+    if (RESERVED_SLUGS.has(slug)) throw slugTaken(slug);
     const owner = await tx.movie.findUnique({ where: { slug }, select: { id: true } });
     if (owner && owner.id !== movieId) throw slugTaken(slug);
   }
