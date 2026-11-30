@@ -29,6 +29,19 @@ function Fact({ icon, label, children }: { icon: ReactNode; label: string; child
   );
 }
 
+/**
+ * The movie's backdrop across the top of the page, faded into the background so the text over
+ * it keeps its contrast (the image is at 35%, under a navy layer of at least 60%).
+ */
+function Backdrop({ url }: { url: string }) {
+  return (
+    <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[32rem] overflow-hidden">
+      <img src={url} alt="" className="size-full object-cover opacity-35" />
+      <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-background/80 to-background" />
+    </div>
+  );
+}
+
 function DetailSkeleton() {
   return (
     <div role="status" aria-label="Đang tải phim" className="grid gap-8 md:grid-cols-[280px_1fr]">
@@ -77,9 +90,14 @@ export function MovieDetailPage() {
                   {STATUS_LABELS[movie.status]}
                 </span>
               </div>
-              <h1 className="text-3xl leading-tight font-extrabold text-cream sm:text-5xl">
-                {movie.title}
-              </h1>
+              <div className="space-y-1">
+                <h1 className="text-3xl leading-tight font-extrabold text-cream sm:text-5xl">
+                  {movie.title}
+                </h1>
+                {movie.originalTitle && (
+                  <p className="text-lg text-cream/80 sm:text-xl">{movie.originalTitle}</p>
+                )}
+              </div>
               {movie.genres.length > 0 && (
                 <ul className="flex flex-wrap gap-2" aria-label="Thể loại">
                   {movie.genres.map((genre) => (
@@ -131,15 +149,18 @@ export function MovieDetailPage() {
   }
 
   return (
-    <section className="mx-auto max-w-6xl px-4 pt-10">
-      <Link
-        to="/movies"
-        className="mb-6 inline-flex items-center gap-1 rounded-lg text-sm text-muted-foreground hover:text-cream"
-      >
-        <ChevronLeft className="size-4" aria-hidden />
-        Tất cả phim
-      </Link>
-      {body}
+    <section className="relative isolate">
+      {movie?.backdropUrl && <Backdrop url={movie.backdropUrl} />}
+      <div className="mx-auto max-w-6xl px-4 pt-10">
+        <Link
+          to="/movies"
+          className="mb-6 inline-flex items-center gap-1 rounded-lg text-sm text-muted-foreground hover:text-cream"
+        >
+          <ChevronLeft className="size-4" aria-hidden />
+          Tất cả phim
+        </Link>
+        {body}
+      </div>
     </section>
   );
 }

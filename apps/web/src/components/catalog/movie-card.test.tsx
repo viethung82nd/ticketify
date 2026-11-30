@@ -7,6 +7,7 @@ import { MovieCard, RankedMovieCard } from './movie-card';
 const movie = (overrides: Partial<Movie> = {}): Movie => ({
   id: '0190f0a0-0000-7000-8000-000000000001',
   title: 'Mùa Hạ Cuối Cùng',
+  originalTitle: null,
   slug: 'mua-ha-cuoi-cung',
   synopsis: null,
   duration: 112,
@@ -14,6 +15,7 @@ const movie = (overrides: Partial<Movie> = {}): Movie => ({
   status: MovieStatus.NOW_SHOWING,
   releaseDate: '2026-11-14',
   posterUrl: null,
+  backdropUrl: null,
   genres: [
     { id: '0190f0a0-0000-7000-8000-000000000002', name: 'Tâm lý', slug: 'tam-ly' },
     { id: '0190f0a0-0000-7000-8000-000000000003', name: 'Tình cảm', slug: 'tinh-cam' },

@@ -260,8 +260,8 @@ Chủ dự án yêu cầu giao diện công khai theo kiểu trang danh mục ph
 - [x] **UI.2** Header: ô tìm kiếm thật, nhóm menu dạng viên thuốc + menu thể loại; 6 ô truy cập nhanh (PR #52)
 - [x] **UI.3** Thẻ poster có huy hiệu góc; băng chuyền Đang chiếu / Sắp chiếu (shadcn carousel, Embla) (PR #53)
 - [x] **UI.4** Slider "Phim mới nhất" (ảnh nền tạm là poster làm mờ) thay hero chữ (PR #54)
-- [x] **UI.5** `GET /movies/trending` (xếp theo vé đã bán, cache 60 s) + mục "Top bán chạy" có tab 7 ngày / 24 giờ
-- [ ] **UI.6** `Movie.backdropKey` + `originalTitle` (migration), admin tải ảnh nền, slider dùng ảnh nền thật khi có
+- [x] **UI.5** `GET /movies/trending` (xếp theo vé đã bán, cache 60 s) + mục "Top bán chạy" có tab 7 ngày / 24 giờ (PR #55)
+- [x] **UI.6** `Movie.backdropKey` + `originalTitle` (migration), admin tải ảnh nền, slider và trang phim dùng ảnh nền thật khi có
 
 ---
 
@@ -376,6 +376,7 @@ Dòng ghi **đã duyệt 22/11/2026**: Claude tự quyết khi làm task, rồi 
 | Giao diện công khai (UI refresh) | Chủ dự án chốt 30/11/2026: giữ vàng `#fcfc65` và chữ kem, nền và các lớp bề mặt chuyển sang xanh than (`--background` `#0e1220`, `--surface` `#151a2c`, `--surface-raised` `#1d2339`); mọi cặp chữ/nền ≥ 4,5:1, thấp nhất 5,9:1. Top xếp theo vé đã bán; có ảnh nền thật (UI.6) |
 | Cách xếp hạng `GET /movies/trending` (UI.5) | Claude quyết 30/11/2026, **chờ duyệt**: cửa sổ trượt (`day` = 24 giờ, `week` = 7 ngày, mặc định `week`) theo `bookings.confirmed_at`, không theo ngày lịch của rạp (đầu ngày danh sách không bị trống). Đếm vé của đơn `CONFIRMED`, bỏ vé `VOID`, vé đã check-in vẫn tính; bỏ phim `ENDED`. Hòa thì phim phát hành mới hơn, rồi theo tên. Thiếu thì bù phim mới phát hành với `ticketsSold` 0. `limit` 1–20, mặc định 10 |
 | Cache top bán chạy (UI.5) | Claude quyết 30/11/2026, **chờ duyệt**: chỉ cache thứ hạng (id + số vé, top 20) theo cửa sổ trong Redis 60 giây; thông tin phim và URL poster đọc mới mỗi lần, nên đổi tên hiện ngay và phim vừa `ENDED` rơi khỏi danh sách dù đang cache. Fail-open sang Postgres khi Redis lỗi hoặc quá 500 ms |
+| Ảnh nền và tên gốc (UI.6) | Claude quyết 01/12/2026, **chờ duyệt**: hai cột nullable `original_title` và `backdrop_key` (migration chỉ thêm cột, bản đang chạy không hỏng). Ảnh nền tải lên qua `POST /admin/uploads/backdrop` riêng, khóa `backdrops/{uuid}.{ext}`, cùng định dạng JPEG/PNG/WebP nhưng tối đa 5 MB (poster 2 MB). Tên gốc tối đa 200 ký tự, để trống lưu `null`; `GET /movies?q=` khớp cả tên gốc. Trang phim hiện ảnh nền mờ ở đầu trang, slider hiện ảnh nền rõ, thiếu thì dùng poster làm mờ |
 | Slug dành riêng `trending` (UI.5) | Claude quyết 30/11/2026, **chờ duyệt**: route `/movies/trending` khai báo trước `/movies/:slug`, nên không phim nào được slug `trending`: tạo phim tên "Trending" ra `trending-2`, admin tự đặt slug `trending` bị `409 SLUG_TAKEN` |
 | `showtime_seats` gần như không có HOT update (6.3) | Claude quyết 30/11/2026 (chủ dự án giao): **không đổi gì** lúc này. Đo trên DB tải: 278 999 UPDATE, 339 HOT, vì giữ/nhả ghế đổi `booking_id` có index. Hậu quả đo được nhỏ (sơ đồ ghế suất hot sau khoảng 25 lần chạy: 81 trang heap thay vì 17, vẫn 0,44 ms). Giữ index `showtime_seats_booking_id_idx` (dùng khi nhả ghế theo đơn); không chỉnh autovacuum riêng khi chưa có số đo production. Xem lại khi deploy (giai đoạn 7) bằng `pg_stat_user_tables` (`n_tup_hot_upd`, `n_dead_tup`) |
 

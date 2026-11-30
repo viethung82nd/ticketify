@@ -13,6 +13,7 @@ import {
   movieSchema,
   type Page,
   pageSchema,
+  type BackdropUploadRequest,
   type PosterUpload,
   type PosterUploadRequest,
   posterUploadSchema,
@@ -124,10 +125,15 @@ export async function deleteGenre(id: string): Promise<void> {
   await apiClient.delete(`/admin/genres/${id}`);
 }
 
-// ─── Poster upload ───
+// ─── Image upload (poster, backdrop) ───
 
 export async function presignPoster(body: PosterUploadRequest): Promise<PosterUpload> {
   const res = await apiClient.post<unknown>('/admin/uploads/poster', body);
+  return posterUploadSchema.parse(res.data);
+}
+
+export async function presignBackdrop(body: BackdropUploadRequest): Promise<PosterUpload> {
+  const res = await apiClient.post<unknown>('/admin/uploads/backdrop', body);
   return posterUploadSchema.parse(res.data);
 }
 

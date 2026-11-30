@@ -1,11 +1,13 @@
 import { Logger } from '@nestjs/common';
-import { CATALOG_LIMITS, isPosterKey } from '@ticketify/shared';
+import { CATALOG_LIMITS, isBackdropKey, isPosterKey } from '@ticketify/shared';
 import { asyncHttpErrorOf } from '../../common/errors/testing/http-error';
 import { StorageService } from './storage.service';
 import { FakeObjectStorage } from './testing/fake-object-storage';
 
 const KEY = 'posters/0f8e8b3c-8d2a-4c1e-9a6b-2f4d5e6a7b8c.png';
 const TWO_MB = CATALOG_LIMITS.posterMaxBytes;
+const BACKDROP_KEY = 'backdrops/0f8e8b3c-8d2a-4c1e-9a6b-2f4d5e6a7b8c.jpg';
+const FIVE_MB = CATALOG_LIMITS.backdropMaxBytes;
 
 describe('isPosterKey', () => {
   it.each([
@@ -33,6 +35,16 @@ describe('isPosterKey', () => {
   });
 });
 
+describe('isBackdropKey', () => {
+  it('accepts only server-shaped keys under backdrops/', () => {
+    expect(isBackdropKey(BACKDROP_KEY)).toBe(true);
+    // Each kind has its own prefix: a poster key is not a backdrop key, nor the reverse.
+    expect(isBackdropKey(KEY)).toBe(false);
+    expect(isPosterKey(BACKDROP_KEY)).toBe(false);
+    expect(isBackdropKey('backdrops/../0f8e8b3c-8d2a-4c1e-9a6b-2f4d5e6a7b8c.jpg')).toBe(false);
+  });
+});
+
 describe('StorageService (fake ObjectStorage)', () => {
   let storage: FakeObjectStorage;
   let service: StorageService;
@@ -42,13 +54,13 @@ describe('StorageService (fake ObjectStorage)', () => {
     service = new StorageService(storage);
   });
 
-  describe('presignPosterUpload', () => {
+  describe('presignImageUpload', () => {
     it.each([
       ['image/jpeg', 'jpg'],
       ['image/png', 'png'],
       ['image/webp', 'webp'],
     ] as const)('signs a 5-minute PUT for exactly %s and the declared size', async (type, ext) => {
-      const upload = await service.presignPosterUpload(type, 123_456);
+      const upload = await service.presignImageUpload('poster', type, 123_456);
 
       expect(upload.key).toMatch(new RegExp(`^posters/[0-9a-f-]{36}\\.${ext}$`));
       expect(isPosterKey(upload.key)).toBe(true);
@@ -60,18 +72,48 @@ describe('StorageService (fake ObjectStorage)', () => {
     });
 
     it('generates a new key every time (clients never choose keys)', async () => {
-      const a = await service.presignPosterUpload('image/png', 1);
-      const b = await service.presignPosterUpload('image/png', 1);
+      const a = await service.presignImageUpload('poster', 'image/png', 1);
+      const b = await service.presignImageUpload('poster', 'image/png', 1);
 
       expect(a.key).not.toBe(b.key);
     });
+
+    it('puts backdrops under their own prefix', async () => {
+      const upload = await service.presignImageUpload('backdrop', 'image/jpeg', FIVE_MB);
+
+      expect(isBackdropKey(upload.key)).toBe(true);
+      expect(storage.uploads[0]?.contentLength).toBe(FIVE_MB);
+    });
   });
 
-  describe('verifyPoster', () => {
+  describe('verifyImage (backdrop)', () => {
+    it('allows up to 5 MB', async () => {
+      storage.put(BACKDROP_KEY, { contentType: 'image/jpeg', contentLength: FIVE_MB });
+
+      await expect(service.verifyImage('backdrop', BACKDROP_KEY)).resolves.toBeUndefined();
+    });
+
+    it.each([
+      ['a poster key', KEY, 'invalid_key'],
+      ['an object over 5 MB', BACKDROP_KEY, 'size'],
+    ])('rejects %s with 422 BACKDROP_NOT_UPLOADED', async (_case, key, reason) => {
+      storage.put(key, { contentType: 'image/jpeg', contentLength: FIVE_MB + 1 });
+
+      const error = await asyncHttpErrorOf(service.verifyImage('backdrop', key));
+
+      expect(error).toEqual({
+        status: 422,
+        code: 'BACKDROP_NOT_UPLOADED',
+        details: { field: 'backdropKey', reason },
+      });
+    });
+  });
+
+  describe('verifyImage (poster)', () => {
     it('passes when the object exists with the matching type and an allowed size', async () => {
       storage.put(KEY, { contentType: 'image/png', contentLength: TWO_MB });
 
-      await expect(service.verifyPoster(KEY)).resolves.toBeUndefined();
+      await expect(service.verifyImage('poster', KEY)).resolves.toBeUndefined();
     });
 
     it.each([
@@ -79,7 +121,7 @@ describe('StorageService (fake ObjectStorage)', () => {
       ['path traversal', 'posters/../0f8e8b3c-8d2a-4c1e-9a6b-2f4d5e6a7b8c.png', 'invalid_key'],
       ['an object that was never uploaded', KEY, 'missing'],
     ])('rejects %s with 422 POSTER_NOT_UPLOADED', async (_case, key, reason) => {
-      const error = await asyncHttpErrorOf(service.verifyPoster(key));
+      const error = await asyncHttpErrorOf(service.verifyImage('poster', key));
 
       expect(error).toEqual({
         status: 422,
@@ -96,7 +138,7 @@ describe('StorageService (fake ObjectStorage)', () => {
     ])('rejects an object with %s', async (_case, head, reason) => {
       storage.objects.set(KEY, head);
 
-      const error = await asyncHttpErrorOf(service.verifyPoster(KEY));
+      const error = await asyncHttpErrorOf(service.verifyImage('poster', KEY));
 
       expect(error).toMatchObject({
         status: 422,
@@ -109,16 +151,16 @@ describe('StorageService (fake ObjectStorage)', () => {
       jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       storage.down = true;
 
-      const error = await asyncHttpErrorOf(service.verifyPoster(KEY));
+      const error = await asyncHttpErrorOf(service.verifyImage('poster', KEY));
 
       expect(error).toEqual({ status: 503, code: 'STORAGE_UNAVAILABLE', details: undefined });
     });
   });
 
-  describe('posterUrl', () => {
+  describe('imageUrl', () => {
     it('is null without a poster and a 1-hour presigned GET otherwise', async () => {
-      await expect(service.posterUrl(null)).resolves.toBeNull();
-      await expect(service.posterUrl(KEY)).resolves.toBe(
+      await expect(service.imageUrl(null)).resolves.toBeNull();
+      await expect(service.imageUrl(KEY)).resolves.toBe(
         `https://fake-storage.test/${KEY}?expires=3600`,
       );
     });

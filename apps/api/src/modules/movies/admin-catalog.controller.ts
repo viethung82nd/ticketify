@@ -36,7 +36,7 @@ import { StorageService } from '../../infra/storage/storage.service';
 import { GenreDto } from './dto/genre.dto';
 import { ListMoviesQueryDto } from './dto/list-movies-query.dto';
 import { CreateMovieDto, UpdateMovieDto } from './dto/movie.dto';
-import { PosterUploadDto } from './dto/poster-upload.dto';
+import { BackdropUploadDto, PosterUploadDto } from './dto/poster-upload.dto';
 import { GenresService } from './genres.service';
 import { MoviesService } from './movies.service';
 
@@ -64,17 +64,21 @@ export class AdminMoviesController {
 
   @Post()
   @ApiCreatedResponse({ description: 'Created; slug generated from the title (-2, -3… on clash)' })
-  @ApiUnprocessableEntityResponse({ description: 'INVALID_GENRES or POSTER_NOT_UPLOADED' })
+  @ApiUnprocessableEntityResponse({
+    description: 'INVALID_GENRES, POSTER_NOT_UPLOADED or BACKDROP_NOT_UPLOADED',
+  })
   @ApiServiceUnavailableResponse({ description: 'STORAGE_UNAVAILABLE' })
   create(@Body() dto: CreateMovieDto): Promise<AdminMovie> {
     return this.movies.create(dto);
   }
 
   @Patch(':id')
-  @ApiOkResponse({ description: 'Updated; a replaced poster is deleted from storage' })
+  @ApiOkResponse({ description: 'Updated; a replaced poster or backdrop is deleted from storage' })
   @ApiNotFoundResponse({ description: 'MOVIE_NOT_FOUND' })
   @ApiConflictResponse({ description: 'SLUG_TAKEN' })
-  @ApiUnprocessableEntityResponse({ description: 'INVALID_GENRES or POSTER_NOT_UPLOADED' })
+  @ApiUnprocessableEntityResponse({
+    description: 'INVALID_GENRES, POSTER_NOT_UPLOADED or BACKDROP_NOT_UPLOADED',
+  })
   @ApiServiceUnavailableResponse({ description: 'STORAGE_UNAVAILABLE' })
   update(@Param('id', uuid) id: string, @Body() dto: UpdateMovieDto): Promise<AdminMovie> {
     return this.movies.update(id, dto);
@@ -82,7 +86,7 @@ export class AdminMoviesController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiNoContentResponse({ description: 'Deleted with its poster' })
+  @ApiNoContentResponse({ description: 'Deleted with its poster and backdrop' })
   @ApiNotFoundResponse({ description: 'MOVIE_NOT_FOUND' })
   @ApiConflictResponse({ description: 'MOVIE_HAS_SHOWTIMES: set status ENDED instead' })
   remove(@Param('id', uuid) id: string): Promise<void> {
@@ -141,6 +145,16 @@ export class AdminUploadsController {
       'this Content-Type and size, then send key as posterKey',
   })
   presignPoster(@Body() dto: PosterUploadDto): Promise<PosterUpload> {
-    return this.storage.presignPosterUpload(dto.contentType, dto.sizeBytes);
+    return this.storage.presignImageUpload('poster', dto.contentType, dto.sizeBytes);
+  }
+
+  @Post('backdrop')
+  @ApiCreatedResponse({
+    description:
+      'Same as the poster upload (up to 5 MB): PUT the file to uploadUrl, then send key as ' +
+      'backdropKey',
+  })
+  presignBackdrop(@Body() dto: BackdropUploadDto): Promise<PosterUpload> {
+    return this.storage.presignImageUpload('backdrop', dto.contentType, dto.sizeBytes);
   }
 }

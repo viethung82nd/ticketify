@@ -21,7 +21,7 @@ import { IsIsoDate, OptionalNotNull } from '../../../common/dto/validators';
 
 const AGE_RATINGS = Object.values(AgeRating);
 const MOVIE_STATUSES = Object.values(MovieStatus);
-const POSTER_KEY_MAX = 200;
+const IMAGE_KEY_MAX = 200;
 
 /** Mirrors `createMovieRequestSchema` in @ticketify/shared. */
 export class CreateMovieDto {
@@ -30,6 +30,17 @@ export class CreateMovieDto {
   @IsString()
   @Length(1, CATALOG_LIMITS.titleMax)
   title: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    maxLength: CATALOG_LIMITS.titleMax,
+    description: 'Title in the original language; blank is stored as null',
+  })
+  @Transform(trimNfcBlankToNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(CATALOG_LIMITS.titleMax)
+  originalTitle?: string | null;
 
   @ApiPropertyOptional({
     nullable: true,
@@ -73,13 +84,22 @@ export class CreateMovieDto {
   })
   @IsOptional()
   @IsString()
-  @MaxLength(POSTER_KEY_MAX)
+  @MaxLength(IMAGE_KEY_MAX)
   posterKey?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Key returned by POST /admin/uploads/backdrop, after the file was PUT',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(IMAGE_KEY_MAX)
+  backdropKey?: string | null;
 }
 
 /**
- * Mirrors `updateMovieRequestSchema`: every field optional, `null` only for `posterKey`
- * (removes the poster). The slug changes only when sent.
+ * Mirrors `updateMovieRequestSchema`: every field optional, `null` only for the nullable ones
+ * (`null` image key removes the image). The slug changes only when sent.
  */
 export class UpdateMovieDto {
   @ApiPropertyOptional({ maxLength: CATALOG_LIMITS.titleMax })
@@ -88,6 +108,17 @@ export class UpdateMovieDto {
   @IsString()
   @Length(1, CATALOG_LIMITS.titleMax)
   title?: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    maxLength: CATALOG_LIMITS.titleMax,
+    description: 'Title in the original language; blank is stored as null',
+  })
+  @Transform(trimNfcBlankToNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(CATALOG_LIMITS.titleMax)
+  originalTitle?: string | null;
 
   @ApiPropertyOptional({
     nullable: true,
@@ -141,6 +172,12 @@ export class UpdateMovieDto {
   @ApiPropertyOptional({ nullable: true, description: 'null removes the poster' })
   @IsOptional()
   @IsString()
-  @MaxLength(POSTER_KEY_MAX)
+  @MaxLength(IMAGE_KEY_MAX)
   posterKey?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, description: 'null removes the backdrop' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(IMAGE_KEY_MAX)
+  backdropKey?: string | null;
 }

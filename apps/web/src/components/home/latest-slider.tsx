@@ -28,22 +28,40 @@ const ARROW =
 /** `7` → `07`. */
 const twoDigits = (n: number) => String(n).padStart(2, '0');
 
+/** Behind the slide: the movie's backdrop, else its poster blurred, else the plain panel. */
+function SlideBackground({ movie }: { movie: Movie }) {
+  if (movie.backdropUrl) {
+    return (
+      <img
+        src={movie.backdropUrl}
+        alt=""
+        loading="lazy"
+        className="absolute inset-0 -z-20 size-full object-cover opacity-70"
+      />
+    );
+  }
+  if (movie.posterUrl) {
+    return (
+      <img
+        src={movie.posterUrl}
+        alt=""
+        loading="lazy"
+        className="absolute inset-0 -z-20 size-full scale-125 object-cover opacity-60 blur-2xl"
+      />
+    );
+  }
+  return null;
+}
+
 /**
- * Wide card: the poster, blurred and darkened, fills the background; a small sharp poster, the
- * title, badges and a booking link sit on top.
+ * Wide card: the backdrop (or the blurred poster) fills the background, darkened towards the
+ * bottom; a small sharp poster, the titles, badges and a booking link sit on top.
  */
 function LatestSlide({ movie }: { movie: Movie }) {
   const meta = [releaseYear(movie.releaseDate), formatDuration(movie.duration)].join(' · ');
   return (
     <article className="relative isolate flex h-64 items-end overflow-hidden rounded-2xl border border-white/10 bg-surface-raised sm:h-72">
-      {movie.posterUrl && (
-        <img
-          src={movie.posterUrl}
-          alt=""
-          loading="lazy"
-          className="absolute inset-0 -z-20 size-full scale-125 object-cover opacity-60 blur-2xl"
-        />
-      )}
+      <SlideBackground movie={movie} />
       <div
         aria-hidden
         className="absolute inset-0 -z-10 bg-gradient-to-t from-sunken via-sunken/70 to-sunken/10"
@@ -56,11 +74,16 @@ function LatestSlide({ movie }: { movie: Movie }) {
           className="w-24 shrink-0 shadow-2xl ring-1 ring-white/15 sm:w-28"
         />
         <div className="min-w-0 flex-1 space-y-2">
-          <h3 className="line-clamp-2 text-lg leading-snug font-bold text-cream sm:text-xl">
-            <Link to={`/movies/${movie.slug}`} className="outline-none hover:text-brand">
-              {movie.title}
-            </Link>
-          </h3>
+          <div>
+            <h3 className="line-clamp-2 text-lg leading-snug font-bold text-cream sm:text-xl">
+              <Link to={`/movies/${movie.slug}`} className="outline-none hover:text-brand">
+                {movie.title}
+              </Link>
+            </h3>
+            {movie.originalTitle && (
+              <p className="truncate text-sm text-cream/80">{movie.originalTitle}</p>
+            )}
+          </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex h-6 items-center rounded-lg bg-white/10 px-2 text-xs font-semibold text-cream ring-1 ring-white/15">
               {STATUS_LABELS[movie.status]}

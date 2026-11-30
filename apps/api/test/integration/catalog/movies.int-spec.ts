@@ -35,6 +35,8 @@ interface MovieInput {
   releaseDate: string;
   genreIds: string[];
   posterKey?: string | null;
+  originalTitle?: string | null;
+  backdropKey?: string | null;
 }
 
 describe('Movies & genres (real Postgres + Redis, fake object storage)', () => {
@@ -113,13 +115,21 @@ describe('Movies & genres (real Postgres + Redis, fake object storage)', () => {
   }
 
   /** What the browser does: presign, then PUT the file (the fake store records the object). */
-  async function uploadPoster(contentType = 'image/png', sizeBytes = 2048): Promise<string> {
-    const res = await admin('post', '/admin/uploads/poster', { contentType, sizeBytes });
+  async function uploadImage(
+    kind: 'poster' | 'backdrop',
+    contentType = 'image/png',
+    sizeBytes = 2048,
+  ): Promise<string> {
+    const res = await admin('post', `/admin/uploads/${kind}`, { contentType, sizeBytes });
     expect(res.status).toBe(201);
     const { key } = bodyOf<PosterUpload>(res);
     storage.put(key, { contentType, contentLength: sizeBytes });
     return key;
   }
+  const uploadPoster = (contentType?: string, sizeBytes?: number) =>
+    uploadImage('poster', contentType, sizeBytes);
+  const uploadBackdrop = (contentType?: string, sizeBytes?: number) =>
+    uploadImage('backdrop', contentType, sizeBytes);
 
   const listPublic = async (query: string) => {
     const res = await http().get(`/movies?${query}`);
@@ -144,6 +154,7 @@ describe('Movies & genres (real Postgres + Redis, fake object storage)', () => {
       ['patch', `/admin/genres/${UNKNOWN_ID}`, { name: 'X' }],
       ['delete', `/admin/genres/${UNKNOWN_ID}`, undefined],
       ['post', '/admin/uploads/poster', { contentType: 'image/png', sizeBytes: 1 }],
+      ['post', '/admin/uploads/backdrop', { contentType: 'image/png', sizeBytes: 1 }],
     ];
 
     it.each(adminRoutes)('%s %s: 401 without a token, 403 for USER', async (method, path, body) => {
@@ -257,8 +268,11 @@ describe('Movies & genres (real Postgres + Redis, fake object storage)', () => {
         status: 'NOW_SHOWING',
         releaseDate: '2026-11-01',
         synopsis: null,
+        originalTitle: null,
         posterKey: null,
         posterUrl: null,
+        backdropKey: null,
+        backdropUrl: null,
       });
       expect(created.genres.map((g) => g.id).sort()).toEqual([a.id, b.id].sort());
 
@@ -267,6 +281,7 @@ describe('Movies & genres (real Postgres + Redis, fake object storage)', () => {
       const movie = bodyOf<Movie>(detail);
       expect(movie.genres).toHaveLength(2);
       expect(movie).not.toHaveProperty('posterKey');
+      expect(movie).not.toHaveProperty('backdropKey');
 
       const stored = await db.prisma.$queryRaw<{ release_date: string }[]>`
         SELECT release_date::text FROM movies WHERE id = ${created.id}::uuid`;
@@ -653,6 +668,91 @@ describe('Movies & genres (real Postgres + Redis, fake object storage)', () => {
       expect(res.status).toBe(503);
       expect(errorOf(res).code).toBe('STORAGE_UNAVAILABLE');
       expect(errorOf(res).details).toBeUndefined();
+    });
+  });
+
+  // ─── Original title and backdrop (fake storage) ───
+
+  describe('original title and backdrops', () => {
+    it('stores the original title and finds the movie by it, ignoring case and diacritics', async () => {
+      const t = tag();
+      const movie = await createMovie({
+        title: `Hành Tinh Cát ${t}`,
+        originalTitle: `  Dune: Hành Trình ${t} `,
+      });
+      expect(movie.originalTitle).toBe(`Dune: Hành Trình ${t}`);
+
+      expect(titles(await listPublic(`q=${encodeURIComponent(`dune: hanh trinh ${t}`)}`))).toEqual([
+        movie.title,
+      ]);
+
+      const cleared = await admin('patch', `/admin/movies/${movie.id}`, { originalTitle: '  ' });
+      expect(bodyOf<AdminMovie>(cleared).originalTitle).toBeNull();
+    });
+
+    it('presigns backdrops up to 5 MB under backdrops/', async () => {
+      const ok = await admin('post', '/admin/uploads/backdrop', {
+        contentType: 'image/jpeg',
+        sizeBytes: 5 * 1024 * 1024,
+      });
+      expect(ok.status).toBe(201);
+      expect(bodyOf<PosterUpload>(ok).key).toMatch(/^backdrops[/]/);
+
+      const tooBig = await admin('post', '/admin/uploads/backdrop', {
+        contentType: 'image/jpeg',
+        sizeBytes: 5 * 1024 * 1024 + 1,
+      });
+      expect(tooBig.status).toBe(400);
+    });
+
+    it('accepts an uploaded backdrop and exposes a presigned backdropUrl', async () => {
+      const key = await uploadBackdrop('image/jpeg');
+
+      const movie = await createMovie({ backdropKey: key });
+
+      expect(movie.backdropKey).toBe(key);
+      expect(movie.backdropUrl).toBe(`https://fake-storage.test/${key}?expires=3600`);
+      const detail = bodyOf<Movie>(await http().get(`/movies/${movie.slug}`));
+      expect(detail.backdropUrl).toBe(movie.backdropUrl);
+    });
+
+    it('422 BACKDROP_NOT_UPLOADED for a poster key or a missing object', async () => {
+      for (const backdropKey of [
+        await uploadPoster(),
+        'backdrops/0f8e8b3c-8d2a-4c1e-9a6b-2f4d5e6a7b8c.png',
+      ]) {
+        const res = await admin('post', '/admin/movies', movieInput({ backdropKey }));
+
+        expect(res.status).toBe(422);
+        expect(errorOf(res)).toMatchObject({
+          code: 'BACKDROP_NOT_UPLOADED',
+          details: { field: 'backdropKey' },
+        });
+      }
+    });
+
+    it('replacing the backdrop deletes only the old backdrop', async () => {
+      const poster = await uploadPoster();
+      const first = await uploadBackdrop();
+      const second = await uploadBackdrop();
+      const movie = await createMovie({ posterKey: poster, backdropKey: first });
+
+      const res = await admin('patch', `/admin/movies/${movie.id}`, { backdropKey: second });
+
+      expect(res.status).toBe(200);
+      expect(storage.deleted).toContain(first);
+      expect(storage.deleted).not.toContain(poster);
+      expect(bodyOf<AdminMovie>(res).posterKey).toBe(poster);
+    });
+
+    it('deleting a movie deletes its poster and its backdrop', async () => {
+      const poster = await uploadPoster();
+      const backdrop = await uploadBackdrop();
+      const movie = await createMovie({ posterKey: poster, backdropKey: backdrop });
+
+      expect((await admin('delete', `/admin/movies/${movie.id}`)).status).toBe(204);
+
+      expect(storage.deleted).toEqual(expect.arrayContaining([poster, backdrop]));
     });
   });
 });

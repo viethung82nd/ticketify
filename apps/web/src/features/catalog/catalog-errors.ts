@@ -22,6 +22,7 @@ const MESSAGES: Record<string, string> = {
   [CatalogErrorCode.GENRE_IN_USE]:
     'Thể loại đang được gắn cho phim nên không thể xóa. Hãy bỏ thể loại khỏi các phim trước.',
   [CatalogErrorCode.POSTER_NOT_UPLOADED]: 'Poster chưa được tải lên xong. Vui lòng tải lại ảnh.',
+  [CatalogErrorCode.BACKDROP_NOT_UPLOADED]: 'Ảnh nền chưa được tải lên xong. Vui lòng tải lại ảnh.',
   [CatalogErrorCode.STORAGE_UNAVAILABLE]:
     'Kho lưu trữ ảnh đang tạm thời gián đoạn. Vui lòng thử lại sau.',
   // Rooms & seat layout (admin).
