@@ -1,11 +1,12 @@
 import { Hero } from '@/components/home/hero';
-import { HowItWorks, NowShowing, PromoBanner } from '@/components/home/home-sections';
+import { HowItWorks, NowShowing } from '@/components/home/home-sections';
+import { QuickLinks } from '@/components/home/quick-links';
 
 export function HomePage() {
   return (
     <>
+      <QuickLinks />
       <Hero />
-      <PromoBanner />
       <NowShowing />
       <HowItWorks />
     </>
