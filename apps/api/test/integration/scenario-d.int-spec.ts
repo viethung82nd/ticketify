@@ -434,10 +434,21 @@ describeD('Scenario D — delivery survives a crash, SMTP and storage outages', 
       async () => (await mailFor(booking.email)).length > 0,
       RECOVERY_TIMEOUT_MS,
     );
+    // The worker records the send only after SMTP accepted the message (at-least-once, see
+    // DeliveryProcessor.sendEmail), so Mailpit can hold the email a moment before
+    // `email_sent_at` is written: wait for the record instead of reading it once.
+    await eventually(
+      'the email was recorded',
+      async () => (await emailSentAt(booking.bookingId)) !== null,
+    );
+    // Separate jobs: the notification may land after the email.
+    await eventually(
+      'the notification was stored',
+      async () => (await notificationCount(booking.bookingId)) > 0,
+    );
     const mail = await mailFor(booking.email);
     expect(mail).toHaveLength(1);
     expect(mail[0]?.Attachments).toBe(1);
-    expect(await emailSentAt(booking.bookingId)).not.toBeNull();
     expect(await outboxRow(booking.eventId)).toMatchObject({ status: 'PUBLISHED' });
     expect(await pdfExists(client, booking.bookingId)).toBe(true);
     const objects = await client.send(
