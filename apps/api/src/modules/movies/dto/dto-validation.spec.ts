@@ -4,7 +4,7 @@ import { validateSync } from 'class-validator';
 import { resolvePaging } from '../paging';
 import { ListMoviesQueryDto } from './list-movies-query.dto';
 import { CreateMovieDto, UpdateMovieDto } from './movie.dto';
-import { PosterUploadDto } from './poster-upload.dto';
+import { BackdropUploadDto, PosterUploadDto } from './poster-upload.dto';
 
 type DtoClass<T> = new () => T;
 
@@ -133,12 +133,32 @@ describe('CreateMovieDto', () => {
       expect(check(CreateMovieDto, { ...validMovie, synopsis: 42 }).invalid).toEqual(['synopsis']);
     });
   });
+
+  describe('originalTitle', () => {
+    it('is optional, trimmed, and blank is stored as null', () => {
+      expect(check(CreateMovieDto, validMovie).instance.originalTitle).toBeUndefined();
+      expect(
+        check(CreateMovieDto, { ...validMovie, originalTitle: '  Dune: Part Two ' }).instance
+          .originalTitle,
+      ).toBe('Dune: Part Two');
+      expect(
+        check(CreateMovieDto, { ...validMovie, originalTitle: '   ' }).instance.originalTitle,
+      ).toBeNull();
+    });
+
+    it('has the same length limit as the title', () => {
+      const max = CATALOG_LIMITS.titleMax;
+      expect(
+        check(CreateMovieDto, { ...validMovie, originalTitle: 'a'.repeat(max + 1) }).invalid,
+      ).toEqual(['originalTitle']);
+    });
+  });
 });
 
 describe('UpdateMovieDto', () => {
-  it('accepts an empty patch and posterKey: null (remove poster)', () => {
+  it('accepts an empty patch and null image keys (remove the image)', () => {
     expect(check(UpdateMovieDto, {}).invalid).toEqual([]);
-    expect(check(UpdateMovieDto, { posterKey: null }).invalid).toEqual([]);
+    expect(check(UpdateMovieDto, { posterKey: null, backdropKey: null }).invalid).toEqual([]);
   });
 
   it('accepts synopsis: null to clear it', () => {
@@ -177,5 +197,20 @@ describe('PosterUploadDto', () => {
   it('accepts exactly 2 MB', () => {
     const body = { contentType: 'image/png', sizeBytes: CATALOG_LIMITS.posterMaxBytes };
     expect(check(PosterUploadDto, body).invalid).toEqual([]);
+  });
+});
+
+describe('BackdropUploadDto', () => {
+  it('allows up to 5 MB, more than a poster', () => {
+    const max = CATALOG_LIMITS.backdropMaxBytes;
+    expect(check(BackdropUploadDto, { contentType: 'image/jpeg', sizeBytes: max }).invalid).toEqual(
+      [],
+    );
+    expect(
+      check(BackdropUploadDto, { contentType: 'image/jpeg', sizeBytes: max + 1 }).invalid,
+    ).toEqual(['sizeBytes']);
+    expect(check(BackdropUploadDto, { contentType: 'image/gif', sizeBytes: 1024 }).invalid).toEqual(
+      ['contentType'],
+    );
   });
 });

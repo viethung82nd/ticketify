@@ -10,7 +10,13 @@ import { ClockService } from '../../infra/clock/clock.service';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { REDIS } from '../../infra/redis/redis.module';
 import { StorageService } from '../../infra/storage/storage.service';
-import { MOVIE_INCLUDE, MOVIE_ORDER, type MovieWithGenres, toMovieView } from './movie-view';
+import {
+  MOVIE_INCLUDE,
+  MOVIE_ORDER,
+  movieImageUrls,
+  type MovieWithGenres,
+  toMovieView,
+} from './movie-view';
 
 /** One row of the ranking: what is cached, before the movies are loaded. */
 export interface RankedMovie {
@@ -75,7 +81,7 @@ export class TrendingService {
         items.map(async (item, index) => ({
           rank: index + 1,
           ticketsSold: item.ticketsSold,
-          movie: toMovieView(item.movie, await this.storage.imageUrl(item.movie.posterKey)),
+          movie: toMovieView(item.movie, await movieImageUrls(this.storage, item.movie)),
         })),
       ),
     };

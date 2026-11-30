@@ -14,3 +14,16 @@ export class PosterUploadDto {
   @Max(CATALOG_LIMITS.posterMaxBytes)
   sizeBytes: number;
 }
+
+/** Mirrors `backdropUploadRequestSchema`: the same types, a larger size limit. */
+export class BackdropUploadDto {
+  @ApiProperty({ enum: posterContentTypes })
+  @IsIn(posterContentTypes)
+  contentType: PosterContentType;
+
+  @ApiProperty({ minimum: 1, maximum: CATALOG_LIMITS.backdropMaxBytes })
+  @IsInt()
+  @Min(1)
+  @Max(CATALOG_LIMITS.backdropMaxBytes)
+  sizeBytes: number;
+}

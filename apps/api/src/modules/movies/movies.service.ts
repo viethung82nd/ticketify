@@ -19,6 +19,7 @@ import {
   MOVIE_INCLUDE,
   MOVIE_ORDER,
   type MovieWithGenres,
+  movieImageUrls,
   toAdminMovieView,
   toMovieView,
 } from './movie-view';
@@ -33,6 +34,11 @@ import {
 } from './slug';
 
 type Tx = Prisma.TransactionClient;
+
+interface MovieImageKeys {
+  posterKey: string | null;
+  backdropKey: string | null;
+}
 
 /** Slug for titles with no Latin letters or digits at all. */
 const FALLBACK_SLUG = 'phim';
@@ -140,20 +146,22 @@ export class MoviesService {
   }
 
   /**
-   * Ids of movies whose title contains `q`, ignoring case and Vietnamese diacritics.
-   * A sequential scan: fine for one cinema's catalog (hundreds of rows), see README.
+   * Ids of movies whose title or original title contains `q`, ignoring case and Vietnamese
+   * diacritics. A sequential scan: fine for one cinema's catalog (hundreds of rows), see README.
    */
   private async searchIds(q: string): Promise<string[]> {
+    const pattern = searchPattern(q);
     const rows = await this.prisma.$queryRaw<{ id: string }[]>`
       SELECT id FROM movies
-      WHERE lower(translate(title, ${SEARCH_FOLD_FROM}, ${SEARCH_FOLD_TO})) LIKE ${searchPattern(q)} ESCAPE '\\'`;
+      WHERE lower(translate(title, ${SEARCH_FOLD_FROM}, ${SEARCH_FOLD_TO})) LIKE ${pattern} ESCAPE '\\'
+         OR lower(translate(original_title, ${SEARCH_FOLD_FROM}, ${SEARCH_FOLD_TO})) LIKE ${pattern} ESCAPE '\\'`;
     return rows.map((row) => row.id);
   }
 
   // ─── Writes ───
 
   async create(dto: CreateMovieDto): Promise<AdminMovie> {
-    if (dto.posterKey) await this.storage.verifyImage('poster', dto.posterKey);
+    await this.verifyImages(dto);
     const base = slugify(dto.title) || FALLBACK_SLUG;
 
     for (let attempt = 1; ; attempt++) {
@@ -164,6 +172,7 @@ export class MoviesService {
           return tx.movie.create({
             data: {
               title: dto.title,
+              originalTitle: dto.originalTitle ?? null,
               slug,
               synopsis: dto.synopsis ?? null,
               duration: dto.duration,
@@ -171,6 +180,7 @@ export class MoviesService {
               status: dto.status,
               releaseDate: parseIsoDate(dto.releaseDate),
               posterKey: dto.posterKey ?? null,
+              backdropKey: dto.backdropKey ?? null,
               genres: { create: dto.genreIds.map((genreId) => ({ genreId })) },
             },
             include: MOVIE_INCLUDE,
@@ -193,13 +203,13 @@ export class MoviesService {
   }
 
   async update(id: string, dto: UpdateMovieDto): Promise<AdminMovie> {
-    if (dto.posterKey) await this.storage.verifyImage('poster', dto.posterKey);
+    await this.verifyImages(dto);
 
-    let result: { movie: MovieWithGenres; previousPosterKey: string | null };
+    let result: { movie: MovieWithGenres; previous: MovieImageKeys };
     try {
       result = await this.prisma.$transaction(async (tx) => {
-        // Row lock: concurrent poster changes see each other's key, so the right one is removed.
-        const previousPosterKey = await this.lockMovie(tx, id);
+        // Row lock: concurrent image changes see each other's keys, so the right ones are removed.
+        const previous = await this.lockMovie(tx, id);
         if (dto.genreIds) await this.assertGenresExist(tx, dto.genreIds);
         if (dto.slug !== undefined) await this.assertSlugFree(tx, dto.slug, id);
 
@@ -207,6 +217,7 @@ export class MoviesService {
           where: { id },
           data: {
             title: dto.title,
+            originalTitle: dto.originalTitle,
             slug: dto.slug,
             synopsis: dto.synopsis,
             duration: dto.duration,
@@ -214,6 +225,7 @@ export class MoviesService {
             status: dto.status,
             releaseDate: dto.releaseDate === undefined ? undefined : parseIsoDate(dto.releaseDate),
             posterKey: dto.posterKey,
+            backdropKey: dto.backdropKey,
             genres:
               dto.genreIds === undefined
                 ? undefined
@@ -224,7 +236,7 @@ export class MoviesService {
           },
           include: MOVIE_INCLUDE,
         });
-        return { movie, previousPosterKey };
+        return { movie, previous };
       });
     } catch (error) {
       if (dto.slug !== undefined && isPrismaError(error, PrismaErrorCode.uniqueViolation)) {
@@ -236,41 +248,54 @@ export class MoviesService {
       throw error;
     }
 
-    const { movie, previousPosterKey } = result;
-    if (previousPosterKey && previousPosterKey !== movie.posterKey) {
-      await this.removePosterIfUnused(previousPosterKey);
+    const { movie, previous } = result;
+    for (const key of [previous.posterKey, previous.backdropKey]) {
+      if (key && key !== movie.posterKey && key !== movie.backdropKey) {
+        await this.removeImageIfUnused(key);
+      }
     }
     return this.toAdminView(movie);
   }
 
   /** Only movies without any showtime; otherwise the admin should set status ENDED. */
   async remove(id: string): Promise<void> {
-    let posterKey: string | null;
+    let images: MovieImageKeys;
     try {
-      posterKey = await this.prisma.$transaction(async (tx) => {
+      images = await this.prisma.$transaction(async (tx) => {
         // FOR UPDATE blocks a concurrent showtime insert (its FK check needs a share lock).
-        const key = await this.lockMovie(tx, id);
+        const keys = await this.lockMovie(tx, id);
         if ((await tx.showtime.count({ where: { movieId: id } })) > 0) throw hasShowtimes();
         await tx.movie.delete({ where: { id } });
-        return key;
+        return keys;
       });
     } catch (error) {
       // showtimes.movie_id is ON DELETE RESTRICT: the database is the last line of defence.
       if (isPrismaError(error, PrismaErrorCode.foreignKeyViolation)) throw hasShowtimes();
       throw error;
     }
-    if (posterKey) await this.removePosterIfUnused(posterKey);
+    for (const key of [images.posterKey, images.backdropKey]) {
+      if (key) await this.removeImageIfUnused(key);
+    }
   }
 
   // ─── Helpers ───
 
-  /** Locks the movie row for the rest of the transaction; returns its poster key. */
-  private async lockMovie(tx: Tx, id: string): Promise<string | null> {
-    const rows = await tx.$queryRaw<{ poster_key: string | null }[]>`
-      SELECT poster_key FROM movies WHERE id = ${id}::uuid FOR UPDATE`;
+  /** 422 unless every image key sent was uploaded (`null` removes an image: nothing to check). */
+  private async verifyImages(dto: {
+    posterKey?: string | null;
+    backdropKey?: string | null;
+  }): Promise<void> {
+    if (dto.posterKey) await this.storage.verifyImage('poster', dto.posterKey);
+    if (dto.backdropKey) await this.storage.verifyImage('backdrop', dto.backdropKey);
+  }
+
+  /** Locks the movie row for the rest of the transaction; returns its image keys. */
+  private async lockMovie(tx: Tx, id: string): Promise<MovieImageKeys> {
+    const rows = await tx.$queryRaw<{ poster_key: string | null; backdrop_key: string | null }[]>`
+      SELECT poster_key, backdrop_key FROM movies WHERE id = ${id}::uuid FOR UPDATE`;
     const row = rows[0];
     if (!row) throw movieNotFound();
-    return row.poster_key;
+    return { posterKey: row.poster_key, backdropKey: row.backdrop_key };
   }
 
   private async assertGenresExist(tx: Tx, genreIds: string[]): Promise<void> {
@@ -304,17 +329,20 @@ export class MoviesService {
     if (owner && owner.id !== movieId) throw slugTaken(slug);
   }
 
-  /** Deletes a replaced poster unless another movie still points at the same object. */
-  private async removePosterIfUnused(key: string): Promise<void> {
-    if ((await this.prisma.movie.count({ where: { posterKey: key } })) > 0) return;
+  /** Deletes a replaced image unless a movie still points at the same object. */
+  private async removeImageIfUnused(key: string): Promise<void> {
+    const users = await this.prisma.movie.count({
+      where: { OR: [{ posterKey: key }, { backdropKey: key }] },
+    });
+    if (users > 0) return;
     await this.storage.deleteQuietly(key);
   }
 
   private async toView(movie: MovieWithGenres): Promise<MovieView> {
-    return toMovieView(movie, await this.storage.imageUrl(movie.posterKey));
+    return toMovieView(movie, await movieImageUrls(this.storage, movie));
   }
 
   private async toAdminView(movie: MovieWithGenres): Promise<AdminMovie> {
-    return toAdminMovieView(movie, await this.storage.imageUrl(movie.posterKey));
+    return toAdminMovieView(movie, await movieImageUrls(this.storage, movie));
   }
 }
