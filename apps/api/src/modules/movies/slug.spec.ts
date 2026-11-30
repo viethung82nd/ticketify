@@ -56,6 +56,11 @@ describe('firstFreeSlug', () => {
     expect(firstFreeSlug('phim', new Set(['phim', 'phim-2', 'phim-3']))).toBe('phim-4');
     expect(firstFreeSlug('phim', new Set(['phim', 'phim-3']))).toBe('phim-2');
   });
+
+  it('never returns a reserved slug, so a movie cannot hide a /movies/<word> route', () => {
+    expect(firstFreeSlug('trending', new Set())).toBe('trending-2');
+    expect(firstFreeSlug('trending', new Set(['trending-2']))).toBe('trending-3');
+  });
 });
 
 describe('accent-insensitive search', () => {

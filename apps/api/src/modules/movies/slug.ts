@@ -25,12 +25,19 @@ export function slugify(text: string, maxLength = SLUG_BASE_MAX): string {
   return (lastHyphen > 0 ? cut.slice(0, lastHyphen) : cut).replace(/-+$/, '');
 }
 
-/** `base`, or `base-2`, `base-3`… — the first one not in `taken`. */
+/**
+ * Slugs no movie may have, because `GET /movies/<word>` is a route of its own
+ * (`/movies/trending`) and is matched before `/movies/:slug`.
+ */
+export const RESERVED_SLUGS: ReadonlySet<string> = new Set(['trending']);
+
+/** `base`, or `base-2`, `base-3`… — the first one neither in `taken` nor reserved. */
 export function firstFreeSlug(base: string, taken: ReadonlySet<string>): string {
-  if (!taken.has(base)) return base;
+  const free = (slug: string) => !taken.has(slug) && !RESERVED_SLUGS.has(slug);
+  if (free(base)) return base;
   for (let n = 2; ; n++) {
     const candidate = `${base}-${n}`;
-    if (!taken.has(candidate)) return candidate;
+    if (free(candidate)) return candidate;
   }
 }
 
