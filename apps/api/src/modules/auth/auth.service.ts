@@ -8,6 +8,7 @@ import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
 import { LoginRateLimiter } from './login-rate-limiter';
 import { PasswordHasher } from './password/password-hasher';
+import { RegisterRateLimiter } from './register-rate-limiter';
 import { AccessTokenIssuer } from './tokens/access-token.issuer';
 import { RefreshTokenService } from './tokens/refresh-token.service';
 
@@ -27,10 +28,15 @@ export class AuthService {
     private readonly accessTokens: AccessTokenIssuer,
     private readonly refreshTokens: RefreshTokenService,
     private readonly rateLimiter: LoginRateLimiter,
+    private readonly registerLimiter: RegisterRateLimiter,
   ) {}
 
-  /** Creates the account and signs it in. Duplicate email (even under a race) → `409`. */
-  async register(dto: RegisterDto): Promise<AuthResult> {
+  /**
+   * Creates the account and signs it in. Duplicate email (even under a race) → `409`;
+   * too many sign-ups from one IP → `429` before any hashing.
+   */
+  async register(dto: RegisterDto, ip: string): Promise<AuthResult> {
+    await this.registerLimiter.consume(ip);
     const passwordHash = await this.hasher.hash(dto.password);
     const { token, data } = this.refreshTokens.newToken();
     try {

@@ -20,6 +20,8 @@ const PASSWORD = 'correct horse battery';
 const COOKIE = 'refresh_token';
 const LOGIN_MAX = 5;
 const IP_MAX = LOGIN_MAX * 4;
+/** Above the 15 concurrent sign-ups of the EMAIL_TAKEN race test. */
+const REGISTER_MAX = 20;
 const DEAD_REDIS = 'redis://127.0.0.1:1';
 
 /** Routes that exist only in this test, to observe the global guards. */
@@ -81,7 +83,12 @@ describe('Auth (real Postgres + Redis)', () => {
       process.env,
       appTestEnv(
         { databaseUrl: db.url, redisUrl: redis.url },
-        { LOGIN_RATE_LIMIT_MAX: String(LOGIN_MAX), LOGIN_RATE_LIMIT_WINDOW_SECONDS: '900' },
+        {
+          LOGIN_RATE_LIMIT_MAX: String(LOGIN_MAX),
+          LOGIN_RATE_LIMIT_WINDOW_SECONDS: '900',
+          REGISTER_RATE_LIMIT_MAX: String(REGISTER_MAX),
+          REGISTER_RATE_LIMIT_WINDOW_SECONDS: '3600',
+        },
       ),
     );
     ({ AppModule } = await import('../../../src/app.module.js'));
@@ -97,7 +104,7 @@ describe('Auth (real Postgres + Redis)', () => {
 
   beforeEach(async () => {
     clock.set(START);
-    // Login counters are per IP and every request comes from 127.0.0.1.
+    // Login and sign-up counters are per IP and every request comes from 127.0.0.1.
     await redis.client.flushdb();
   });
 
@@ -603,6 +610,43 @@ describe('Auth (real Postgres + Redis)', () => {
       } finally {
         await degraded.close();
       }
+    });
+  });
+
+  // ─── 6.5 Sign-up rate limit ───
+
+  describe('register rate limit', () => {
+    it(`per IP: ${REGISTER_MAX} sign-ups (taken emails included), then 429 before creating anyone`, async () => {
+      const { email: taken } = await signUp();
+      const responses = await Promise.all(
+        Array.from({ length: REGISTER_MAX - 1 }, (_, i) =>
+          i === 0 ? register(taken) : register(),
+        ),
+      );
+      expect(responses.map((res) => res.status).sort()).toEqual([
+        ...Array.from({ length: REGISTER_MAX - 2 }, () => 201),
+        409,
+      ]);
+
+      const email = uniqueEmail();
+      const res = await register(email);
+
+      expect(res.status).toBe(429);
+      const error = errorOf(res);
+      expect(error.code).toBe('TOO_MANY_ATTEMPTS');
+      const { retryAfterSeconds } = error.details as { retryAfterSeconds: number };
+      expect(retryAfterSeconds).toBeGreaterThan(0);
+      expect(retryAfterSeconds).toBeLessThanOrEqual(3600);
+      expect(await db.prisma.user.count({ where: { email } })).toBe(0);
+      expect(await redis.client.keys('rl:register:ip:*')).toEqual(['rl:register:ip:127.0.0.1']);
+    });
+
+    it('does not share a budget with login', async () => {
+      const { email } = await signUp();
+      for (let i = 0; i < IP_MAX; i++) await login(uniqueEmail(), 'wrong password!');
+
+      expect((await login(email)).status).toBe(429);
+      expect((await register()).status).toBe(201);
     });
   });
 });

@@ -114,6 +114,9 @@ export const envSchema = z
     /** Login attempts allowed per email inside one window (the per-IP limit is a multiple). */
     LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(900),
+    /** `POST /auth/register` requests allowed per client IP inside one window (ROADMAP 6.5). */
+    REGISTER_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+    REGISTER_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(3600),
     /** `POST /bookings` requests allowed per user inside one fixed window (ROADMAP 2.9). */
     BOOKING_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
     BOOKING_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),

@@ -40,6 +40,8 @@ const API_ENV = {
   VNPAY_TMN_CODE: VNPAY.tmnCode,
   VNPAY_HASH_SECRET: VNPAY.hashSecret,
   VNPAY_RETURN_URL: `${WEB_URL}/payment/result`,
+  // Every run signs a new user up from 127.0.0.1; the default 10 an hour would stop repeated runs.
+  REGISTER_RATE_LIMIT_MAX: '1000',
 };
 
 export default defineConfig({
