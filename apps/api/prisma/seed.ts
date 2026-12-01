@@ -65,9 +65,14 @@ async function seedCatalog(prisma: PrismaClient): Promise<void> {
     genreIds.set(genre.slug, row.id);
   }
 
-  for (const { genres, releaseDate, ...movie } of MOVIES) {
+  // `art` only drives scripts/render-seed-images.ts.
+  for (const { genres, releaseDate, art: _art, originalTitle, ...movie } of MOVIES) {
     const links = genres.map((slug) => ({ genreId: genreIds.get(slug)! }));
-    const data = { ...movie, releaseDate: new Date(releaseDate) };
+    const data = {
+      ...movie,
+      originalTitle: originalTitle ?? null,
+      releaseDate: new Date(releaseDate),
+    };
     await prisma.movie.upsert({
       where: { slug: movie.slug },
       // Replace genre links so the movie always matches the seed definition.
