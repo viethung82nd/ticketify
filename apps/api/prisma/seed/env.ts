@@ -1,3 +1,4 @@
+import { DEFAULT_CINEMA_TIME_ZONE } from '@ticketify/shared';
 import { z } from 'zod';
 
 const password = z.string().min(8, { error: 'must be at least 8 characters' });
@@ -9,6 +10,10 @@ export const seedEnvSchema = z.object({
   SEED_ADMIN_PASSWORD: password,
   SEED_STAFF_PASSWORD: password,
   SEED_USER_PASSWORD: password,
+  // Same defaults as the API (src/config/env.schema.ts): showtimes are planned on the cinema's
+  // wall clock and end after the film plus the cleaning time.
+  CINEMA_TZ: z.string().trim().min(1).catch(DEFAULT_CINEMA_TIME_ZONE),
+  SHOWTIME_CLEANUP_MINUTES: z.coerce.number().int().nonnegative().catch(15),
   // Object storage, the same variables as the API. Optional: without them (or with the store
   // down) the seed still runs and only skips the movie images.
   S3_ENDPOINT: optional,

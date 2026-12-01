@@ -18,6 +18,7 @@ import {
 } from './seed/data';
 import { loadSeedEnv, type SeedEnv, seedStorageOf } from './seed/env';
 import { seedMovieImages } from './seed/images';
+import { seedShowtimes } from './seed/showtimes';
 
 loadEnv({ path: ['.env', '../../.env'], quiet: true });
 
@@ -106,6 +107,15 @@ async function main(): Promise<void> {
     await seedRooms(prisma);
     await seedCatalog(prisma);
     const images = await seedMovieImages(prisma, seedStorageOf(env));
+    const showtimes = await seedShowtimes(prisma, {
+      // A standalone script has no ClockService: the plan starts from the real now.
+      // eslint-disable-next-line no-restricted-syntax
+      now: new Date(),
+      timeZone: env.CINEMA_TZ,
+      cleanupMinutes: env.SHOWTIME_CLEANUP_MINUTES,
+      rooms: ROOMS.map((room) => room.name),
+      movies: MOVIES,
+    });
 
     const [users, seats, prices, movies] = await Promise.all([
       prisma.user.count(),
@@ -114,7 +124,8 @@ async function main(): Promise<void> {
       prisma.movie.count(),
     ]);
     console.log(
-      `Seed done: ${users} users, ${seats} seats, ${prices} prices, ${movies} movies; ${images}`,
+      `Seed done: ${users} users, ${seats} seats, ${prices} prices, ${movies} movies; ` +
+        `${images}; ${showtimes}`,
     );
   } finally {
     await prisma.$disconnect();
