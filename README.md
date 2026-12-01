@@ -48,6 +48,8 @@ Tài khoản seed: `admin@ticketify.local`, `staff@ticketify.local`, `user@ticke
 
 Seed có 20 phim hư cấu (tên, nội dung và ảnh đều tự tạo) đủ ba trạng thái, kèm poster và ảnh nền vẽ bằng `apps/api/scripts/render-seed-images.ts` (ảnh JPEG đã commit trong `apps/api/prisma/seed/images/`). Seed chỉ tải ảnh lên RustFS cho phim **chưa có** ảnh, nên không ghi đè ảnh admin đã tải; thiếu biến `S3_*` hoặc RustFS chưa chạy thì seed bỏ qua phần ảnh và báo một dòng.
 
+Seed cũng có 3 phòng (10×12, 9×10, 10×14) và lịch chiếu 7 ngày tới tính từ hôm nay: mỗi phòng chiếu nối tiếp từ 9:00, suất cuối bắt đầu trước 22:30, phim đã khởi chiếu và chưa kết thúc chiếu mỗi ngày. Giá ghế được chốt như khi admin tạo suất (theo loại ngày, lễ trước cuối tuần). Chạy lại seed chỉ thêm suất của ngày mới và bỏ qua khung giờ đã có suất trong phòng, nên không đụng suất admin tự tạo.
+
 API **không khởi động** nếu biến môi trường thiếu hoặc sai: lỗi liệt kê từng biến (schema: `apps/api/src/config/env.schema.ts`).
 
 ## Lệnh thường dùng
