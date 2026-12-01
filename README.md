@@ -46,6 +46,8 @@ pnpm --filter @ticketify/api dev:worker   # worker BullMQ: hết hạn giữ gh�
 
 Tài khoản seed: `admin@ticketify.local`, `staff@ticketify.local`, `user@ticketify.local`, mật khẩu lấy từ `SEED_*_PASSWORD` trong `.env` (chỉ dùng cho dev).
 
+Seed có 20 phim hư cấu (tên, nội dung và ảnh đều tự tạo) đủ ba trạng thái, kèm poster và ảnh nền vẽ bằng `apps/api/scripts/render-seed-images.ts` (ảnh JPEG đã commit trong `apps/api/prisma/seed/images/`). Seed chỉ tải ảnh lên RustFS cho phim **chưa có** ảnh, nên không ghi đè ảnh admin đã tải; thiếu biến `S3_*` hoặc RustFS chưa chạy thì seed bỏ qua phần ảnh và báo một dòng.
+
 API **không khởi động** nếu biến môi trường thiếu hoặc sai: lỗi liệt kê từng biến (schema: `apps/api/src/config/env.schema.ts`).
 
 ## Lệnh thường dùng
