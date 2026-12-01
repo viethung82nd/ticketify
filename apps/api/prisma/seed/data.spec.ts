@@ -1,11 +1,11 @@
 import { existsSync } from 'node:fs';
 import { isBackdropKey, isPosterKey } from '@ticketify/shared';
-import { buildRoomLayout, MOVIES, GENRES, ROOM, SEAT_PRICES } from './data';
+import { buildRoomLayout, MOVIES, GENRES, SEAT_PRICES } from './data';
 import { loadSeedEnv, seedStorageOf } from './env';
 import { seedImageFile, seedImageKey } from './images';
 
 describe('seed data', () => {
-  const layout = buildRoomLayout(ROOM.rows, ROOM.cols);
+  const layout = buildRoomLayout(10, 12);
 
   it('builds a full 10×12 grid with unique positions', () => {
     expect(layout).toHaveLength(120);
