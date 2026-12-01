@@ -352,7 +352,18 @@ export const MOVIES: SeedMovie[] = [
   },
 ];
 
-export const ROOM = { name: 'Phòng 1', rows: 10, cols: 12 } as const;
+export interface SeedRoom {
+  name: string;
+  rows: number;
+  cols: number;
+}
+
+/** Three rooms of different sizes; the layout of each comes from buildRoomLayout. */
+export const ROOMS: SeedRoom[] = [
+  { name: 'Phòng 1', rows: 10, cols: 12 },
+  { name: 'Phòng 2', rows: 9, cols: 10 },
+  { name: 'Phòng 3', rows: 10, cols: 14 },
+];
 
 export interface SeatSpec {
   row: string;

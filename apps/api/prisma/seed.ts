@@ -7,7 +7,15 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { config as loadEnv } from 'dotenv';
 import { PrismaClient } from '../src/generated/prisma/client';
 import { DayType, SeatType } from '../src/generated/prisma/enums';
-import { buildRoomLayout, GENRES, MOVIES, ROOM, SEAT_PRICES, USERS } from './seed/data';
+import {
+  buildRoomLayout,
+  GENRES,
+  MOVIES,
+  ROOMS,
+  SEAT_PRICES,
+  type SeedRoom,
+  USERS,
+} from './seed/data';
 import { loadSeedEnv, type SeedEnv, seedStorageOf } from './seed/env';
 import { seedMovieImages } from './seed/images';
 
@@ -38,14 +46,18 @@ async function seedPrices(prisma: PrismaClient): Promise<void> {
   }
 }
 
-async function seedRoom(prisma: PrismaClient): Promise<void> {
+async function seedRooms(prisma: PrismaClient): Promise<void> {
+  for (const spec of ROOMS) await seedRoom(prisma, spec);
+}
+
+async function seedRoom(prisma: PrismaClient, spec: SeedRoom): Promise<void> {
   const room = await prisma.room.upsert({
-    where: { name: ROOM.name },
-    update: { rows: ROOM.rows, cols: ROOM.cols },
-    create: { name: ROOM.name, rows: ROOM.rows, cols: ROOM.cols },
+    where: { name: spec.name },
+    update: { rows: spec.rows, cols: spec.cols },
+    create: { name: spec.name, rows: spec.rows, cols: spec.cols },
   });
   await prisma.$transaction(
-    buildRoomLayout(ROOM.rows, ROOM.cols).map((seat) =>
+    buildRoomLayout(spec.rows, spec.cols).map((seat) =>
       prisma.seat.upsert({
         where: { roomId_row_number: { roomId: room.id, row: seat.row, number: seat.number } },
         update: { type: seat.type, coupleGroup: seat.coupleGroup, isActive: true },
@@ -91,7 +103,7 @@ async function main(): Promise<void> {
   try {
     await seedUsers(prisma, env);
     await seedPrices(prisma);
-    await seedRoom(prisma);
+    await seedRooms(prisma);
     await seedCatalog(prisma);
     const images = await seedMovieImages(prisma, seedStorageOf(env));
 
