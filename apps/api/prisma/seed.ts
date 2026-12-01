@@ -8,7 +8,8 @@ import { config as loadEnv } from 'dotenv';
 import { PrismaClient } from '../src/generated/prisma/client';
 import { DayType, SeatType } from '../src/generated/prisma/enums';
 import { buildRoomLayout, GENRES, MOVIES, ROOM, SEAT_PRICES, USERS } from './seed/data';
-import { loadSeedEnv, type SeedEnv } from './seed/env';
+import { loadSeedEnv, type SeedEnv, seedStorageOf } from './seed/env';
+import { seedMovieImages } from './seed/images';
 
 loadEnv({ path: ['.env', '../../.env'], quiet: true });
 
@@ -65,7 +66,7 @@ async function seedCatalog(prisma: PrismaClient): Promise<void> {
     genreIds.set(genre.slug, row.id);
   }
 
-  // `art` only drives scripts/render-seed-images.ts.
+  // `art` only drives scripts/render-seed-images.ts; images are uploaded by seedMovieImages.
   for (const { genres, releaseDate, art: _art, originalTitle, ...movie } of MOVIES) {
     const links = genres.map((slug) => ({ genreId: genreIds.get(slug)! }));
     const data = {
@@ -92,6 +93,7 @@ async function main(): Promise<void> {
     await seedPrices(prisma);
     await seedRoom(prisma);
     await seedCatalog(prisma);
+    const images = await seedMovieImages(prisma, seedStorageOf(env));
 
     const [users, seats, prices, movies] = await Promise.all([
       prisma.user.count(),
@@ -99,7 +101,9 @@ async function main(): Promise<void> {
       prisma.seatPrice.count(),
       prisma.movie.count(),
     ]);
-    console.log(`Seed done: ${users} users, ${seats} seats, ${prices} prices, ${movies} movies`);
+    console.log(
+      `Seed done: ${users} users, ${seats} seats, ${prices} prices, ${movies} movies; ${images}`,
+    );
   } finally {
     await prisma.$disconnect();
   }
