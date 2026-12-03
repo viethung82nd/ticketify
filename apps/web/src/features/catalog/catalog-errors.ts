@@ -59,6 +59,12 @@ const MESSAGES: Record<string, string> = {
     'Đã có combo cùng tên (không phân biệt chữ hoa, chữ thường và dấu).',
   [ComboErrorCode.COMBO_IN_USE]:
     'Combo đã có trong đơn đặt vé nên không thể xóa. Hãy tắt combo để ẩn khỏi khách hàng.',
+  [ComboErrorCode.INVALID_ITEMS]: 'Có sản phẩm trong combo không còn tồn tại. Hãy tải lại trang.',
+  [ComboErrorCode.PRODUCT_NOT_FOUND]: 'Không tìm thấy sản phẩm. Có thể sản phẩm đã bị xóa.',
+  [ComboErrorCode.PRODUCT_NAME_TAKEN]: 'Đã có sản phẩm cùng tên.',
+  [ComboErrorCode.PRODUCT_IN_USE]:
+    'Sản phẩm đang nằm trong combo hoặc đơn đặt vé nên không thể xóa. Hãy tắt sản phẩm thay vì xóa.',
+  [ComboErrorCode.STOCK_NEGATIVE]: 'Không thể trừ quá số tồn kho hiện có.',
   // Vouchers (admin, ROADMAP 5.1).
   [VoucherErrorCode.VOUCHER_NOT_FOUND]: 'Không tìm thấy voucher. Có thể voucher đã bị xóa.',
   [VoucherErrorCode.VOUCHER_CODE_TAKEN]:
