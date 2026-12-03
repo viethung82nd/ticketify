@@ -143,3 +143,11 @@ export const VoucherUsageStatus = {
   RELEASED: 'RELEASED',
 } as const;
 export type VoucherUsageStatus = ValueOf<typeof VoucherUsageStatus>;
+
+/** Stock a booking took (UC-A04). RESERVED ──► CONSUMED | RELEASED */
+export const StockReservationStatus = {
+  RESERVED: 'RESERVED',
+  CONSUMED: 'CONSUMED',
+  RELEASED: 'RELEASED',
+} as const;
+export type StockReservationStatus = ValueOf<typeof StockReservationStatus>;

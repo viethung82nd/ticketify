@@ -19,12 +19,15 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiTags,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import { type AdminCombo, type Combo, Role } from '@ticketify/shared';
+import { type AdminCombo, type Combo, type Product, Role } from '@ticketify/shared';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CombosService } from './combos.service';
 import { CreateComboDto, UpdateComboDto } from './dto/combo.dto';
+import { CreateProductDto, UpdateProductDto } from './dto/product.dto';
+import { ProductsService } from './products.service';
 
 const uuid = new ParseUUIDPipe();
 
@@ -77,5 +80,47 @@ export class AdminCombosController {
   @ApiConflictResponse({ description: 'COMBO_IN_USE: referenced by bookings, switch it off' })
   remove(@Param('id', uuid) id: string): Promise<void> {
     return this.combos.remove(id);
+  }
+}
+
+@ApiTags('admin: combos')
+@ApiBearerAuth()
+@ApiForbiddenResponse({ description: 'FORBIDDEN: ADMIN only' })
+@Roles(Role.ADMIN)
+@Controller('admin/products')
+export class AdminProductsController {
+  constructor(private readonly products: ProductsService) {}
+
+  @Get()
+  @ApiOkResponse({
+    description: 'Every product, by name, with stock and units held by unpaid bookings',
+  })
+  list(): Promise<Product[]> {
+    return this.products.list();
+  }
+
+  @Post()
+  @ApiCreatedResponse({ description: 'Created' })
+  @ApiConflictResponse({ description: 'PRODUCT_NAME_TAKEN' })
+  create(@Body() dto: CreateProductDto): Promise<Product> {
+    return this.products.create(dto);
+  }
+
+  @Patch(':id')
+  @ApiOkResponse({ description: 'Updated; stock changes by stockDelta' })
+  @ApiNotFoundResponse({ description: 'PRODUCT_NOT_FOUND' })
+  @ApiConflictResponse({ description: 'PRODUCT_NAME_TAKEN' })
+  @ApiUnprocessableEntityResponse({ description: 'STOCK_NEGATIVE' })
+  update(@Param('id', uuid) id: string, @Body() dto: UpdateProductDto): Promise<Product> {
+    return this.products.update(id, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'Deleted' })
+  @ApiNotFoundResponse({ description: 'PRODUCT_NOT_FOUND' })
+  @ApiConflictResponse({ description: 'PRODUCT_IN_USE: in a combo or a booking, switch it off' })
+  remove(@Param('id', uuid) id: string): Promise<void> {
+    return this.products.remove(id);
   }
 }

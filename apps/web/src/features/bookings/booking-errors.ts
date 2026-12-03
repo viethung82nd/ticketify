@@ -72,6 +72,8 @@ export function holdErrorMessage(error: unknown): string {
       return 'Suất chiếu đã bị hủy.';
     case BookingErrorCode.COMBO_NOT_AVAILABLE:
       return 'Một số combo vừa ngừng bán và đã được bỏ khỏi đơn. Vui lòng kiểm tra lại rồi bấm “Tiếp tục”.';
+    case BookingErrorCode.COMBO_OUT_OF_STOCK:
+      return 'Một số combo vừa hết hàng và đã được bỏ khỏi đơn. Vui lòng kiểm tra lại rồi bấm “Tiếp tục”.';
     case BookingErrorCode.SEAT_NOT_FOUND:
     case BookingErrorCode.COUPLE_INCOMPLETE:
       return 'Sơ đồ ghế vừa thay đổi. Sơ đồ đã được tải lại, vui lòng chọn lại ghế.';

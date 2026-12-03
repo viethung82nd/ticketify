@@ -154,7 +154,13 @@ describe('Combos (real Postgres + Redis)', () => {
       const visible = bodyOf<Combo[]>(await http().get('/combos'));
       expect(visible.map((c) => c.name)).toEqual(['Bắp rang', 'Dừa tươi', 'Đồ uống lớn']);
       // Public view: no admin fields (isActive, bookingCount, timestamps).
-      expect(Object.keys(visible[0]!).sort()).toEqual(['description', 'id', 'name', 'price']);
+      expect(Object.keys(visible[0]!).sort()).toEqual([
+        'description',
+        'id',
+        'inStock',
+        'name',
+        'price',
+      ]);
       expect(visible[0]).toMatchObject({ name: 'Bắp rang', description: null, price: 50_000 });
 
       // Switching it back on makes it public again.

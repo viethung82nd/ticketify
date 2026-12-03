@@ -34,6 +34,7 @@ import {
   updateCombo,
   useAdminCombos,
 } from '@/features/combos/combos-api';
+import { ComboItemsCell, ProductsSection } from '@/features/combos/stock-section';
 import { cn } from '@/lib/utils';
 
 type ComboFormInput = z.input<typeof createComboRequestSchema>;
@@ -266,6 +267,9 @@ function ComboRow({ combo, onDelete }: { combo: AdminCombo; onDelete: () => void
           {combo.isActive ? 'Đang bán' : 'Đã tắt'}
         </Button>
       </td>
+      <td className="px-4 py-3">
+        <ComboItemsCell combo={combo} />
+      </td>
       <td className="px-4 py-3 text-cream tabular-nums">{combo.bookingCount}</td>
       <td className="px-4 py-3">
         {!editing && (
@@ -394,7 +398,7 @@ export function AdminCombosPage() {
         <EmptyState title="Chưa có combo nào" />
       ) : (
         <TableScroll label="Danh sách combo">
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-[880px] text-left text-sm">
             <caption className="sr-only">Danh sách combo</caption>
             <thead className="border-b border-white/10 text-xs text-muted-foreground uppercase">
               <tr>
@@ -406,6 +410,9 @@ export function AdminCombosPage() {
                 </th>
                 <th scope="col" className="px-4 py-3">
                   Trạng thái
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Thành phần
                 </th>
                 <th scope="col" className="px-4 py-3">
                   Số đơn
@@ -428,6 +435,7 @@ export function AdminCombosPage() {
         </TableScroll>
       )}
       <DeleteComboDialog combo={toDelete} onClose={() => setToDelete(null)} />
+      <ProductsSection />
     </AdminShell>
   );
 }

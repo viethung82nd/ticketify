@@ -90,10 +90,12 @@ function QuantityStepper({
   label,
   value,
   onChange,
+  disabled = false,
 }: {
   label: string;
   value: number;
   onChange: (next: number) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex items-center gap-1" role="group" aria-label={`Số lượng ${label}`}>
@@ -115,7 +117,7 @@ function QuantityStepper({
         variant="outline"
         size="icon-sm"
         aria-label={`Thêm một ${label}`}
-        disabled={value >= BOOKING_LIMITS.comboQuantityMax}
+        disabled={disabled || value >= BOOKING_LIMITS.comboQuantityMax}
         onClick={() => onChange(value + 1)}
       >
         <Plus aria-hidden />
@@ -239,9 +241,14 @@ export function BookingPage() {
         setAnnouncement(text);
         return;
       }
-      if (code === BookingErrorCode.COMBO_NOT_AVAILABLE) {
+      if (
+        code === BookingErrorCode.COMBO_NOT_AVAILABLE ||
+        code === BookingErrorCode.COMBO_OUT_OF_STOCK
+      ) {
         const refreshed = await combos.refetch();
-        const onSale = new Set((refreshed.data ?? []).map((combo) => combo.id));
+        const onSale = new Set(
+          (refreshed.data ?? []).filter((combo) => combo.inStock).map((combo) => combo.id),
+        );
         setQuantities((current) =>
           Object.fromEntries(Object.entries(current).filter(([id]) => onSale.has(id))),
         );
@@ -423,10 +430,16 @@ export function BookingPage() {
                   <li key={combo.id} className="flex items-center justify-between gap-3">
                     <div className="min-w-0 text-sm">
                       <p className="truncate font-medium text-cream">{combo.name}</p>
-                      <p className="text-muted-foreground tabular-nums">{vnd(combo.price)}</p>
+                      <p className="text-muted-foreground tabular-nums">
+                        {vnd(combo.price)}
+                        {combo.inStock ? null : (
+                          <span className="ml-2 font-medium text-destructive">Hết hàng</span>
+                        )}
+                      </p>
                     </div>
                     <QuantityStepper
                       label={combo.name}
+                      disabled={!combo.inStock}
                       value={quantities[combo.id] ?? 0}
                       onChange={(next) => setQuantity(combo.id, next)}
                     />

@@ -1,8 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { COMBO_LIMITS } from '@ticketify/shared';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
+  IsUUID,
+  ValidateNested,
   IsInt,
   IsOptional,
   IsString,
@@ -12,7 +16,37 @@ import {
   Min,
 } from 'class-validator';
 import { trimNfcBlankToNull, trimNfcValue } from '../../../common/dto/transforms';
+import { ValidateBy } from 'class-validator';
 import { OptionalNotNull } from '../../../common/dto/validators';
+
+/** Each productId at most once in `items`. */
+const UniqueProducts = () =>
+  ValidateBy({
+    name: 'uniqueProducts',
+    validator: {
+      validate: (value: unknown) =>
+        !Array.isArray(value) ||
+        new Set(value.map((item: { productId?: unknown }) => item?.productId)).size ===
+          value.length,
+      defaultMessage: () => 'items must not name a product twice',
+    },
+  });
+
+/** One product of a combo (UC-A04). */
+export class ComboItemDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  productId: string;
+
+  @ApiProperty({ minimum: 1, maximum: COMBO_LIMITS.itemQuantityMax })
+  @IsInt()
+  @Min(1)
+  @Max(COMBO_LIMITS.itemQuantityMax)
+  quantity: number;
+}
+
+const itemsDescription =
+  'Products the combo is made of (replaces the whole list); empty = no stock limit. Each product at most once.';
 
 /**
  * Mirrors `createComboRequestSchema`. Name length and price range are value limits, so breaking
@@ -51,6 +85,19 @@ export class CreateComboDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiPropertyOptional({
+    type: [ComboItemDto],
+    maxItems: COMBO_LIMITS.itemsMax,
+    description: itemsDescription,
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(COMBO_LIMITS.itemsMax)
+  @ValidateNested({ each: true })
+  @Type(() => ComboItemDto)
+  @UniqueProducts()
+  items?: ComboItemDto[];
 }
 
 /** Mirrors `updateComboRequestSchema`. Omitted fields stay; `description: null` clears it. */
@@ -80,4 +127,17 @@ export class UpdateComboDto {
   @OptionalNotNull()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiPropertyOptional({
+    type: [ComboItemDto],
+    maxItems: COMBO_LIMITS.itemsMax,
+    description: itemsDescription,
+  })
+  @OptionalNotNull()
+  @IsArray()
+  @ArrayMaxSize(COMBO_LIMITS.itemsMax)
+  @ValidateNested({ each: true })
+  @Type(() => ComboItemDto)
+  @UniqueProducts()
+  items?: ComboItemDto[];
 }
