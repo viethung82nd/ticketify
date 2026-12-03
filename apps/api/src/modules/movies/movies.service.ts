@@ -1,14 +1,18 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
+  addDays,
   type AdminMovie,
   CATALOG_LIMITS,
+  cinemaInstantOf,
   CatalogErrorCode,
   MovieStatus,
   type Movie as MovieView,
   type Page,
 } from '@ticketify/shared';
-import { parseIsoDate } from '../../common/calendar-date';
+import { formatIsoDate, parseIsoDate } from '../../common/calendar-date';
 import { apiException } from '../../common/errors/api-error';
+import { AppConfig } from '../../config/app-config.service';
+import { ClockService } from '../../infra/clock/clock.service';
 import type { Prisma } from '../../generated/prisma/client';
 import { isPrismaError, PrismaErrorCode } from '../../infra/prisma/prisma-errors';
 import { PrismaService } from '../../infra/prisma/prisma.service';
@@ -40,6 +44,13 @@ interface MovieImageKeys {
   backdropKey: string | null;
 }
 
+/** What `update` needs of the stored movie, read under its row lock. */
+interface LockedMovie extends MovieImageKeys {
+  status: MovieStatus;
+  releaseDate: string;
+  endDate: string | null;
+}
+
 /** Slug for titles with no Latin letters or digits at all. */
 const FALLBACK_SLUG = 'phim';
 
@@ -48,6 +59,22 @@ const FALLBACK_SLUG = 'phim';
  * races with an explicit slug set by `update` at the same moment.
  */
 const SLUG_ATTEMPTS = 5;
+
+const invalidDateRange = () =>
+  apiException(
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    CatalogErrorCode.INVALID_DATE_RANGE,
+    'endDate must not be before releaseDate',
+    { field: 'endDate' },
+  );
+
+const hasOpenShowtimes = (openShowtimeCount: number, firstStartsAt: Date) =>
+  apiException(
+    HttpStatus.CONFLICT,
+    CatalogErrorCode.MOVIE_HAS_OPEN_SHOWTIMES,
+    'Showtimes after this end are still on sale; send force: true to save anyway',
+    { openShowtimeCount, firstStartsAt: firstStartsAt.toISOString() },
+  );
 
 const movieNotFound = () =>
   apiException(HttpStatus.NOT_FOUND, CatalogErrorCode.MOVIE_NOT_FOUND, 'Movie not found');
@@ -84,6 +111,8 @@ export class MoviesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly config: AppConfig,
+    private readonly clock: ClockService,
   ) {}
 
   // ─── Reads ───
@@ -162,6 +191,7 @@ export class MoviesService {
 
   async create(dto: CreateMovieDto): Promise<AdminMovie> {
     await this.verifyImages(dto);
+    if (dto.endDate && dto.endDate < dto.releaseDate) throw invalidDateRange();
     const base = slugify(dto.title) || FALLBACK_SLUG;
 
     for (let attempt = 1; ; attempt++) {
@@ -181,6 +211,12 @@ export class MoviesService {
               releaseDate: parseIsoDate(dto.releaseDate),
               posterKey: dto.posterKey ?? null,
               backdropKey: dto.backdropKey ?? null,
+              director: dto.director ?? null,
+              cast: dto.cast ?? [],
+              language: dto.language ?? null,
+              subtitle: dto.subtitle ?? null,
+              trailerUrl: dto.trailerUrl ?? null,
+              endDate: dto.endDate ? parseIsoDate(dto.endDate) : null,
               genres: { create: dto.genreIds.map((genreId) => ({ genreId })) },
             },
             include: MOVIE_INCLUDE,
@@ -210,6 +246,7 @@ export class MoviesService {
       result = await this.prisma.$transaction(async (tx) => {
         // Row lock: concurrent image changes see each other's keys, so the right ones are removed.
         const previous = await this.lockMovie(tx, id);
+        await this.assertEndAllowed(tx, id, previous, dto);
         if (dto.genreIds) await this.assertGenresExist(tx, dto.genreIds);
         if (dto.slug !== undefined) await this.assertSlugFree(tx, dto.slug, id);
 
@@ -226,6 +263,17 @@ export class MoviesService {
             releaseDate: dto.releaseDate === undefined ? undefined : parseIsoDate(dto.releaseDate),
             posterKey: dto.posterKey,
             backdropKey: dto.backdropKey,
+            director: dto.director,
+            cast: dto.cast,
+            language: dto.language,
+            subtitle: dto.subtitle,
+            trailerUrl: dto.trailerUrl,
+            endDate:
+              dto.endDate === undefined
+                ? undefined
+                : dto.endDate === null
+                  ? null
+                  : parseIsoDate(dto.endDate),
             genres:
               dto.genreIds === undefined
                 ? undefined
@@ -289,13 +337,72 @@ export class MoviesService {
     if (dto.backdropKey) await this.storage.verifyImage('backdrop', dto.backdropKey);
   }
 
-  /** Locks the movie row for the rest of the transaction; returns its image keys. */
-  private async lockMovie(tx: Tx, id: string): Promise<MovieImageKeys> {
-    const rows = await tx.$queryRaw<{ poster_key: string | null; backdrop_key: string | null }[]>`
-      SELECT poster_key, backdrop_key FROM movies WHERE id = ${id}::uuid FOR UPDATE`;
+  /**
+   * Locks the movie row for the rest of the transaction; returns its image keys and what the end
+   * checks need. A showtime insert takes FOR SHARE on the movie (ROADMAP "Đã chốt"), so no new
+   * showtime can appear between the open-showtime count and the commit.
+   */
+  private async lockMovie(tx: Tx, id: string): Promise<LockedMovie> {
+    const rows = await tx.$queryRaw<
+      {
+        poster_key: string | null;
+        backdrop_key: string | null;
+        status: MovieStatus;
+        release_date: Date;
+        end_date: Date | null;
+      }[]
+    >`
+      SELECT poster_key, backdrop_key, status::text AS status, release_date, end_date
+      FROM movies WHERE id = ${id}::uuid FOR UPDATE`;
     const row = rows[0];
     if (!row) throw movieNotFound();
-    return { posterKey: row.poster_key, backdropKey: row.backdrop_key };
+    return {
+      posterKey: row.poster_key,
+      backdropKey: row.backdrop_key,
+      status: row.status,
+      releaseDate: formatIsoDate(row.release_date),
+      endDate: row.end_date ? formatIsoDate(row.end_date) : null,
+    };
+  }
+
+  /**
+   * UC-A03: the merged dates must stay in order (422), and an update that ends the movie while
+   * showtimes after that end are still on sale needs `force` (409). "Ends" = status becomes
+   * ENDED (cut-off: now), or the end date is set or moved earlier (cut-off: the start of the
+   * following cinema day). Nothing is cancelled either way: the admin decides about those
+   * showtimes.
+   */
+  private async assertEndAllowed(
+    tx: Tx,
+    id: string,
+    previous: LockedMovie,
+    dto: UpdateMovieDto,
+  ): Promise<void> {
+    const releaseDate = dto.releaseDate ?? previous.releaseDate;
+    const endDate = dto.endDate === undefined ? previous.endDate : dto.endDate;
+    if (endDate && endDate < releaseDate) throw invalidDateRange();
+    if (dto.force) return;
+
+    const now = this.clock.now();
+    const cutoffs: Date[] = [];
+    if (dto.status === MovieStatus.ENDED && previous.status !== MovieStatus.ENDED) {
+      cutoffs.push(now);
+    }
+    if (dto.endDate && (previous.endDate === null || dto.endDate < previous.endDate)) {
+      const nextDay = addDays(dto.endDate, 1);
+      cutoffs.push(cinemaInstantOf(nextDay, '00:00', this.config.get('CINEMA_TZ')));
+    }
+    if (cutoffs.length === 0) return;
+
+    const from = new Date(Math.max(now.getTime(), Math.min(...cutoffs.map((d) => d.getTime()))));
+    const open = await tx.showtime.aggregate({
+      where: { movieId: id, status: 'SCHEDULED', startsAt: { gte: from } },
+      _count: { _all: true },
+      _min: { startsAt: true },
+    });
+    if (open._count._all > 0 && open._min.startsAt) {
+      throw hasOpenShowtimes(open._count._all, open._min.startsAt);
+    }
   }
 
   private async assertGenresExist(tx: Tx, genreIds: string[]): Promise<void> {
