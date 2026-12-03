@@ -29,6 +29,7 @@ import {
   voucherTermsRefusal,
 } from '../vouchers/voucher-rules';
 import { releaseVoucherUse } from '../vouchers/voucher-usages';
+import { recordStock, releaseStock, stockNeedsOf, takeStock } from '../combos/combo-stock';
 import { BookingExpirationQueue } from './booking-expiration-queue';
 import {
   bookingCode,
@@ -188,6 +189,14 @@ const coupleIncomplete = (missingSeatIds: string[]) =>
     'Couple seats are booked as a pair; add the partner seats',
     { missingSeatIds },
   );
+const comboOutOfStock = (productIds: string[]) =>
+  apiException(
+    HttpStatus.CONFLICT,
+    BookingErrorCode.COMBO_OUT_OF_STOCK,
+    'Not enough stock left for the combos requested',
+    { productIds },
+  );
+
 const comboNotAvailable = (comboIds: string[]) =>
   apiException(
     HttpStatus.UNPROCESSABLE_ENTITY,
@@ -418,6 +427,13 @@ export class BookingService {
     const seatPrices = locked.map((row) => row.price);
     const { subtotal } = bookingTotals(seatPrices, combos);
 
+    // 6b. Stock (UC-A04): the products the combos are made of, taken with conditional UPDATEs in
+    //     product-id order, after the seats and before the voucher (same lock order everywhere).
+    //     A short product refuses the hold and the rollback puts back what was taken.
+    const stockNeeds = await stockNeedsOf(tx, combos);
+    const short = await takeStock(tx, stockNeeds, now);
+    if (short.length > 0) throw comboOutOfStock(short);
+
     // 7. Voucher (ROADMAP 5.2): locked, checked and counted last, so a hold refused for its seats
     //    never queues for it. Any refusal throws and rolls back everything above.
     const voucher = input.voucherCode
@@ -460,6 +476,7 @@ export class BookingService {
         data: combos.map((combo) => ({ bookingId: booking.id, ...combo })),
       });
     }
+    await recordStock(tx, booking.id, stockNeeds, now);
     if (voucher) {
       await tx.voucherUsage.create({
         data: {
@@ -553,6 +570,8 @@ export class BookingService {
         RETURNING seat_id`;
       // 7. Its voucher use goes back, as on an expiry (ROADMAP 5.2); the voucher is not locked.
       await releaseVoucherUse(tx, bookingId, this.clock.now());
+      // 8. And its combo stock (UC-A04).
+      await releaseStock(tx, bookingId, this.clock.now());
       return { showtimeId: booking.showtime_id, seatIds: rows.map((row) => row.seat_id).sort() };
     }, CANCEL_TX);
 

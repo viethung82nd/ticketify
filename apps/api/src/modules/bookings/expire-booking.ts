@@ -7,6 +7,7 @@ import {
   SeatsReleasedCause,
   writeOutboxEvent,
 } from '../../infra/outbox/outbox-events';
+import { releaseStock } from '../combos/combo-stock';
 import { releaseVoucherUse } from '../vouchers/voucher-usages';
 
 type Tx = Prisma.TransactionClient;
@@ -233,6 +234,8 @@ export async function expireBooking(
   //     seat was still its own. Only the booking's usage row is updated; the voucher row is not
   //     locked, since releasing a use can only lower the count a hold checks.
   await releaseVoucherUse(tx, bookingId, now);
+  //     Its combo stock goes back the same way, exactly once (UC-A04).
+  await releaseStock(tx, bookingId, now);
 
   // 11. One `seats.released` event, in this transaction, only when seats really went back
   //    (ROADMAP 4.1). The relay turns it into the `seat:released` every browser watching the
