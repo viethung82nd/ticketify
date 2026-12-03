@@ -179,6 +179,8 @@ export const BookingErrorCode = {
   SHOWTIME_STARTED: 'SHOWTIME_STARTED',
   /** 422: a combo that does not exist or is switched off; `details.comboIds`. */
   COMBO_NOT_AVAILABLE: 'COMBO_NOT_AVAILABLE',
+  /** 409: a product the combos are made of has too little stock left; `details.productIds`. */
+  COMBO_OUT_OF_STOCK: 'COMBO_OUT_OF_STOCK',
   /** 422: this Idempotency-Key was already used by the user for a different request. */
   IDEMPOTENCY_KEY_REUSED: 'IDEMPOTENCY_KEY_REUSED',
   /**
