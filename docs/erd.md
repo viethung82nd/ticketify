@@ -34,6 +34,10 @@ erDiagram
     showtime_seats ||--o{ booking_seats : ""
     bookings ||--o{ booking_combos : "snapshot"
     combos ||--o{ booking_combos : ""
+    combos ||--o{ combo_items : "made of"
+    products ||--o{ combo_items : ""
+    bookings ||--o{ booking_stock_reservations : "holds stock"
+    products ||--o{ booking_stock_reservations : ""
     bookings ||--o{ tickets : "issues"
     showtime_seats ||--o{ tickets : ""
     bookings ||--o{ payments : "attempts"
@@ -167,6 +171,31 @@ erDiagram
         int price
         text image_key "nullable"
         boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    products {
+        uuid id PK
+        text name UK
+        int stock_quantity "CHECK >= 0; units left to sell"
+        boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    combo_items {
+        uuid combo_id PK,FK "ON DELETE CASCADE"
+        uuid product_id PK,FK "ON DELETE RESTRICT"
+        int quantity "CHECK > 0"
+    }
+
+    booking_stock_reservations {
+        uuid id PK
+        uuid booking_id FK
+        uuid product_id FK
+        int quantity "CHECK > 0"
+        stock_reservation_status status "RESERVED | CONSUMED | RELEASED"
         timestamptz created_at
         timestamptz updated_at
     }
