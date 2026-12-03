@@ -1,10 +1,15 @@
 import { Module } from '@nestjs/common';
-import { AdminCombosController, CombosController } from './combos.controller';
+import {
+  AdminCombosController,
+  AdminProductsController,
+  CombosController,
+} from './combos.controller';
 import { CombosService } from './combos.service';
+import { ProductsService } from './products.service';
 
-/** Combos sold with tickets (ROADMAP 1.16). */
+/** Combos sold with tickets (ROADMAP 1.16), their products and stock (UC-A04). */
 @Module({
-  controllers: [CombosController, AdminCombosController],
-  providers: [CombosService],
+  controllers: [CombosController, AdminCombosController, AdminProductsController],
+  providers: [CombosService, ProductsService],
 })
 export class CombosModule {}

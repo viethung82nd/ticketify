@@ -14,6 +14,7 @@ import {
   releaseVoucherUse,
   type VoucherUseOnConfirm,
 } from '../vouchers/voucher-usages';
+import { consumeStock, releaseStock } from '../combos/combo-stock';
 import { readVnpayReport } from './vnpay/vnpay-ipn';
 
 type Tx = Prisma.TransactionClient;
@@ -419,6 +420,8 @@ async function confirmBooking(
   // Its voucher use, if any, is spent (ROADMAP 5.2): RESERVED → CONSUMED, or RELEASED → CONSUMED
   // when an expired booking is confirmed again (branch B; see VoucherUseOnConfirm).
   const voucherUse = await consumeVoucherUse(tx, booking.id, now);
+  // Its combo stock is spent too (UC-A04); units an expiry gave back are taken again.
+  await consumeStock(tx, booking.id, now);
 
   // No skipDuplicates: ON CONFLICT DO NOTHING would also swallow a violation of the partial
   // unique index on (showtime_id, seat_id) and confirm a booking with a ticket missing.
@@ -497,6 +500,8 @@ async function sendToReview(
   // be served and its money is refunded by hand, so the customer keeps their use. A use already
   // RELEASED by an earlier expiry stays so.
   await releaseVoucherUse(tx, booking.id, now);
+  // Same for its combo stock (UC-A04): the booking will never be served.
+  await releaseStock(tx, booking.id, now);
 
   await writeOutboxEvent(
     tx,

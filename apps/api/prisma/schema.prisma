@@ -413,8 +413,67 @@ model Combo {
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   bookingCombos BookingCombo[]
+  /// What the combo is made of (UC-A04). None = no stock limit.
+  items         ComboItem[]
 
   @@map("combos")
+}
+
+/// A product sold in combos, with its stock for the one cinema (UC-A04). CHECK stock >= 0.
+model Product {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  name          String   @unique
+  stockQuantity Int      @default(0) @map("stock_quantity")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  comboItems   ComboItem[]
+  reservations BookingStockReservation[]
+
+  @@map("products")
+}
+
+/// `quantity` of a product in one combo. CHECK quantity > 0.
+model ComboItem {
+  comboId   String @map("combo_id") @db.Uuid
+  productId String @map("product_id") @db.Uuid
+  quantity  Int
+
+  combo   Combo   @relation(fields: [comboId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@id([comboId, productId])
+  @@index([productId])
+  @@map("combo_items")
+}
+
+/// Stock a booking took (UC-A04), like voucher_usages:
+/// RESERVED ──► CONSUMED (booking confirmed) | RELEASED (expired, cancelled, needs review).
+enum StockReservationStatus {
+  RESERVED
+  CONSUMED
+  RELEASED
+
+  @@map("stock_reservation_status")
+}
+
+/// Units of one product one booking holds. CHECK quantity > 0.
+model BookingStockReservation {
+  id        String                 @id @default(uuid(7)) @db.Uuid
+  bookingId String                 @map("booking_id") @db.Uuid
+  productId String                 @map("product_id") @db.Uuid
+  quantity  Int
+  status    StockReservationStatus @default(RESERVED)
+  createdAt DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([bookingId, productId])
+  @@index([productId])
+  @@map("booking_stock_reservations")
 }
 
 // ───────────────────────────── Seat holding ─────────────────────────────
@@ -477,15 +536,16 @@ model Booking {
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  reviewResolver User?          @relation("BookingReviewResolver", fields: [reviewResolvedBy], references: [id])
-  user           User           @relation(fields: [userId], references: [id])
-  showtime       Showtime       @relation(fields: [showtimeId], references: [id])
-  seats          BookingSeat[]
-  combos         BookingCombo[]
-  payments       Payment[]
-  tickets        Ticket[]
-  showtimeSeats  ShowtimeSeat[]
-  voucherUsage   VoucherUsage?
+  reviewResolver    User?                     @relation("BookingReviewResolver", fields: [reviewResolvedBy], references: [id])
+  user              User                      @relation(fields: [userId], references: [id])
+  showtime          Showtime                  @relation(fields: [showtimeId], references: [id])
+  seats             BookingSeat[]
+  combos            BookingCombo[]
+  payments          Payment[]
+  tickets           Ticket[]
+  showtimeSeats     ShowtimeSeat[]
+  voucherUsage      VoucherUsage?
+  stockReservations BookingStockReservation[]
 
   @@unique([userId, idempotencyKey])
   @@index([status, holdUntil])

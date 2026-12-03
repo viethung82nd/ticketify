@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { type AdminCombo, type Combo as ComboView, ComboErrorCode } from '@ticketify/shared';
 import { apiException } from '../../common/errors/api-error';
-import type { Combo, Prisma } from '../../generated/prisma/client';
+import type { Combo, ComboItem, Prisma, Product } from '../../generated/prisma/client';
 import { isPrismaError, PrismaErrorCode } from '../../infra/prisma/prisma-errors';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { comboNameKey } from './combo-name';
@@ -31,22 +31,50 @@ const inUse = (bookingCount?: number) =>
     bookingCount === undefined ? undefined : { bookingCount },
   );
 
-const toView = (combo: Combo): ComboView => ({
+const invalidItems = (productIds: string[]) =>
+  apiException(
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    ComboErrorCode.INVALID_ITEMS,
+    'Some combo items name products that do not exist',
+    { productIds },
+  );
+
+type ComboWithItems = Combo & { items: (ComboItem & { product: Product })[] };
+
+/**
+ * A combo can be sold when every product it contains is switched on and has enough units for one
+ * combo; a combo without items has no stock limit (UC-A04).
+ */
+const inStockOf = (combo: ComboWithItems): boolean =>
+  combo.items.every((item) => item.product.isActive && item.product.stockQuantity >= item.quantity);
+
+const toView = (combo: ComboWithItems): ComboView => ({
   id: combo.id,
   name: combo.name,
   description: combo.description,
   price: combo.price,
+  inStock: inStockOf(combo),
 });
 
-const toAdminView = (combo: Combo & { _count: { bookingCombos: number } }): AdminCombo => ({
+const toAdminView = (
+  combo: ComboWithItems & { _count: { bookingCombos: number } },
+): AdminCombo => ({
   ...toView(combo),
   isActive: combo.isActive,
   bookingCount: combo._count.bookingCombos,
+  items: combo.items
+    .map((item) => ({
+      productId: item.productId,
+      productName: item.product.name,
+      quantity: item.quantity,
+    }))
+    .sort((a, b) => byName.compare(a.productName, b.productName)),
   createdAt: combo.createdAt.toISOString(),
   updatedAt: combo.updatedAt.toISOString(),
 });
 
-const WITH_COUNT = { _count: { select: { bookingCombos: true } } } as const;
+const WITH_ITEMS = { items: { include: { product: true } } } as const;
+const WITH_COUNT = { ...WITH_ITEMS, _count: { select: { bookingCombos: true } } } as const;
 
 /**
  * Combos (ROADMAP 1.16). A booking copies the combo's name and unit price into BookingCombo, so
@@ -58,7 +86,10 @@ export class CombosService {
   constructor(private readonly prisma: PrismaService) {}
 
   async listPublic(): Promise<ComboView[]> {
-    const combos = await this.prisma.combo.findMany({ where: { isActive: true } });
+    const combos = await this.prisma.combo.findMany({
+      where: { isActive: true },
+      include: WITH_ITEMS,
+    });
     return combos.map(toView).sort((a, b) => byName.compare(a.name, b.name));
   }
 
@@ -70,15 +101,16 @@ export class CombosService {
   async create(dto: CreateComboDto): Promise<AdminCombo> {
     const combo = await this.prisma.$transaction(async (tx) => {
       await this.assertNameFree(tx, dto.name);
-      return tx.combo.create({
+      const created = await tx.combo.create({
         data: {
           name: dto.name,
           description: dto.description ?? null,
           price: dto.price,
           isActive: dto.isActive ?? true,
         },
-        include: WITH_COUNT,
       });
+      if (dto.items !== undefined) await this.replaceItems(tx, created.id, dto.items);
+      return tx.combo.findUniqueOrThrow({ where: { id: created.id }, include: WITH_COUNT });
     });
     return toAdminView(combo);
   }
@@ -87,6 +119,7 @@ export class CombosService {
     const combo = await this.prisma.$transaction(async (tx) => {
       await this.lockCombo(tx, id);
       if (dto.name !== undefined) await this.assertNameFree(tx, dto.name, id);
+      if (dto.items !== undefined) await this.replaceItems(tx, id, dto.items);
       return tx.combo.update({
         where: { id },
         data: {
@@ -121,6 +154,32 @@ export class CombosService {
   }
 
   // ─── Helpers ───
+
+  /**
+   * Sets what the combo is made of (the whole list). Unknown products → `422 INVALID_ITEMS`.
+   * Holds read the items when they take stock, so a change applies to the next hold only.
+   */
+  private async replaceItems(
+    tx: Tx,
+    comboId: string,
+    items: readonly { productId: string; quantity: number }[],
+  ): Promise<void> {
+    const ids = items.map((item) => item.productId);
+    const found = await tx.product.findMany({ where: { id: { in: ids } }, select: { id: true } });
+    const known = new Set(found.map((product) => product.id));
+    const missing = ids.filter((productId) => !known.has(productId));
+    if (missing.length > 0) throw invalidItems(missing);
+    await tx.comboItem.deleteMany({ where: { comboId } });
+    if (items.length > 0) {
+      await tx.comboItem.createMany({
+        data: items.map((item) => ({
+          comboId,
+          productId: item.productId,
+          quantity: item.quantity,
+        })),
+      });
+    }
+  }
 
   private async lockCombo(tx: Tx, id: string): Promise<void> {
     const rows = await tx.$queryRaw<{ id: string }[]>`

@@ -305,6 +305,7 @@ describe('confirmPayment — branch A (PENDING, seats still HELD)', () => {
       'UPDATE showtime_seats',
       'UPDATE bookings',
       'UPDATE voucher_usages',
+      'UPDATE booking_stock_reservations',
       'INSERT tickets',
       'INSERT outbox_events',
     ]);
@@ -459,6 +460,7 @@ describe('confirmPayment — branch C (review)', () => {
         'UPDATE bookings',
         'UPDATE showtime_seats',
         'UPDATE voucher_usages',
+        'UPDATE booking_stock_reservations',
         'INSERT outbox_events',
         'INSERT outbox_events',
       ]);
@@ -555,6 +557,7 @@ describe('confirmPayment — branch B (EXPIRED booking)', () => {
       'UPDATE showtime_seats',
       'UPDATE bookings',
       'UPDATE voucher_usages',
+      'UPDATE booking_stock_reservations',
       'INSERT tickets',
       'INSERT outbox_events',
     ]);
@@ -596,6 +599,7 @@ describe('confirmPayment — branch B (EXPIRED booking)', () => {
       'UPDATE bookings',
       'UPDATE showtime_seats',
       'UPDATE voucher_usages',
+      'UPDATE booking_stock_reservations',
       'INSERT outbox_events',
     ]);
     expect(mock.ticket.createManyAndReturn).not.toHaveBeenCalled();

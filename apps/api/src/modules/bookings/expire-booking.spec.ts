@@ -124,7 +124,7 @@ describe('expireBooking', () => {
       expiredPaymentIds: [],
     });
 
-    const [, , expire, lockSeats, release, voucherUse, outbox] = statements;
+    const [, , expire, lockSeats, release, voucherUse, , outbox] = statements;
     expect(expire?.sql).toBe(
       "UPDATE bookings SET status = 'EXPIRED', updated_at = $ WHERE id = $::uuid",
     );
@@ -161,7 +161,7 @@ describe('expireBooking', () => {
       nextRetryAt: now,
       createdAt: now,
     });
-    expect(statements).toHaveLength(7);
+    expect(statements).toHaveLength(8);
   });
 
   it('expired with 0 released seats when another booking already took them all', async () => {
@@ -206,6 +206,7 @@ describe('expireBooking', () => {
       'SELECT showtime_seats FOR UPDATE',
       'UPDATE showtime_seats',
       'UPDATE voucher_usages',
+      'UPDATE booking_stock_reservations',
       'INSERT outbox_events',
     ]);
     expect(statements[3]?.sql).toBe(
@@ -291,6 +292,7 @@ describe('expireBooking', () => {
       'UPDATE payments SET',
       'UPDATE showtime_seats SET',
       'UPDATE voucher_usages SET',
+      'UPDATE booking_stock_reservations SET',
       'INSERT INTO outbox_events',
     ]);
   });

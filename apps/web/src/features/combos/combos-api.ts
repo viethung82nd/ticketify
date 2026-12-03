@@ -4,7 +4,11 @@ import {
   type Combo,
   comboSchema,
   type CreateComboRequest,
+  type CreateProductRequest,
+  type Product,
+  productSchema,
   type UpdateComboRequest,
+  type UpdateProductRequest,
 } from '@ticketify/shared';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -44,3 +48,28 @@ export const useCombos = () => useQuery({ queryKey: comboKeys.public, queryFn: l
 
 export const useAdminCombos = () =>
   useQuery({ queryKey: comboKeys.admin, queryFn: listAdminCombos });
+
+// ─── Products and stock (UC-A04) ───
+
+export async function listProducts(): Promise<Product[]> {
+  const res = await apiClient.get<unknown>('/admin/products');
+  return z.array(productSchema).parse(res.data);
+}
+
+export async function createProduct(body: CreateProductRequest): Promise<Product> {
+  const res = await apiClient.post<unknown>('/admin/products', body);
+  return productSchema.parse(res.data);
+}
+
+export async function updateProduct(id: string, body: UpdateProductRequest): Promise<Product> {
+  const res = await apiClient.patch<unknown>(`/admin/products/${id}`, body);
+  return productSchema.parse(res.data);
+}
+
+export async function deleteProduct(id: string): Promise<void> {
+  await apiClient.delete(`/admin/products/${id}`);
+}
+
+export const productKeys = { all: ['products', 'admin'] as const };
+
+export const useProducts = () => useQuery({ queryKey: productKeys.all, queryFn: listProducts });

@@ -1,0 +1,121 @@
+import { StockReservationStatus } from '@ticketify/shared';
+import type { Prisma } from '../../generated/prisma/client';
+
+type Tx = Prisma.TransactionClient;
+
+/** Units of each product a set of combo lines needs, by product id. */
+export type StockNeeds = Map<string, number>;
+
+/**
+ * What the combo lines of a hold need (UC-A04): Σ combo quantity × item quantity per product.
+ * A combo without items needs nothing (no stock limit), so combos from before 12/2026 behave as
+ * they always did.
+ */
+export async function stockNeedsOf(
+  tx: Tx,
+  lines: readonly { comboId: string; quantity: number }[],
+): Promise<StockNeeds> {
+  const needs: StockNeeds = new Map();
+  if (lines.length === 0) return needs;
+  const items = await tx.comboItem.findMany({
+    where: { comboId: { in: lines.map((line) => line.comboId) } },
+    select: { comboId: true, productId: true, quantity: true },
+  });
+  for (const line of lines) {
+    for (const item of items) {
+      if (item.comboId !== line.comboId) continue;
+      needs.set(item.productId, (needs.get(item.productId) ?? 0) + item.quantity * line.quantity);
+    }
+  }
+  return needs;
+}
+
+/** Product ids in a fixed order, so every flow locks product rows in the same order. */
+const ordered = (needs: StockNeeds): [string, number][] =>
+  [...needs].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
+/**
+ * Takes `needs` out of stock with one conditional UPDATE per product, in id order:
+ * `stock_quantity >= n` is checked on the row the UPDATE locks, so two holds racing for the last
+ * units can never both get them (the loser re-reads the committed row and matches nothing).
+ * Returns the ids of products that were short or switched off; the caller then throws, which
+ * rolls back the units already taken. Nothing is taken for an empty `needs`.
+ */
+export async function takeStock(tx: Tx, needs: StockNeeds, now: Date): Promise<string[]> {
+  const short: string[] = [];
+  for (const [productId, quantity] of ordered(needs)) {
+    const updated = await tx.$executeRaw`
+      UPDATE products
+      SET stock_quantity = stock_quantity - ${quantity}, updated_at = ${now}
+      WHERE id = ${productId}::uuid AND is_active AND stock_quantity >= ${quantity}`;
+    if (updated === 0) short.push(productId);
+  }
+  return short;
+}
+
+/** Records what a new booking took, as RESERVED (same transaction as `takeStock`). */
+export async function recordStock(
+  tx: Tx,
+  bookingId: string,
+  needs: StockNeeds,
+  now: Date,
+): Promise<void> {
+  if (needs.size === 0) return;
+  await tx.bookingStockReservation.createMany({
+    data: ordered(needs).map(([productId, quantity]) => ({
+      bookingId,
+      productId,
+      quantity,
+      status: StockReservationStatus.RESERVED,
+      createdAt: now,
+      updatedAt: now,
+    })),
+  });
+}
+
+/**
+ * Booking EXPIRED (expiry, cancel) or NEEDS_REVIEW → its RESERVED units go back to stock, exactly
+ * once: the RESERVED → RELEASED update is what decides, so a second expiry finds nothing. The
+ * caller holds the booking row FOR UPDATE (every flow that changes these rows does).
+ * Returns the units given back, by product.
+ */
+export async function releaseStock(tx: Tx, bookingId: string, now: Date): Promise<StockNeeds> {
+  const rows = await tx.$queryRaw<{ product_id: string; quantity: number }[]>`
+    UPDATE booking_stock_reservations SET status = 'RELEASED', updated_at = ${now}
+    WHERE booking_id = ${bookingId}::uuid AND status = 'RESERVED'
+    RETURNING product_id, quantity`;
+  const back: StockNeeds = new Map(rows.map((row) => [row.product_id, row.quantity]));
+  for (const [productId, quantity] of ordered(back)) {
+    await tx.$executeRaw`
+      UPDATE products SET stock_quantity = stock_quantity + ${quantity}, updated_at = ${now}
+      WHERE id = ${productId}::uuid`;
+  }
+  return back;
+}
+
+/**
+ * Booking CONFIRMED → its units are CONSUMED. Units an earlier expiry had RELEASED are taken out
+ * of stock again (late payment, 3.7 branch B): the customer paid for them. That take-back never
+ * fails the payment: it stops at 0 (GREATEST), and the shortfall is served at the counter, the
+ * same trade-off as the voucher take-back (ROADMAP "Đã chốt").
+ */
+export async function consumeStock(tx: Tx, bookingId: string, now: Date): Promise<void> {
+  const rows = await tx.$queryRaw<
+    { product_id: string; quantity: number; previous: StockReservationStatus }[]
+  >`
+    UPDATE booking_stock_reservations r SET status = 'CONSUMED', updated_at = ${now}
+    FROM booking_stock_reservations old
+    WHERE r.id = old.id AND r.booking_id = ${bookingId}::uuid AND r.status <> 'CONSUMED'
+    RETURNING r.product_id, r.quantity, old.status::text AS previous`;
+  const takenBack: StockNeeds = new Map(
+    rows
+      .filter((row) => row.previous === StockReservationStatus.RELEASED)
+      .map((row) => [row.product_id, row.quantity]),
+  );
+  for (const [productId, quantity] of ordered(takenBack)) {
+    await tx.$executeRaw`
+      UPDATE products
+      SET stock_quantity = GREATEST(stock_quantity - ${quantity}, 0), updated_at = ${now}
+      WHERE id = ${productId}::uuid`;
+  }
+}
