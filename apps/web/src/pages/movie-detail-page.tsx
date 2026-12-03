@@ -1,4 +1,5 @@
 import { CalendarDays, ChevronLeft, Clock, ShieldCheck } from 'lucide-react';
+import { type Movie, trailerEmbedUrl } from '@ticketify/shared';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { AgeBadge } from '@/components/catalog/movie-card';
@@ -56,6 +57,57 @@ function DetailSkeleton() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Director, cast, language and end date (UC-A03); renders nothing when none is known. */
+function MovieCredits({ movie }: { movie: Movie }) {
+  const rows: [string, string][] = [];
+  if (movie.director) rows.push(['Đạo diễn', movie.director]);
+  if (movie.cast.length > 0) rows.push(['Diễn viên', movie.cast.join(', ')]);
+  if (movie.language) rows.push(['Ngôn ngữ', movie.language]);
+  if (movie.subtitle) rows.push(['Phụ đề', movie.subtitle]);
+  if (movie.endDate) rows.push(['Chiếu đến', formatReleaseDate(movie.endDate)]);
+  if (rows.length === 0) return null;
+  return (
+    <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="text-cream">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Embedded YouTube/Vimeo player; a link we cannot embed is shown as a plain link. */
+function MovieTrailer({ title, url }: { title: string; url: string | null }) {
+  if (!url) return null;
+  const embed = trailerEmbedUrl(url);
+  return (
+    <section aria-labelledby="trailer" className="mt-14 max-w-3xl space-y-3">
+      <h2 id="trailer" className="text-2xl font-bold text-cream">
+        Trailer
+      </h2>
+      {embed ? (
+        <div className="aspect-video overflow-hidden rounded-2xl border border-white/10 bg-black">
+          <iframe
+            src={embed}
+            title={`Trailer ${title}`}
+            className="size-full"
+            loading="lazy"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+          />
+        </div>
+      ) : (
+        <a href={url} target="_blank" rel="noreferrer noopener" className="text-brand underline">
+          Xem trailer
+        </a>
+      )}
+    </section>
   );
 }
 
@@ -124,6 +176,7 @@ export function MovieDetailPage() {
                 {AGE_RATING_LABELS[movie.ageRating]}
               </Fact>
             </dl>
+            <MovieCredits movie={movie} />
           </div>
         </div>
 
@@ -137,6 +190,8 @@ export function MovieDetailPage() {
             </p>
           </section>
         )}
+
+        <MovieTrailer title={movie.title} url={movie.trailerUrl} />
 
         <section aria-labelledby="lich-chieu" className="mt-14 space-y-4">
           <h2 id="lich-chieu" className="text-2xl font-bold text-cream">

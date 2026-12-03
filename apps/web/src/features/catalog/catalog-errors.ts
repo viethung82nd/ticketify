@@ -23,6 +23,9 @@ const MESSAGES: Record<string, string> = {
     'Thể loại đang được gắn cho phim nên không thể xóa. Hãy bỏ thể loại khỏi các phim trước.',
   [CatalogErrorCode.POSTER_NOT_UPLOADED]: 'Poster chưa được tải lên xong. Vui lòng tải lại ảnh.',
   [CatalogErrorCode.BACKDROP_NOT_UPLOADED]: 'Ảnh nền chưa được tải lên xong. Vui lòng tải lại ảnh.',
+  [CatalogErrorCode.INVALID_DATE_RANGE]: 'Ngày kết thúc phải từ ngày khởi chiếu trở đi.',
+  [CatalogErrorCode.MOVIE_HAS_OPEN_SHOWTIMES]:
+    'Phim còn suất chiếu đang mở bán sau thời điểm kết thúc này.',
   [CatalogErrorCode.STORAGE_UNAVAILABLE]:
     'Kho lưu trữ ảnh đang tạm thời gián đoạn. Vui lòng thử lại sau.',
   // Rooms & seat layout (admin).
