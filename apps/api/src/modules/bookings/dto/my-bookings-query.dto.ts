@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { BOOKING_LIMITS, BookingStatus } from '@ticketify/shared';
+import { BOOKING_LIMITS, BookingStatus, BookingTab } from '@ticketify/shared';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 
@@ -11,6 +11,16 @@ export class MyBookingsQueryDto {
   @IsOptional()
   @IsIn(BOOKING_STATUSES)
   status?: BookingStatus;
+
+  @ApiPropertyOptional({
+    enum: Object.values(BookingTab),
+    description:
+      'upcoming: CONFIRMED with the showtime not over, or PENDING still payable (next showtime ' +
+      'first); history: everything else (newest booking first). Omitted: every booking.',
+  })
+  @IsOptional()
+  @IsIn(Object.values(BookingTab))
+  tab?: BookingTab;
 
   @ApiPropertyOptional({ minimum: 1, default: 1 })
   @IsOptional()
