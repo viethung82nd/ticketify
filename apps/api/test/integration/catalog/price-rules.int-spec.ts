@@ -1,0 +1,283 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import {
+  type AdminRoom,
+  type CreatedShowtime,
+  DayType,
+  type PriceRule,
+  Role,
+  SeatType,
+  type ShowtimePreview,
+} from '@ticketify/shared';
+import request from 'supertest';
+import type { App } from 'supertest/types';
+import { ClockService } from '../../../src/infra/clock/clock.service';
+import { FakeClock } from '../../../src/infra/clock/testing/fake-clock';
+import { appTestEnv } from '../../support/app-env';
+import { accessTokenFor } from '../../support/auth';
+import { createTestDatabase, type TestDatabase } from '../../support/database';
+import { createFixtures, type Fixtures } from '../../support/fixtures';
+import { bodyOf, errorOf } from '../../support/http';
+import { createTestRedis, type TestRedis } from '../../support/redis';
+
+type Method = 'get' | 'post' | 'patch' | 'delete';
+
+/** 17:00 Sunday 2026-11-01 in Vietnam. */
+const NOW = '2026-11-01T10:00:00.000Z';
+const vn = (date: string, time: string): string => `${date}T${time}:00+07:00`;
+
+/** Table prices: what a seat costs when no rule matches. */
+const TABLE: Record<SeatType, Record<DayType, number>> = {
+  STANDARD: { WEEKDAY: 75_000, WEEKEND: 90_000, HOLIDAY: 110_000 },
+  VIP: { WEEKDAY: 95_000, WEEKEND: 115_000, HOLIDAY: 135_000 },
+  COUPLE: { WEEKDAY: 100_000, WEEKEND: 120_000, HOLIDAY: 145_000 },
+};
+
+describe('Price rules (UC-A06, real Postgres + Redis)', () => {
+  let db: TestDatabase;
+  let redis: TestRedis;
+  let fixtures: Fixtures;
+  let app: INestApplication<App>;
+  let adminToken: string;
+  let userToken: string;
+  const clock = new FakeClock(NOW);
+
+  beforeAll(async () => {
+    [db, redis] = await Promise.all([createTestDatabase(), createTestRedis()]);
+    Object.assign(process.env, appTestEnv({ databaseUrl: db.url, redisUrl: redis.url }));
+    const { AppModule } = await import('../../../src/app.module.js');
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ClockService)
+      .useValue(clock)
+      .compile();
+    app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
+    await app.listen(0, '127.0.0.1');
+    fixtures = createFixtures(db.prisma);
+    [adminToken, userToken] = await Promise.all([
+      accessTokenFor(app, db.prisma, Role.ADMIN),
+      accessTokenFor(app, db.prisma, Role.USER),
+    ]);
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await Promise.all([db?.drop(), redis?.close()]);
+  });
+
+  beforeEach(async () => {
+    clock.set(NOW);
+    await db.prisma.priceRule.deleteMany();
+    await db.prisma.seatPrice.deleteMany();
+    await db.prisma.seatPrice.createMany({
+      data: Object.values(SeatType).flatMap((seatType) =>
+        Object.values(DayType).map((dayType) => ({
+          seatType,
+          dayType,
+          price: TABLE[seatType][dayType],
+        })),
+      ),
+    });
+  });
+
+  const http = () => request(app.getHttpServer());
+  const as = (token: string, method: Method, path: string, body?: object) => {
+    const req = http()[method](path).set('Authorization', `Bearer ${token}`);
+    return body === undefined ? req : req.send(body);
+  };
+  const admin = (method: Method, path: string, body?: object) => as(adminToken, method, path, body);
+
+  const rule = (overrides: Partial<PriceRule> = {}) => ({
+    name: 'Luật thử',
+    roomFormat: null,
+    seatType: null,
+    dayType: null,
+    timeSlot: null,
+    price: 150_000,
+    priority: 0,
+    validFrom: '2026-11-01',
+    validTo: null,
+    isActive: true,
+    ...overrides,
+  });
+
+  async function createRule(overrides: Partial<PriceRule> = {}): Promise<PriceRule> {
+    const res = await admin('post', '/admin/price-rules', rule(overrides));
+    expect(res.status).toBe(201);
+    return bodyOf<PriceRule>(res);
+  }
+
+  let roomCounter = 0;
+  /** A 1 × 2 room: seat 1 STANDARD, seat 2 VIP. */
+  async function createRoom(format = 'F2D'): Promise<AdminRoom> {
+    roomCounter += 1;
+    const res = await admin('post', '/admin/rooms', {
+      name: `Phòng giá ${roomCounter}`,
+      rows: 1,
+      cols: 2,
+      format,
+    });
+    expect(res.status).toBe(201);
+    const room = bodyOf<AdminRoom>(res);
+    const vip = await admin('patch', `/admin/rooms/${room.id}/seats`, {
+      changes: [{ seatId: room.seats[1]!.id, type: 'VIP' }],
+    });
+    expect(vip.status).toBe(200);
+    return bodyOf<AdminRoom>(vip);
+  }
+
+  async function showtime(roomId: string, startsAt: string): Promise<CreatedShowtime> {
+    const movie = await fixtures.movie();
+    const res = await admin('post', '/admin/showtimes', { movieId: movie.id, roomId, startsAt });
+    expect(res.status).toBe(201);
+    return bodyOf<CreatedShowtime>(res);
+  }
+  const pricesOf = (created: CreatedShowtime) => created.seats.map((seat) => seat.price);
+
+  it('is admin only', async () => {
+    expect((await as(userToken, 'get', '/admin/price-rules')).status).toBe(403);
+    expect((await as(userToken, 'post', '/admin/price-rules', rule())).status).toBe(403);
+  });
+
+  it('creates, lists, updates and deletes a rule', async () => {
+    const created = await createRule({
+      name: '  IMAX tối ',
+      roomFormat: 'IMAX',
+      timeSlot: 'PRIME',
+    });
+    expect(created).toMatchObject({ name: 'IMAX tối', roomFormat: 'IMAX', timeSlot: 'PRIME' });
+
+    const list = bodyOf<PriceRule[]>(await admin('get', '/admin/price-rules'));
+    expect(list.map((r) => r.id)).toEqual([created.id]);
+
+    const updated = await admin('patch', `/admin/price-rules/${created.id}`, {
+      price: 160_000,
+      validTo: '2026-12-31',
+    });
+    expect(updated.status).toBe(200);
+    expect(bodyOf<PriceRule>(updated)).toMatchObject({ price: 160_000, validTo: '2026-12-31' });
+
+    expect((await admin('delete', `/admin/price-rules/${created.id}`)).status).toBe(204);
+    expect((await admin('delete', `/admin/price-rules/${created.id}`)).status).toBe(404);
+  });
+
+  it('validates: 400 for a bad price or enum, 422 for an inverted date range', async () => {
+    expect((await admin('post', '/admin/price-rules', rule({ price: 0 }))).status).toBe(400);
+    const badEnum = await admin('post', '/admin/price-rules', { ...rule(), timeSlot: 'NOON' });
+    expect(badEnum.status).toBe(400);
+    const inverted = await admin(
+      'post',
+      '/admin/price-rules',
+      rule({ validFrom: '2026-12-10', validTo: '2026-12-01' }),
+    );
+    expect(inverted.status).toBe(422);
+    expect(errorOf(inverted).code).toBe('INVALID_DATE_RANGE');
+
+    const saved = await createRule({ validTo: '2026-12-31' });
+    const moved = await admin('patch', `/admin/price-rules/${saved.id}`, {
+      validFrom: '2027-01-05',
+    });
+    expect(moved.status).toBe(422);
+  });
+
+  it('409 PRICE_RULE_CONFLICT when the same conditions and priority overlap in dates', async () => {
+    await createRule({ seatType: 'VIP', validFrom: '2026-11-01', validTo: '2026-11-30' });
+
+    const overlapping = await admin(
+      'post',
+      '/admin/price-rules',
+      rule({ seatType: 'VIP', validFrom: '2026-11-30', validTo: null }),
+    );
+    expect(overlapping.status).toBe(409);
+    expect(errorOf(overlapping).code).toBe('PRICE_RULE_CONFLICT');
+
+    // A different priority, other dates, other conditions, or an inactive rule are all fine.
+    await createRule({ seatType: 'VIP', priority: 1 });
+    await createRule({ seatType: 'VIP', validFrom: '2026-12-01' });
+    await createRule({ seatType: 'COUPLE' });
+    await createRule({ seatType: 'VIP', isActive: false });
+
+    // Re-activating the inactive one would tie again.
+    const inactive = bodyOf<PriceRule[]>(await admin('get', '/admin/price-rules')).find(
+      (r) => !r.isActive,
+    )!;
+    const reactivated = await admin('patch', `/admin/price-rules/${inactive.id}`, {
+      isActive: true,
+    });
+    expect(reactivated.status).toBe(409);
+  });
+
+  it('concurrent creates of the same tie: exactly one wins, no 5xx', async () => {
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        admin('post', '/admin/price-rules', rule({ dayType: 'WEEKEND' })),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([201, ...Array<number>(7).fill(409)]);
+  });
+
+  it('prices a new showtime by the winning rule; no match falls back to the table', async () => {
+    const room = await createRoom('IMAX');
+    // Monday 2026-11-02 19:00 = WEEKDAY, PRIME.
+    const plain = await showtime(room.id, vn('2026-11-02', '10:00'));
+    expect(pricesOf(plain)).toEqual([TABLE.STANDARD.WEEKDAY, TABLE.VIP.WEEKDAY]);
+
+    await createRule({ name: 'IMAX', roomFormat: 'IMAX', price: 130_000 });
+    await createRule({
+      name: 'IMAX VIP giờ vàng',
+      roomFormat: 'IMAX',
+      seatType: 'VIP',
+      timeSlot: 'PRIME',
+      price: 200_000,
+    });
+    await createRule({ name: '2D', roomFormat: 'F2D', price: 50_000 });
+
+    const prime = await showtime(room.id, vn('2026-11-02', '19:00'));
+    // More specific wins at equal priority.
+    expect(pricesOf(prime)).toEqual([130_000, 200_000]);
+
+    // A higher priority beats a more specific rule.
+    await createRule({ name: 'Khuyến mãi', priority: 5, price: 60_000, validTo: '2026-11-03' });
+    const promo = await showtime(room.id, vn('2026-11-03', '19:00'));
+    expect(pricesOf(promo)).toEqual([60_000, 60_000]);
+    // …only while it is valid.
+    const after = await showtime(room.id, vn('2026-11-04', '19:00'));
+    expect(pricesOf(after)).toEqual([130_000, 200_000]);
+  });
+
+  it('preview names the time slot and the rule behind each price', async () => {
+    const room = await createRoom('F3D');
+    const r = await createRule({
+      name: '3D đêm',
+      roomFormat: 'F3D',
+      timeSlot: 'LATE_NIGHT',
+      price: 70_000,
+    });
+    const res = await admin(
+      'get',
+      `/admin/showtimes/preview?roomId=${room.id}&movieId=${(await fixtures.movie()).id}&startsAt=${encodeURIComponent(vn('2026-11-02', '23:15'))}`,
+    );
+    expect(res.status).toBe(200);
+    const preview = bodyOf<ShowtimePreview>(res);
+    expect(preview.timeSlot).toBe('LATE_NIGHT');
+    expect(preview.prices).toEqual([
+      { seatType: 'STANDARD', price: 70_000, ruleId: r.id, ruleName: '3D đêm' },
+      { seatType: 'VIP', price: 70_000, ruleId: r.id, ruleName: '3D đêm' },
+    ]);
+  });
+
+  it('editing or deleting a rule never reprices an existing showtime', async () => {
+    const room = await createRoom();
+    const r = await createRule({ price: 99_000 });
+    const before = await showtime(room.id, vn('2026-11-05', '10:00'));
+    expect(pricesOf(before)).toEqual([99_000, 99_000]);
+
+    await admin('patch', `/admin/price-rules/${r.id}`, { price: 300_000 });
+    await admin('delete', `/admin/price-rules/${r.id}`);
+
+    const rows = await db.prisma.showtimeSeat.findMany({
+      where: { showtimeId: before.id },
+      select: { price: true },
+    });
+    expect(rows.map((row) => row.price)).toEqual([99_000, 99_000]);
+  });
+});

@@ -3,10 +3,14 @@ import {
   type Holiday,
   type HolidayRequest,
   holidaySchema,
+  type PriceRule,
+  type PriceRuleRequest,
+  priceRuleSchema,
   type SeatPrice,
   type SeatPriceRequest,
   seatPriceSchema,
   type SeatType,
+  type UpdatePriceRuleRequest,
 } from '@ticketify/shared';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -50,3 +54,32 @@ export const useSeatPrices = () =>
 
 export const useHolidays = (year: number) =>
   useQuery({ queryKey: pricingKeys.holidays(year), queryFn: () => listHolidays(year) });
+
+// ─── Price rules (UC-A06) ───
+
+export async function listPriceRules(): Promise<PriceRule[]> {
+  const res = await apiClient.get<unknown>('/admin/price-rules');
+  return z.array(priceRuleSchema).parse(res.data);
+}
+
+export async function createPriceRule(body: PriceRuleRequest): Promise<PriceRule> {
+  const res = await apiClient.post<unknown>('/admin/price-rules', body);
+  return priceRuleSchema.parse(res.data);
+}
+
+export async function updatePriceRule(
+  id: string,
+  body: UpdatePriceRuleRequest,
+): Promise<PriceRule> {
+  const res = await apiClient.patch<unknown>(`/admin/price-rules/${id}`, body);
+  return priceRuleSchema.parse(res.data);
+}
+
+export async function deletePriceRule(id: string): Promise<void> {
+  await apiClient.delete(`/admin/price-rules/${id}`);
+}
+
+export const priceRuleKeys = { all: ['pricing', 'rules'] as const };
+
+export const usePriceRules = () =>
+  useQuery({ queryKey: priceRuleKeys.all, queryFn: listPriceRules });

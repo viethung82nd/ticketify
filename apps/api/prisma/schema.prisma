@@ -358,6 +358,42 @@ model SeatPrice {
   @@map("seat_prices")
 }
 
+/// Part of the cinema day a showtime starts in (UC-A06). Bounds: TIME_SLOT_BOUNDS in
+/// packages/shared (cinema wall clock).
+enum TimeSlot {
+  MORNING
+  AFTERNOON
+  PRIME
+  LATE_NIGHT
+
+  @@map("time_slot")
+}
+
+/// A ticket price rule (UC-A06). NULL condition = any value. Active rules with the same
+/// conditions and priority may not overlap in dates: exclusion constraint price_rules_no_overlap
+/// (raw SQL), plus CHECKs price > 0 and valid_to >= valid_from.
+model PriceRule {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  name       String
+  roomFormat RoomFormat? @map("room_format")
+  seatType   SeatType?   @map("seat_type")
+  dayType    DayType?    @map("day_type")
+  timeSlot   TimeSlot?   @map("time_slot")
+  /// VND per seat.
+  price      Int
+  /// Higher wins; among equal priorities the more specific rule (fewer NULLs) wins.
+  priority   Int         @default(0)
+  /// First and last cinema day the rule applies (valid_to NULL = open-ended).
+  validFrom  DateTime    @map("valid_from") @db.Date
+  validTo    DateTime?   @map("valid_to") @db.Date
+  isActive   Boolean     @default(true) @map("is_active")
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([isActive, validFrom])
+  @@map("price_rules")
+}
+
 /// Calendar date in the cinema time zone (CINEMA_TZ).
 model Holiday {
   id   String   @id @default(uuid(7)) @db.Uuid

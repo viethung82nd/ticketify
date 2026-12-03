@@ -8,6 +8,7 @@ import {
   Param,
   ParseEnumPipe,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Query,
@@ -20,11 +21,21 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiTags,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import { DayType, type Holiday, Role, type SeatPrice, SeatType } from '@ticketify/shared';
+import {
+  DayType,
+  type Holiday,
+  type PriceRule,
+  Role,
+  type SeatPrice,
+  SeatType,
+} from '@ticketify/shared';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { HolidayDto, ListHolidaysQueryDto, SeatPriceDto } from './dto/pricing.dto';
+import { PriceRuleDto, UpdatePriceRuleDto } from './dto/price-rule.dto';
 import { HolidaysService } from './holidays.service';
+import { PriceRulesService } from './price-rules.service';
 import { SeatPricesService } from './seat-prices.service';
 
 @ApiTags('admin: pricing')
@@ -79,5 +90,47 @@ export class AdminHolidaysController {
   @ApiNotFoundResponse({ description: 'HOLIDAY_NOT_FOUND' })
   remove(@Param('id', new ParseUUIDPipe()) id: string): Promise<void> {
     return this.holidays.remove(id);
+  }
+}
+
+@ApiTags('admin: pricing')
+@ApiBearerAuth()
+@ApiForbiddenResponse({ description: 'FORBIDDEN: ADMIN only' })
+@Roles(Role.ADMIN)
+@Controller('admin/price-rules')
+export class AdminPriceRulesController {
+  constructor(private readonly rules: PriceRulesService) {}
+
+  @Get()
+  @ApiOkResponse({ description: 'Every rule, newest validity first' })
+  list(): Promise<PriceRule[]> {
+    return this.rules.list();
+  }
+
+  @Post()
+  @ApiConflictResponse({ description: 'PRICE_RULE_CONFLICT: same conditions and priority overlap' })
+  @ApiUnprocessableEntityResponse({ description: 'INVALID_DATE_RANGE' })
+  create(@Body() dto: PriceRuleDto): Promise<PriceRule> {
+    return this.rules.create(dto);
+  }
+
+  @Patch(':id')
+  @ApiOkResponse({ description: 'Updated. Existing showtimes keep the price they locked in' })
+  @ApiNotFoundResponse({ description: 'PRICE_RULE_NOT_FOUND' })
+  @ApiConflictResponse({ description: 'PRICE_RULE_CONFLICT' })
+  @ApiUnprocessableEntityResponse({ description: 'INVALID_DATE_RANGE' })
+  update(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdatePriceRuleDto,
+  ): Promise<PriceRule> {
+    return this.rules.update(id, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'Deleted' })
+  @ApiNotFoundResponse({ description: 'PRICE_RULE_NOT_FOUND' })
+  remove(@Param('id', new ParseUUIDPipe()) id: string): Promise<void> {
+    return this.rules.remove(id);
   }
 }

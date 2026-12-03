@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { TableScroll } from '@/components/ui/table-scroll';
 import { FormAlert } from '@/features/auth/auth-card';
+import { PriceRulesSection } from '@/features/pricing/price-rules-section';
 import { catalogErrorMessage, errorCodeOf } from '@/features/catalog/catalog-errors';
 import { formatReleaseDate } from '@/features/catalog/movie-labels';
 import {
@@ -507,6 +508,7 @@ export function AdminPricingPage() {
         ) : (
           <PriceTable prices={data} />
         )}
+        <PriceRulesSection />
         <HolidaySection />
       </div>
     </AdminShell>

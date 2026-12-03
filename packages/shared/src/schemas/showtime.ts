@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { AgeRating, DayType, SeatType, ShowtimeStatus } from '../enums.js';
+import { seatTypePriceSchema } from './price-rule.js';
+import { AgeRating, DayType, SeatType, ShowtimeStatus, TimeSlot } from '../enums.js';
 import { isIsoDate } from './movie.js';
 
 const ISO_INSTANT_PATTERN =
@@ -109,6 +110,10 @@ export const showtimePreviewSchema = z.object({
   dayType: z.enum(DayType),
   /** Empty when the slot is free right now (the database still decides at creation time). */
   conflicts: z.array(showtimeConflictSchema),
+  /** Time slot of the start (UC-A06). */
+  timeSlot: z.enum(TimeSlot),
+  /** Price of each seat type the room has, as it would be locked right now (UC-A06). */
+  prices: z.array(seatTypePriceSchema),
 });
 export type ShowtimePreview = z.infer<typeof showtimePreviewSchema>;
 

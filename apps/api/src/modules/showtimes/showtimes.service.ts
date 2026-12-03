@@ -7,6 +7,8 @@ import {
   type LockedSeat,
   MovieStatus,
   RoomErrorCode,
+  type RoomFormat,
+  SEAT_TYPE_ORDER,
   seatLabel,
   type SeatType,
   type ShowtimeConflict,
@@ -20,6 +22,7 @@ import { Prisma } from '../../generated/prisma/client';
 import { ClockService } from '../../infra/clock/clock.service';
 import { isConstraintViolation, SQLSTATE } from '../../infra/prisma/prisma-errors';
 import { PrismaService } from '../../infra/prisma/prisma.service';
+import { PriceRulesService, type ShowtimePriceContext } from '../pricing/price-rules.service';
 import { PricingService } from '../pricing/pricing.service';
 import type { CreateShowtimeDto } from './dto/showtime.dto';
 import { assertStartsInFuture, cancelDecision, showtimeEndsAt } from './showtime-rules';
@@ -125,6 +128,7 @@ export class ShowtimesService {
     private readonly prisma: PrismaService,
     private readonly clock: ClockService,
     private readonly pricing: PricingService,
+    private readonly priceRules: PriceRulesService,
     config: AppConfig,
   ) {
     this.cleanupMinutes = config.get('SHOWTIME_CLEANUP_MINUTES');
@@ -160,7 +164,7 @@ export class ShowtimesService {
     assertStartsInFuture(startsAt, this.clock.now());
     const room = await this.prisma.room.findUnique({
       where: { id: dto.roomId },
-      select: { id: true },
+      select: { id: true, format: true },
     });
     if (!room) throw roomNotFound();
     const movie = await this.prisma.movie.findUnique({
@@ -171,12 +175,27 @@ export class ShowtimesService {
     if (movie.status === MovieStatus.ENDED) throw movieEnded();
 
     const endsAt = showtimeEndsAt(startsAt, movie.duration, this.cleanupMinutes);
+    const dayType = await this.pricing.dayType(startsAt);
+    const seatTypes = await this.prisma.seat.findMany({
+      where: { roomId: dto.roomId, isActive: true },
+      select: { type: true },
+      distinct: ['type'],
+    });
+    const prices = await this.priceRules.pricesFor(
+      seatTypes.map((seat) => seat.type),
+      this.priceContext(startsAt, room.format, dayType),
+    );
     return {
       startsAt: startsAt.toISOString(),
       endsAt: endsAt.toISOString(),
       cleanupMinutes: this.cleanupMinutes,
-      dayType: await this.pricing.dayType(startsAt),
+      dayType,
       conflicts: await this.conflictsOf(this.prisma, dto.roomId, startsAt, endsAt),
+      timeSlot: this.pricing.timeSlot(startsAt),
+      prices: SEAT_TYPE_ORDER.flatMap((type) => {
+        const price = prices.get(type);
+        return price ? [price] : [];
+      }),
     };
   }
 
@@ -210,7 +229,7 @@ export class ShowtimesService {
         //    end as nine deadlocks instead of nine 409s. Serialized, each later insert sees the
         //    earlier one committed and fails at once with 23P01 → 409 SHOWTIME_OVERLAP.
         // FOR NO KEY UPDATE does not block the key-share locks foreign keys to rooms take.
-        await this.lockRoom(tx, dto.roomId);
+        const roomFormat = await this.lockRoom(tx, dto.roomId);
         // FOR SHARE on the movie: it cannot be ENDED or change duration until we commit.
         const movie = await this.lockMovieForShare(tx, dto.movieId);
         if (movie.status === MovieStatus.ENDED) throw movieEnded();
@@ -240,7 +259,7 @@ export class ShowtimesService {
         const priceOf = await this.pricesFor(
           tx,
           seats.map((seat) => seat.type),
-          dayType,
+          this.priceContext(startsAt, roomFormat, dayType),
         );
         const locked: LockedSeat[] = seats.map((seat) => ({
           seatId: seat.id,
@@ -344,10 +363,26 @@ export class ShowtimesService {
     return rows.map(toAdminShowtime);
   }
 
-  private async lockRoom(tx: Tx, id: string): Promise<void> {
-    const rows = await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM rooms WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
-    if (rows.length === 0) throw roomNotFound();
+  /** Locks the room (see `create`) and returns its format, which the prices depend on. */
+  private async lockRoom(tx: Tx, id: string): Promise<RoomFormat> {
+    const rows = await tx.$queryRaw<{ format: RoomFormat }[]>`
+      SELECT format::text AS format FROM rooms WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
+    const row = rows[0];
+    if (!row) throw roomNotFound();
+    return row.format;
+  }
+
+  private priceContext(
+    startsAt: Date,
+    roomFormat: RoomFormat,
+    dayType: DayType,
+  ): ShowtimePriceContext {
+    return {
+      roomFormat,
+      dayType,
+      timeSlot: this.pricing.timeSlot(startsAt),
+      date: this.pricing.cinemaDay(startsAt).date,
+    };
   }
 
   private async lockMovieForShare(tx: Tx, id: string): Promise<MovieRow> {
@@ -357,20 +392,21 @@ export class ShowtimesService {
     return movie;
   }
 
-  /** One price lookup per seat type present (at most three), not one per seat. */
+  /**
+   * Price of each seat type present (at most three): the winning price rule (UC-A06), or the
+   * seat-type × day-type table when none matches. Read in the create transaction and copied into
+   * every ShowtimeSeat, so later rule or price edits never reprice this showtime.
+   */
   private async pricesFor(
     tx: Tx,
     types: SeatType[],
-    dayType: DayType,
+    ctx: ShowtimePriceContext,
   ): Promise<(type: SeatType) => number> {
-    const prices = new Map<SeatType, number>();
-    for (const type of new Set(types)) {
-      prices.set(type, await this.pricing.priceFor(type, dayType, tx));
-    }
+    const prices = await this.priceRules.pricesFor(types, ctx, tx);
     return (type) => {
       const price = prices.get(type);
       if (price === undefined) throw new Error(`No price loaded for ${type}`);
-      return price;
+      return price.price;
     };
   }
 

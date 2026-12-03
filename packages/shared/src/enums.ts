@@ -39,6 +39,15 @@ export type SeatType = ValueOf<typeof SeatType>;
 export const DayType = { WEEKDAY: 'WEEKDAY', WEEKEND: 'WEEKEND', HOLIDAY: 'HOLIDAY' } as const;
 export type DayType = ValueOf<typeof DayType>;
 
+/** Part of the cinema day a showtime starts in (UC-A06); bounds in TIME_SLOT_BOUNDS. */
+export const TimeSlot = {
+  MORNING: 'MORNING',
+  AFTERNOON: 'AFTERNOON',
+  PRIME: 'PRIME',
+  LATE_NIGHT: 'LATE_NIGHT',
+} as const;
+export type TimeSlot = ValueOf<typeof TimeSlot>;
+
 /** Projection format of a room (UC-A06 pricing). */
 export const RoomFormat = { F2D: 'F2D', F3D: 'F3D', IMAX: 'IMAX', F4DX: 'F4DX' } as const;
 export type RoomFormat = ValueOf<typeof RoomFormat>;

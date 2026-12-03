@@ -144,6 +144,22 @@ erDiagram
         date date UK "cinema-local date"
     }
 
+    price_rules {
+        uuid id PK
+        text name
+        room_format room_format "nullable = any"
+        seat_type seat_type "nullable = any"
+        day_type day_type "nullable = any"
+        time_slot time_slot "MORNING | AFTERNOON | PRIME | LATE_NIGHT, nullable = any"
+        int price "CHECK > 0"
+        int priority "higher wins"
+        date valid_from
+        date valid_to "nullable = open-ended"
+        boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
     combos {
         uuid id PK
         text name

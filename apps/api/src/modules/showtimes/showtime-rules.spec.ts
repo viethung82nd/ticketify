@@ -3,6 +3,7 @@ import { asyncHttpErrorOf, httpErrorOf } from '../../common/errors/testing/http-
 import { testConfig } from '../../config/testing/test-config';
 import { FakeClock } from '../../infra/clock/testing/fake-clock';
 import type { PrismaService } from '../../infra/prisma/prisma.service';
+import { PriceRulesService } from '../pricing/price-rules.service';
 import { PricingService } from '../pricing/pricing.service';
 import { FakeHolidayCalendar } from '../pricing/testing/fake-holiday-calendar';
 import {
@@ -192,7 +193,8 @@ describe('startsAt must be in the future (400 VALIDATION_FAILED)', () => {
       },
     });
     const pricing = new PricingService(config, new FakeHolidayCalendar(), untouched);
-    const service = new ShowtimesService(untouched, clock, pricing, config);
+    const priceRules = new PriceRulesService(untouched, pricing);
+    const service = new ShowtimesService(untouched, clock, pricing, priceRules, config);
 
     const error = await asyncHttpErrorOf(
       service.create({

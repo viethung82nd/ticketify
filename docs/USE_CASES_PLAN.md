@@ -139,7 +139,7 @@ Chủ dự án giao Claude tự quyết ngày 04/12/2026.
 - [x] W0 Nền tảng
 - [x] UC-A03 Danh mục phim
 - [x] UC-A02 Sơ đồ ghế
-- [ ] UC-A06 Bảng giá động
+- [x] UC-A06 Bảng giá động
 - [ ] UC-A04 Combo & tồn kho
 - [ ] UC-C03 Vé đã đặt
 - [ ] UC-C02 Hồ sơ & hạng thành viên

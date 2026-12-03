@@ -525,6 +525,11 @@ describe('Showtimes, schedule and seat map (real Postgres + Redis)', () => {
         conflicts: [
           { id: first.id, movieTitle: film.title, startsAt: first.startsAt, endsAt: first.endsAt },
         ],
+        timeSlot: 'PRIME',
+        // No price rule: the seat-type × day-type table decides (UC-A06).
+        prices: [
+          { seatType: 'STANDARD', price: PRICES.STANDARD.WEEKEND, ruleId: null, ruleName: null },
+        ],
       });
 
       const free = bodyOf<ShowtimePreview>(await admin('get', query(first.endsAt)));
