@@ -84,7 +84,7 @@ export const router = createBrowserRouter([
         ],
       },
       {
-        element: <RequireAuth roles={[Role.STAFF, Role.ADMIN]} />,
+        element: <RequireAuth roles={[Role.STAFF, Role.TICKET_CHECKER, Role.ADMIN]} />,
         children: [{ path: 'staff', element: <StaffCheckInPage /> }],
       },
       { path: '*', element: <NotFoundPage /> },

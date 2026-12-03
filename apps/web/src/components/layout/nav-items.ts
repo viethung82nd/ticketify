@@ -31,7 +31,7 @@ const PUBLIC_NAV: NavItem[] = [
 export function navItemsFor(role: Role | undefined): NavItem[] {
   const items = [...PUBLIC_NAV];
   if (role) items.push({ to: '/me/bookings', label: 'Vé của tôi', isActive: startsWith('/me') });
-  if (role === Role.STAFF || role === Role.ADMIN) {
+  if (role === Role.STAFF || role === Role.TICKET_CHECKER || role === Role.ADMIN) {
     items.push({ to: '/staff', label: 'Soát vé', isActive: startsWith('/staff') });
   }
   if (role === Role.ADMIN) {
