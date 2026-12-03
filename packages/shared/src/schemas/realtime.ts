@@ -23,6 +23,8 @@ export const RealtimeEvent = {
   SEAT_SOLD: 'seat:sold',
   /** Server → room `user:{id}`: a notification was stored for that user (ROADMAP 4.2). */
   NOTIFICATION_NEW: 'notification:new',
+  /** Server → room `user:{id}`: one of that user's tickets was just scanned in (UC-C03). */
+  TICKET_CHECKED_IN: 'ticket:checked_in',
   /** Server → the one socket whose request failed (also sent in the ack). */
   ERROR: 'error',
 } as const;
@@ -131,6 +133,7 @@ export interface ServerToClientEvents {
   'seat:released': (payload: SeatReleasedEvent) => void;
   'seat:sold': (payload: SeatSoldEvent) => void;
   'notification:new': (payload: NotificationEvent) => void;
+  'ticket:checked_in': (payload: TicketCheckedInEvent) => void;
   error: (payload: RealtimeError) => void;
 }
 
@@ -138,3 +141,11 @@ export interface ClientToServerEvents {
   'showtime:join': (payload: ShowtimeSubscription, ack: (reply: JoinShowtimeAck) => void) => void;
   'showtime:leave': (payload: ShowtimeSubscription, ack: (reply: LeaveShowtimeAck) => void) => void;
 }
+
+/** Payload of `ticket:checked_in`: the client drops that ticket's QR and refetches. */
+export const ticketCheckedInEventSchema = z.object({
+  bookingId: z.uuid(),
+  ticketCode: z.string(),
+  checkedInAt: z.string(),
+});
+export type TicketCheckedInEvent = z.infer<typeof ticketCheckedInEventSchema>;
