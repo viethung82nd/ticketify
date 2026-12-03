@@ -10,6 +10,11 @@ export const CATALOG_LIMITS = {
   /** Minutes. */
   durationMax: 400,
   genresPerMovieMax: 5,
+  /** Director name, one cast member, language or subtitle line, in characters. */
+  personMax: 100,
+  castMax: 20,
+  languageMax: 50,
+  trailerUrlMax: 500,
   genreNameMax: 50,
   slugMax: 120,
   searchMax: 100,
@@ -80,6 +85,61 @@ export function isBackdropKey(key: string): boolean {
 /** Content type implied by a poster key's extension, or `undefined` for a malformed key. */
 export const posterContentTypeOfKey = (key: string) => imageContentTypeOfKey('poster', key);
 
+/** Hosts a trailer link may point at (UC-A03): the page embeds the video from these only. */
+export const TRAILER_HOSTS = [
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'youtu.be',
+  'vimeo.com',
+  'player.vimeo.com',
+] as const;
+
+/**
+ * https, host, path, query; no credentials (`@`), no port (`:`). Parsed by hand because this
+ * package runs where the WHATWG `URL` global is not typed (no DOM or Node lib).
+ */
+const HTTPS_URL = /^https:\/\/([A-Za-z0-9.-]+)(\/[^\s?#]*)?(?:\?([^\s#]*))?(?:#\S*)?$/;
+
+interface ParsedUrl {
+  host: string;
+  path: string;
+  query: string;
+}
+
+function parseHttpsUrl(value: string): ParsedUrl | null {
+  const match = HTTPS_URL.exec(value);
+  if (!match) return null;
+  return { host: (match[1] ?? '').toLowerCase(), path: match[2] ?? '/', query: match[3] ?? '' };
+}
+
+/** An https URL on one of {@link TRAILER_HOSTS}, without credentials or a custom port. */
+export function isTrailerUrl(value: string): boolean {
+  const url = parseHttpsUrl(value);
+  return url !== null && (TRAILER_HOSTS as readonly string[]).includes(url.host);
+}
+
+const VIDEO_ID = /^[A-Za-z0-9_-]{6,20}$/;
+
+/**
+ * Embeddable player URL for a trailer link, or `null` when the link is not one we know how to
+ * embed (the page then shows a plain link).
+ */
+export function trailerEmbedUrl(value: string | null): string | null {
+  if (!value || !isTrailerUrl(value)) return null;
+  const { host, path, query } = parseHttpsUrl(value) as ParsedUrl;
+  const youtube = (id: string | undefined) =>
+    id && VIDEO_ID.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : null;
+  if (host === 'youtu.be') return youtube(path.slice(1));
+  if (host.endsWith('youtube.com')) {
+    if (path.startsWith('/embed/')) return youtube(path.slice('/embed/'.length));
+    const v = /(?:^|&)v=([^&]+)/.exec(query)?.[1];
+    return path === '/watch' ? youtube(v) : null;
+  }
+  const vimeo = /^\/(?:video\/)?(\d{5,12})$/.exec(path)?.[1];
+  return vimeo ? `https://player.vimeo.com/video/${vimeo}` : null;
+}
+
 /** Lower-case ASCII words joined by single hyphens, e.g. `mua-ha-cuoi-cung-2`. */
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -141,6 +201,43 @@ const genreIdsSchema = z
  */
 const imageKeySchema = z.string().max(200).nullable();
 
+const optionalText = (max: number, label: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, { error: `${label} tối đa ${max} ký tự` })
+    .nullable();
+
+const directorSchema = optionalText(CATALOG_LIMITS.personMax, 'Tên đạo diễn');
+const languageSchema = optionalText(CATALOG_LIMITS.languageMax, 'Ngôn ngữ');
+const subtitleSchema = optionalText(CATALOG_LIMITS.languageMax, 'Phụ đề');
+
+const castSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1, { error: 'Tên diễn viên không được để trống' })
+      .max(CATALOG_LIMITS.personMax, {
+        error: `Tên diễn viên tối đa ${CATALOG_LIMITS.personMax} ký tự`,
+      }),
+  )
+  .max(CATALOG_LIMITS.castMax, { error: `Tối đa ${CATALOG_LIMITS.castMax} diễn viên` });
+
+const trailerUrlSchema = z
+  .string()
+  .trim()
+  .max(CATALOG_LIMITS.trailerUrlMax, { error: 'Link trailer quá dài' })
+  .refine((value) => value === '' || isTrailerUrl(value), {
+    error: 'Link trailer phải là https trên YouTube hoặc Vimeo',
+  })
+  .nullable();
+
+const endDateSchema = z
+  .string()
+  .refine(isIsoDate, { error: 'Ngày kết thúc phải có dạng YYYY-MM-DD' })
+  .nullable();
+
 /** Title in the original language (e.g. the English title of an imported film). */
 const originalTitleSchema = z
   .string()
@@ -155,8 +252,7 @@ export const slugSchema = z
   .max(CATALOG_LIMITS.slugMax, { error: `Slug tối đa ${CATALOG_LIMITS.slugMax} ký tự` })
   .regex(SLUG_PATTERN, { error: 'Slug chỉ gồm chữ thường không dấu, số và dấu gạch ngang' });
 
-/** `POST /admin/movies`. The slug is generated from the title. */
-export const createMovieRequestSchema = z.object({
+const movieFields = {
   title: titleSchema,
   originalTitle: originalTitleSchema.optional(),
   synopsis: synopsisSchema.optional(),
@@ -167,12 +263,40 @@ export const createMovieRequestSchema = z.object({
   genreIds: genreIdsSchema,
   posterKey: imageKeySchema.optional(),
   backdropKey: imageKeySchema.optional(),
-});
+  director: directorSchema.optional(),
+  cast: castSchema.optional(),
+  language: languageSchema.optional(),
+  subtitle: subtitleSchema.optional(),
+  trailerUrl: trailerUrlSchema.optional(),
+  endDate: endDateSchema.optional(),
+};
 
-/** `PATCH /admin/movies/:id`: any subset. `slug` is only changed when sent explicitly. */
-export const updateMovieRequestSchema = createMovieRequestSchema.partial().extend({
-  slug: slugSchema.optional(),
-});
+/** Every movie field without the cross-field rule, for forms that add fields of their own. */
+export const movieFieldsSchema = z.object(movieFields);
+
+/** End date on or after the release date; both optional so partial updates can use it. */
+export const endNotBeforeRelease = (value: { releaseDate?: string; endDate?: string | null }) =>
+  !value.releaseDate || !value.endDate || value.endDate >= value.releaseDate;
+export const endDateIssue = {
+  error: 'Ngày kết thúc phải từ ngày khởi chiếu trở đi',
+  path: ['endDate'],
+};
+
+/** `POST /admin/movies`. The slug is generated from the title. */
+export const createMovieRequestSchema = z
+  .object(movieFields)
+  .refine(endNotBeforeRelease, endDateIssue);
+
+/**
+ * `PATCH /admin/movies/:id`: any subset. `slug` is only changed when sent explicitly. `force`
+ * confirms an end (status ENDED or an earlier end date) while showtimes are still on sale; without
+ * it that change is answered `409 MOVIE_HAS_OPEN_SHOWTIMES`.
+ */
+export const updateMovieRequestSchema = z
+  .object(movieFields)
+  .partial()
+  .extend({ slug: slugSchema.optional(), force: z.boolean().optional() })
+  .refine(endNotBeforeRelease, endDateIssue);
 
 export type CreateMovieRequest = z.infer<typeof createMovieRequestSchema>;
 export type UpdateMovieRequest = z.infer<typeof updateMovieRequestSchema>;
@@ -283,6 +407,14 @@ export const movieSchema = z.object({
   /** Wide still for banners, presigned like `posterUrl`; `null` without one. */
   backdropUrl: z.string().nullable(),
   genres: z.array(genreSchema),
+  /** `YYYY-MM-DD` last planned day, `null` when open-ended. */
+  endDate: z.string().nullable(),
+  director: z.string().nullable(),
+  cast: z.array(z.string()),
+  language: z.string().nullable(),
+  subtitle: z.string().nullable(),
+  /** https link on YouTube or Vimeo, `null` without one. */
+  trailerUrl: z.string().nullable(),
 });
 export type Movie = z.infer<typeof movieSchema>;
 
@@ -346,5 +478,12 @@ export const CatalogErrorCode = {
   /** 422: `backdropKey` names no uploaded image (same checks as the poster). */
   BACKDROP_NOT_UPLOADED: 'BACKDROP_NOT_UPLOADED',
   STORAGE_UNAVAILABLE: 'STORAGE_UNAVAILABLE',
+  /** 422: `endDate` is before `releaseDate` (after merging the update with the stored movie). */
+  INVALID_DATE_RANGE: 'INVALID_DATE_RANGE',
+  /**
+   * 409: the update ends the movie (status ENDED, or an end date) while showtimes after that end
+   * are still on sale; `details` = { openShowtimeCount, firstStartsAt }. Send `force: true` to save.
+   */
+  MOVIE_HAS_OPEN_SHOWTIMES: 'MOVIE_HAS_OPEN_SHOWTIMES',
 } as const;
 export type CatalogErrorCode = (typeof CatalogErrorCode)[keyof typeof CatalogErrorCode];
