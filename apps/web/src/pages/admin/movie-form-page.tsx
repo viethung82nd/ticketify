@@ -4,8 +4,10 @@ import {
   type AdminMovie,
   CATALOG_LIMITS,
   CatalogErrorCode,
-  createMovieRequestSchema,
+  endDateIssue,
+  endNotBeforeRelease,
   type MovieImageKind,
+  movieFieldsSchema,
   MovieStatus,
   slugSchema,
   type UpdateMovieRequest,
@@ -15,7 +17,7 @@ import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { Controller, type FieldPath, useForm, useWatch } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { AdminShell } from '@/components/admin/admin-shell';
 import { EmptyState, ErrorState } from '@/components/catalog/query-states';
 import { Button } from '@/components/ui/button';
@@ -26,12 +28,19 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormAlert } from '@/features/auth/auth-card';
 import { createMovie, updateMovie } from '@/features/catalog/catalog-api';
 import { catalogErrorMessage, errorCodeOf, errorFieldsOf } from '@/features/catalog/catalog-errors';
+import { apiErrorOf } from '@/lib/api-error';
 import { AGE_RATING_LABELS, STATUS_LABELS } from '@/features/catalog/movie-labels';
 import { ImageUploader } from '@/features/catalog/image-uploader';
 import { catalogKeys, useAdminMovie, useGenres } from '@/features/catalog/use-catalog';
 
-/** Create schema + the slug, which only the edit form shows. */
-const movieFormSchema = createMovieRequestSchema.extend({ slug: slugSchema.optional() });
+/**
+ * Create schema + the slug, which only the edit form shows. The cast is typed one name per line
+ * and sent as a list.
+ */
+const movieFormSchema = movieFieldsSchema
+  .omit({ cast: true })
+  .extend({ slug: slugSchema.optional(), castText: z.string().optional() })
+  .refine(endNotBeforeRelease, endDateIssue);
 type MovieFormInput = z.input<typeof movieFormSchema>;
 type MovieFormValues = z.output<typeof movieFormSchema>;
 
@@ -47,6 +56,12 @@ const FORM_FIELDS: FieldPath<MovieFormInput>[] = [
   'genreIds',
   'posterKey',
   'backdropKey',
+  'director',
+  'castText',
+  'language',
+  'subtitle',
+  'trailerUrl',
+  'endDate',
 ];
 const isFormField = (field: string): field is FieldPath<MovieFormInput> =>
   (FORM_FIELDS as string[]).includes(field);
@@ -57,7 +72,23 @@ const FIELD_OF_CODE: Partial<Record<string, FieldPath<MovieFormInput>>> = {
   [CatalogErrorCode.INVALID_GENRES]: 'genreIds',
   [CatalogErrorCode.POSTER_NOT_UPLOADED]: 'posterKey',
   [CatalogErrorCode.BACKDROP_NOT_UPLOADED]: 'backdropKey',
+  [CatalogErrorCode.INVALID_DATE_RANGE]: 'endDate',
 };
+
+const castOf = (text: string | undefined): string[] =>
+  (text ?? '')
+    .split('\n')
+    .map((name) => name.trim())
+    .filter(Boolean);
+
+/** Blank optional text is sent as null so the API clears it. */
+const orNull = (value: string | null | undefined) => (value ? value : null);
+
+/** Details of a 409 MOVIE_HAS_OPEN_SHOWTIMES. */
+const openShowtimesSchema = z.object({
+  openShowtimeCount: z.number(),
+  firstStartsAt: z.string(),
+});
 
 /** Uploads in progress, by image; saving waits for all of them. */
 type Uploading = Record<MovieImageKind, boolean>;
@@ -93,6 +124,12 @@ function MovieForm({ movie }: { movie?: AdminMovie }) {
           genreIds: movie.genres.map((genre) => genre.id),
           posterKey: movie.posterKey,
           backdropKey: movie.backdropKey,
+          director: movie.director ?? '',
+          castText: movie.cast.join('\n'),
+          language: movie.language ?? '',
+          subtitle: movie.subtitle ?? '',
+          trailerUrl: movie.trailerUrl ?? '',
+          endDate: movie.endDate ?? '',
         }
       : {
           originalTitle: '',
@@ -101,12 +138,27 @@ function MovieForm({ movie }: { movie?: AdminMovie }) {
           genreIds: [],
           posterKey: null,
           backdropKey: null,
+          director: '',
+          castText: '',
+          language: '',
+          subtitle: '',
+          trailerUrl: '',
+          endDate: '',
         },
   });
 
   const onSubmit = async (values: MovieFormValues) => {
     setFormError(null);
-    const { slug, posterKey, backdropKey, ...fields } = values;
+    const { slug, posterKey, backdropKey, castText, ...rest } = values;
+    const fields = {
+      ...rest,
+      director: orNull(rest.director),
+      language: orNull(rest.language),
+      subtitle: orNull(rest.subtitle),
+      trailerUrl: orNull(rest.trailerUrl),
+      endDate: orNull(rest.endDate),
+      cast: castOf(castText),
+    };
     try {
       if (movie) {
         const body: UpdateMovieRequest = { ...fields };
@@ -114,7 +166,20 @@ function MovieForm({ movie }: { movie?: AdminMovie }) {
         if (slug !== undefined && slug !== movie.slug) body.slug = slug;
         if ((posterKey ?? null) !== movie.posterKey) body.posterKey = posterKey ?? null;
         if ((backdropKey ?? null) !== movie.backdropKey) body.backdropKey = backdropKey ?? null;
-        await updateMovie(movie.id, body);
+        try {
+          await updateMovie(movie.id, body);
+        } catch (error) {
+          if (errorCodeOf(error) !== CatalogErrorCode.MOVIE_HAS_OPEN_SHOWTIMES) throw error;
+          // UC-A03: ending a movie that still has showtimes on sale needs a second "yes".
+          const open = openShowtimesSchema.safeParse(apiErrorOf(error)?.details);
+          const count = open.success ? String(open.data.openShowtimeCount) : 'một số';
+          const ok = window.confirm(
+            `Phim còn ${count} suất chiếu đang mở bán sau thời điểm kết thúc này. ` +
+              'Các suất đó không bị hủy tự động. Vẫn lưu?',
+          );
+          if (!ok) return;
+          await updateMovie(movie.id, { ...body, force: true });
+        }
       } else {
         await createMovie({
           ...fields,
@@ -210,6 +275,48 @@ function MovieForm({ movie }: { movie?: AdminMovie }) {
           hint={`Không bắt buộc. ${synopsisLength}/${CATALOG_LIMITS.synopsisMax} ký tự.`}
         >
           <Textarea rows={5} maxLength={CATALOG_LIMITS.synopsisMax} {...register('synopsis')} />
+        </FormField>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <FormField label="Đạo diễn" error={errors.director} hint="Không bắt buộc.">
+            <Input maxLength={CATALOG_LIMITS.personMax} {...register('director')} />
+          </FormField>
+          <FormField
+            label="Ngày kết thúc"
+            error={errors.endDate}
+            hint="Không bắt buộc. Từ ngày khởi chiếu trở đi."
+          >
+            <Input type="date" {...register('endDate')} />
+          </FormField>
+          <FormField label="Ngôn ngữ" error={errors.language} hint="Ví dụ: Tiếng Việt.">
+            <Input maxLength={CATALOG_LIMITS.languageMax} {...register('language')} />
+          </FormField>
+          <FormField
+            label="Phụ đề / lồng tiếng"
+            error={errors.subtitle}
+            hint="Ví dụ: Phụ đề tiếng Việt."
+          >
+            <Input maxLength={CATALOG_LIMITS.languageMax} {...register('subtitle')} />
+          </FormField>
+        </div>
+        <FormField
+          label="Diễn viên"
+          error={errors.castText}
+          hint={`Mỗi dòng một tên, tối đa ${CATALOG_LIMITS.castMax} người.`}
+        >
+          <Textarea rows={3} {...register('castText')} />
+        </FormField>
+        <FormField
+          label="Link trailer"
+          error={errors.trailerUrl}
+          hint="https trên YouTube hoặc Vimeo. Không bắt buộc."
+        >
+          <Input
+            type="url"
+            inputMode="url"
+            maxLength={CATALOG_LIMITS.trailerUrlMax}
+            {...register('trailerUrl')}
+          />
         </FormField>
 
         <Controller

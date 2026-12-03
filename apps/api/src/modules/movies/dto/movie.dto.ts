@@ -1,10 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { AgeRating, CATALOG_LIMITS, MovieStatus, SLUG_PATTERN } from '@ticketify/shared';
+import {
+  AgeRating,
+  CATALOG_LIMITS,
+  isTrailerUrl,
+  MovieStatus,
+  SLUG_PATTERN,
+} from '@ticketify/shared';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -15,9 +22,26 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateBy,
 } from 'class-validator';
 import { trimNfcBlankToNull, trimNfcValue, trimValue } from '../../../common/dto/transforms';
 import { IsIsoDate, OptionalNotNull } from '../../../common/dto/validators';
+
+/** Trims and NFC-normalizes each string of an array; anything else is left to the validators. */
+const trimNfcEach = ({ value }: { value: unknown }): unknown =>
+  Array.isArray(value)
+    ? value.map((item: unknown) => (typeof item === 'string' ? item.trim().normalize('NFC') : item))
+    : value;
+
+/** https on YouTube or Vimeo (`isTrailerUrl` in @ticketify/shared); null passes (IsOptional). */
+const IsTrailerUrl = () =>
+  ValidateBy({
+    name: 'isTrailerUrl',
+    validator: {
+      validate: (value: unknown) => typeof value === 'string' && isTrailerUrl(value),
+      defaultMessage: () => 'trailerUrl must be an https link on YouTube or Vimeo',
+    },
+  });
 
 const AGE_RATINGS = Object.values(AgeRating);
 const MOVIE_STATUSES = Object.values(MovieStatus);
@@ -95,6 +119,53 @@ export class CreateMovieDto {
   @IsString()
   @MaxLength(IMAGE_KEY_MAX)
   backdropKey?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: CATALOG_LIMITS.personMax })
+  @Transform(trimNfcBlankToNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(CATALOG_LIMITS.personMax)
+  director?: string | null;
+
+  @ApiPropertyOptional({ type: [String], maxItems: CATALOG_LIMITS.castMax })
+  @Transform(trimNfcEach)
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(CATALOG_LIMITS.castMax)
+  @IsString({ each: true })
+  @Length(1, CATALOG_LIMITS.personMax, { each: true })
+  cast?: string[];
+
+  @ApiPropertyOptional({ nullable: true, maxLength: CATALOG_LIMITS.languageMax })
+  @Transform(trimNfcBlankToNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(CATALOG_LIMITS.languageMax)
+  language?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: CATALOG_LIMITS.languageMax })
+  @Transform(trimNfcBlankToNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(CATALOG_LIMITS.languageMax)
+  subtitle?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    maxLength: CATALOG_LIMITS.trailerUrlMax,
+    description: 'https link on YouTube or Vimeo; blank is stored as null',
+  })
+  @Transform(trimNfcBlankToNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(CATALOG_LIMITS.trailerUrlMax)
+  @IsTrailerUrl()
+  trailerUrl?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, example: '2026-12-31', description: 'Last planned day' })
+  @IsOptional()
+  @IsIsoDate()
+  endDate?: string | null;
 }
 
 /**
@@ -180,4 +251,58 @@ export class UpdateMovieDto {
   @IsString()
   @MaxLength(IMAGE_KEY_MAX)
   backdropKey?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: CATALOG_LIMITS.personMax })
+  @Transform(trimNfcBlankToNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(CATALOG_LIMITS.personMax)
+  director?: string | null;
+
+  @ApiPropertyOptional({ type: [String], maxItems: CATALOG_LIMITS.castMax })
+  @Transform(trimNfcEach)
+  @OptionalNotNull()
+  @IsArray()
+  @ArrayMaxSize(CATALOG_LIMITS.castMax)
+  @IsString({ each: true })
+  @Length(1, CATALOG_LIMITS.personMax, { each: true })
+  cast?: string[];
+
+  @ApiPropertyOptional({ nullable: true, maxLength: CATALOG_LIMITS.languageMax })
+  @Transform(trimNfcBlankToNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(CATALOG_LIMITS.languageMax)
+  language?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: CATALOG_LIMITS.languageMax })
+  @Transform(trimNfcBlankToNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(CATALOG_LIMITS.languageMax)
+  subtitle?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    maxLength: CATALOG_LIMITS.trailerUrlMax,
+    description: 'https link on YouTube or Vimeo; blank is stored as null',
+  })
+  @Transform(trimNfcBlankToNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(CATALOG_LIMITS.trailerUrlMax)
+  @IsTrailerUrl()
+  trailerUrl?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, example: '2026-12-31', description: 'Last planned day' })
+  @IsOptional()
+  @IsIsoDate()
+  endDate?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Save an end (ENDED or an end date) even though showtimes after it are on sale',
+  })
+  @IsOptional()
+  @IsBoolean()
+  force?: boolean;
 }

@@ -70,11 +70,17 @@ erDiagram
         text original_title "nullable, original-language title"
         text slug UK
         text synopsis "nullable, plot summary"
-        int duration "minutes"
+        int duration "minutes, CHECK > 0"
         text poster_key "nullable, object storage key"
         text backdrop_key "nullable, object storage key"
         age_rating age_rating "P | K | T13 | T16 | T18 | C"
         date release_date
+        date end_date "nullable, CHECK >= release_date"
+        text director "nullable"
+        text_array cast "default empty"
+        text language "nullable"
+        text subtitle "nullable"
+        text trailer_url "nullable, https YouTube or Vimeo"
         movie_status status "COMING_SOON | NOW_SHOWING | ENDED"
         timestamptz created_at
         timestamptz updated_at

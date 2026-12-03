@@ -13,6 +13,8 @@
 | Name | Table | Rule |
 |---|---|---|
 | `btree_gist` (extension) | — | Lets one GiST index mix `=` on `room_id` with range `&&` |
+| `movies_duration_check` | `movies` | `duration > 0` (`*_movie_details` migration; exercised in `catalog/movies.int-spec.ts`) |
+| `movies_date_range_check` | `movies` | `end_date IS NULL OR end_date >= release_date` |
 | `showtimes_time_range_check` | `showtimes` | `ends_at > starts_at` |
 | `showtimes_no_overlap` | `showtimes` | `EXCLUDE USING gist (room_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&) WHERE status <> 'CANCELLED'` — half-open, so back-to-back showtimes are allowed |
 | `showtime_seats_available_check` | `showtime_seats` | `AVAILABLE ⇒ booking_id IS NULL` |

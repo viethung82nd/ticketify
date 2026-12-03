@@ -51,6 +51,12 @@ export function toMovieView(movie: MovieWithGenres, images: MovieImageUrls): Mov
     ageRating: movie.ageRating,
     status: movie.status,
     releaseDate: formatIsoDate(movie.releaseDate),
+    endDate: movie.endDate ? formatIsoDate(movie.endDate) : null,
+    director: movie.director,
+    cast: movie.cast,
+    language: movie.language,
+    subtitle: movie.subtitle,
+    trailerUrl: movie.trailerUrl,
     posterUrl: images.posterUrl,
     backdropUrl: images.backdropUrl,
     genres: movie.genres
