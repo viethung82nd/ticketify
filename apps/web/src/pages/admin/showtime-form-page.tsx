@@ -3,9 +3,11 @@ import {
   CatalogErrorCode,
   type CreateShowtimeRequest,
   DayType,
+  formatVnd,
   isIsoDate,
   MovieStatus,
   RoomErrorCode,
+  type SeatType,
   type ShowtimeConflict,
   showtimeConflictSchema,
   ShowtimeErrorCode,
@@ -39,6 +41,12 @@ import {
   longDayLabel,
   normalizeTime,
 } from '@/lib/cinema-time';
+
+const SEAT_TYPE_NAMES: Record<SeatType, string> = {
+  STANDARD: 'Ghế thường',
+  VIP: 'Ghế VIP',
+  COUPLE: 'Sweetbox',
+};
 
 const DAY_TYPE_NAMES: Record<DayType, string> = {
   [DayType.WEEKDAY]: 'Ngày thường',
@@ -126,7 +134,7 @@ function PreviewPanel({ params }: { params: CreateShowtimeRequest | null }) {
       </p>
     );
   } else {
-    const { endsAt, startsAt, cleanupMinutes, dayType, conflicts } = preview.data;
+    const { endsAt, startsAt, cleanupMinutes, dayType, conflicts, prices } = preview.data;
     const nextDay = cinemaDate(endsAt) !== cinemaDate(startsAt);
     content = (
       <div className="space-y-3">
@@ -144,6 +152,21 @@ function PreviewPanel({ params }: { params: CreateShowtimeRequest | null }) {
             <dd className="text-xl font-bold text-cream">{DAY_TYPE_NAMES[dayType]}</dd>
           </div>
         </dl>
+        {prices.length > 0 && (
+          <ul className="space-y-1 text-sm" aria-label="Giá theo loại ghế">
+            {prices.map((p) => (
+              <li key={p.seatType} className="flex justify-between gap-3">
+                <span className="text-muted-foreground">
+                  {SEAT_TYPE_NAMES[p.seatType]}
+                  <span className="ml-1 text-xs">({p.ruleName ?? 'bảng giá'})</span>
+                </span>
+                <span className="font-semibold text-cream tabular-nums">
+                  {formatVnd(p.price)} ₫
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
         {conflicts.length > 0 && (
           <div
             role="alert"
