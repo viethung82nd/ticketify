@@ -138,8 +138,12 @@ export class ScheduleService {
              m.duration AS movie_duration, m.age_rating::text AS movie_age_rating,
              r.id AS room_id, r.name AS room_name, r.rows AS room_rows, r.cols AS room_cols,
              seat.id AS seat_id, seat.row AS seat_row, seat.number AS seat_number,
-             seat.type::text AS seat_type, seat.is_active AS seat_is_active,
-             seat.couple_group AS seat_couple_group,
+             -- The showtime's own copy of the layout (UC-A02); a seat it does not sell (no row)
+             -- shows the room's current type and is unavailable.
+             COALESCE(ss.seat_type, seat.type)::text AS seat_type,
+             (ss.seat_id IS NOT NULL) AS seat_is_active,
+             CASE WHEN ss.seat_id IS NULL THEN seat.couple_group ELSE ss.couple_group END
+               AS seat_couple_group,
              ss.status::text AS ss_status, ss.held_until AS ss_held_until, ss.price AS ss_price
       FROM showtimes s
       JOIN movies m ON m.id = s.movie_id

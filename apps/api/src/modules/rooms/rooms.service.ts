@@ -43,14 +43,6 @@ const hasShowtimes = (showtimeCount?: number) =>
     showtimeCount === undefined ? undefined : { showtimeCount },
   );
 
-const roomInUse = (lock: RoomLock) =>
-  apiException(
-    HttpStatus.CONFLICT,
-    RoomErrorCode.ROOM_IN_USE,
-    'The seat layout is locked until the room has no upcoming showtimes; renaming is still allowed',
-    lock,
-  );
-
 function seatPlanError(plan: Exclude<SeatPlan, { ok: true }>): HttpException {
   if (plan.code === 'INVALID_CHANGES') {
     return apiException(
@@ -81,10 +73,11 @@ function seatPlanError(plan: Exclude<SeatPlan, { ok: true }>): HttpException {
 /**
  * Rooms and their seat grids (ROADMAP 1.9).
  *
- * Seat-layout lock: while a room has a SCHEDULED showtime that has not ended, its seats'
- * type / on-off / pairs cannot change (`409 ROOM_IN_USE`). Each showtime copies the layout into
- * its ShowtimeSeat rows with the price locked at creation, so editing the room mid-run would
- * make the room and its showtimes disagree. Renaming is always allowed.
+ * Seat layout and showtimes (UC-A02): each showtime copies the layout into its ShowtimeSeat
+ * rows (type, pair, price) when it is created, and the seat map, the couple rule of a hold and
+ * the tickets read that copy. So the layout can be edited at any time; showtimes already created
+ * keep the layout they were sold with, and only showtimes created afterwards use the new one.
+ * `lock` in the view still reports those showtimes so the editor can say so.
  */
 @Injectable()
 export class RoomsService {
@@ -95,7 +88,7 @@ export class RoomsService {
 
   async list(): Promise<AdminRoomSummary[]> {
     const rows = await this.prisma.$queryRaw<RoomSummaryRow[]>`
-      SELECT r.id, r.name, r.rows, r.cols, r.created_at, r.updated_at,
+      SELECT r.id, r.name, r.rows, r.cols, r.format::text AS format, r.created_at, r.updated_at,
              count(s.id)::int AS seat_count,
              (count(s.id) FILTER (WHERE s.is_active))::int AS active_seat_count
       FROM rooms r
@@ -118,7 +111,7 @@ export class RoomsService {
     try {
       id = await this.prisma.$transaction(async (tx) => {
         const room = await tx.room.create({
-          data: { name: dto.name, rows: dto.rows, cols: dto.cols },
+          data: { name: dto.name, rows: dto.rows, cols: dto.cols, format: dto.format },
         });
         await tx.seat.createMany({
           data: buildSeatGrid(dto.rows, dto.cols).map((seat) => ({ roomId: room.id, ...seat })),
@@ -134,7 +127,10 @@ export class RoomsService {
 
   async rename(id: string, dto: RenameRoomDto): Promise<AdminRoom> {
     try {
-      await this.prisma.room.update({ where: { id }, data: { name: dto.name } });
+      await this.prisma.room.update({
+        where: { id },
+        data: { name: dto.name, format: dto.format },
+      });
     } catch (error) {
       if (isPrismaError(error, PrismaErrorCode.uniqueViolation)) throw nameTaken();
       if (isPrismaError(error, PrismaErrorCode.recordNotFound)) throw roomNotFound();
@@ -171,9 +167,9 @@ export class RoomsService {
    */
   async updateSeats(id: string, dto: UpdateSeatsDto): Promise<AdminRoom> {
     await this.prisma.$transaction(async (tx) => {
+      // FOR UPDATE on the room: a showtime being created for this room (FOR NO KEY UPDATE on it)
+      // copies either the whole old layout or the whole new one, never a mix.
       await this.lockRoom(tx, id);
-      const lock = await this.lockOf(tx, id);
-      if (lock) throw roomInUse(lock);
 
       const seats = await tx.seat.findMany({
         where: { roomId: id },

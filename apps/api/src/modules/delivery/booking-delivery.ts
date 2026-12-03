@@ -70,7 +70,9 @@ export class BookingDelivery {
           select: {
             seatId: true,
             price: true,
-            showtimeSeat: { select: { seat: { select: { row: true, number: true, type: true } } } },
+            showtimeSeat: {
+              select: { seatType: true, seat: { select: { row: true, number: true, type: true } } },
+            },
           },
         },
         tickets: {
@@ -79,7 +81,9 @@ export class BookingDelivery {
             code: true,
             seatId: true,
             status: true,
-            showtimeSeat: { select: { seat: { select: { row: true, number: true, type: true } } } },
+            showtimeSeat: {
+              select: { seatType: true, seat: { select: { row: true, number: true, type: true } } },
+            },
           },
         },
       },
@@ -90,7 +94,7 @@ export class BookingDelivery {
       .map((line) => ({
         seatId: line.seatId,
         label: seatLabel(line.showtimeSeat.seat),
-        type: line.showtimeSeat.seat.type,
+        type: line.showtimeSeat.seatType ?? line.showtimeSeat.seat.type,
         price: line.price,
       }))
       .sort(byLabel);
@@ -100,7 +104,7 @@ export class BookingDelivery {
         code: ticket.code,
         seatId: ticket.seatId,
         label: seatLabel(ticket.showtimeSeat.seat),
-        seatType: ticket.showtimeSeat.seat.type,
+        seatType: ticket.showtimeSeat.seatType ?? ticket.showtimeSeat.seat.type,
         status: ticket.status,
       }))
       .sort(byLabel)
