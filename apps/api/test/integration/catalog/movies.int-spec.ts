@@ -13,6 +13,7 @@ import {
 } from '@ticketify/shared';
 import request from 'supertest';
 import type { App } from 'supertest/types';
+import { ClockService } from '../../../src/infra/clock/clock.service';
 import { ObjectStorage } from '../../../src/infra/storage/object-storage';
 import { FakeObjectStorage } from '../../../src/infra/storage/testing/fake-object-storage';
 import { appTestEnv } from '../../support/app-env';
@@ -37,6 +38,12 @@ interface MovieInput {
   posterKey?: string | null;
   originalTitle?: string | null;
   backdropKey?: string | null;
+  director?: string | null;
+  cast?: string[];
+  language?: string | null;
+  subtitle?: string | null;
+  trailerUrl?: string | null;
+  endDate?: string | null;
 }
 
 describe('Movies & genres (real Postgres + Redis, fake object storage)', () => {
@@ -402,6 +409,174 @@ describe('Movies & genres (real Postgres + Redis, fake object storage)', () => {
       expect(res.status).toBe(409);
       expect(errorOf(res).code).toBe('MOVIE_HAS_SHOWTIMES');
       expect(await db.prisma.movie.count({ where: { id: movie.id } })).toBe(1);
+    });
+  });
+
+  // ─── Movie details and ending a movie (UC-A03) ───
+
+  describe('details and end date (UC-A03)', () => {
+    const inDays = (days: number, hour = 12) => {
+      const at = new Date(app.get(ClockService).now().getTime() + days * 86_400_000);
+      at.setUTCHours(hour, 0, 0, 0);
+      return at;
+    };
+    const isoDay = (at: Date) => at.toISOString().slice(0, 10);
+
+    async function showtimeIn(
+      movieId: string,
+      days: number,
+      status: 'SCHEDULED' | 'CANCELLED' = 'SCHEDULED',
+    ) {
+      const room = await fixtures.room();
+      const startsAt = inDays(days);
+      await fixtures.showtime({
+        movieId,
+        roomId: room.id,
+        startsAt: startsAt.toISOString(),
+        endsAt: new Date(startsAt.getTime() + 2 * 3_600_000).toISOString(),
+        status,
+      });
+      return startsAt;
+    }
+
+    it('stores director, cast, language, subtitle, trailer and end date, and serves them publicly', async () => {
+      const movie = await createMovie({
+        director: '  Đạo Diễn A ',
+        cast: [' Diễn viên 1', 'Diễn viên 2 '],
+        language: 'Tiếng Việt',
+        subtitle: 'Phụ đề tiếng Anh',
+        trailerUrl: 'https://www.youtube.com/watch?v=abcdef12345',
+        endDate: '2026-12-31',
+      });
+      expect(movie).toMatchObject({
+        director: 'Đạo Diễn A',
+        cast: ['Diễn viên 1', 'Diễn viên 2'],
+        language: 'Tiếng Việt',
+        subtitle: 'Phụ đề tiếng Anh',
+        trailerUrl: 'https://www.youtube.com/watch?v=abcdef12345',
+        endDate: '2026-12-31',
+      });
+      const detail = bodyOf<Movie>(await http().get(`/movies/${movie.slug}`));
+      expect(detail.cast).toEqual(['Diễn viên 1', 'Diễn viên 2']);
+      expect(detail.endDate).toBe('2026-12-31');
+
+      const cleared = await admin('patch', `/admin/movies/${movie.id}`, {
+        director: '',
+        trailerUrl: null,
+        endDate: null,
+        cast: [],
+      });
+      expect(cleared.status).toBe(200);
+      expect(bodyOf<AdminMovie>(cleared)).toMatchObject({
+        director: null,
+        trailerUrl: null,
+        endDate: null,
+        cast: [],
+      });
+    });
+
+    it('defaults: no details, empty cast', async () => {
+      const movie = await createMovie();
+      expect(movie).toMatchObject({ director: null, cast: [], trailerUrl: null, endDate: null });
+    });
+
+    it.each([
+      'http://www.youtube.com/watch?v=abcdef12345',
+      'https://evil.example.com/watch?v=abcdef12345',
+      'https://user:pw@youtube.com/x',
+      'https://youtube.com:8443/x',
+      'javascript:alert(1)',
+    ])('400 for the trailer link %s', async (trailerUrl) => {
+      const res = await admin('post', '/admin/movies', movieInput({ trailerUrl }));
+      expect(res.status).toBe(400);
+      expect(fieldsOf(errorOf(res).details)).toContain('trailerUrl');
+    });
+
+    it('400 for a zero duration; 422 INVALID_DATE_RANGE when the end is before the release', async () => {
+      expect((await admin('post', '/admin/movies', movieInput({ duration: 0 }))).status).toBe(400);
+
+      const res = await admin(
+        'post',
+        '/admin/movies',
+        movieInput({ releaseDate: '2026-11-10', endDate: '2026-11-09' }),
+      );
+      expect(res.status).toBe(422);
+      expect(errorOf(res).code).toBe('INVALID_DATE_RANGE');
+
+      // The check also merges a PATCH with the stored dates.
+      const movie = await createMovie({ releaseDate: '2026-11-10', endDate: '2026-11-20' });
+      const moved = await admin('patch', `/admin/movies/${movie.id}`, {
+        releaseDate: '2026-11-21',
+      });
+      expect(moved.status).toBe(422);
+      expect(errorOf(moved).code).toBe('INVALID_DATE_RANGE');
+      // Same day is fine.
+      const same = await admin('patch', `/admin/movies/${movie.id}`, { endDate: '2026-11-10' });
+      expect(same.status).toBe(200);
+    });
+
+    it('the database rejects what the API would (CHECK constraints)', async () => {
+      const movie = await createMovie({ releaseDate: '2026-11-10' });
+      await expect(
+        db.prisma
+          .$executeRaw`UPDATE movies SET end_date = '2026-11-01' WHERE id = ${movie.id}::uuid`,
+      ).rejects.toThrow(/movies_date_range_check/);
+      await expect(
+        db.prisma.$executeRaw`UPDATE movies SET duration = 0 WHERE id = ${movie.id}::uuid`,
+      ).rejects.toThrow(/movies_duration_check/);
+    });
+
+    it('409 MOVIE_HAS_OPEN_SHOWTIMES when ENDED while showtimes are on sale; force saves', async () => {
+      const movie = await createMovie({ releaseDate: '2026-01-01' });
+      const first = await showtimeIn(movie.id, 3);
+      await showtimeIn(movie.id, 5);
+      await showtimeIn(movie.id, 4, 'CANCELLED');
+      await showtimeIn(movie.id, -2);
+
+      const res = await admin('patch', `/admin/movies/${movie.id}`, { status: 'ENDED' });
+      expect(res.status).toBe(409);
+      expect(errorOf(res)).toMatchObject({
+        code: 'MOVIE_HAS_OPEN_SHOWTIMES',
+        details: { openShowtimeCount: 2, firstStartsAt: first.toISOString() },
+      });
+      expect((await db.prisma.movie.findUniqueOrThrow({ where: { id: movie.id } })).status).toBe(
+        'NOW_SHOWING',
+      );
+
+      const forced = await admin('patch', `/admin/movies/${movie.id}`, {
+        status: 'ENDED',
+        force: true,
+      });
+      expect(forced.status).toBe(200);
+      expect(bodyOf<AdminMovie>(forced).status).toBe('ENDED');
+      // Nothing was cancelled: the admin decides about those showtimes.
+      expect(
+        await db.prisma.showtime.count({ where: { movieId: movie.id, status: 'SCHEDULED' } }),
+      ).toBe(3);
+    });
+
+    it('an earlier end date counts only showtimes after it; a later one never asks', async () => {
+      const movie = await createMovie({ releaseDate: '2026-01-01' });
+      await showtimeIn(movie.id, 2);
+      await showtimeIn(movie.id, 6);
+
+      const res = await admin('patch', `/admin/movies/${movie.id}`, {
+        endDate: isoDay(inDays(3)),
+      });
+      expect(res.status).toBe(409);
+      expect(errorOf(res).details).toMatchObject({ openShowtimeCount: 1 });
+
+      const ok = await admin('patch', `/admin/movies/${movie.id}`, { endDate: isoDay(inDays(10)) });
+      expect(ok.status).toBe(200);
+      const later = await admin('patch', `/admin/movies/${movie.id}`, {
+        endDate: isoDay(inDays(20)),
+      });
+      expect(later.status).toBe(200);
+      // A movie without future showtimes ends freely.
+      const quiet = await createMovie({ releaseDate: '2026-01-01' });
+      expect((await admin('patch', `/admin/movies/${quiet.id}`, { status: 'ENDED' })).status).toBe(
+        200,
+      );
     });
   });
 
