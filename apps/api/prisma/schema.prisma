@@ -25,7 +25,14 @@ datasource db {
 enum Role {
   USER
   ADMIN
+  /// Ticket checker from before the extended roles (UC-A08); same rights as TICKET_CHECKER.
   STAFF
+  /// Runs showtimes, combos and reports for the rooms in their scope (UC-A08).
+  CINEMA_MANAGER
+  /// Sells at the counter for the rooms in their scope (UC-A08).
+  POS_STAFF
+  /// Checks tickets in for the rooms in their scope (UC-A08).
+  TICKET_CHECKER
 
   @@map("role")
 }
@@ -66,6 +73,25 @@ enum DayType {
   @@map("day_type")
 }
 
+/// Projection format of a room; part of the pricing rules (UC-A06). F = format (2D, 3D, 4DX).
+enum RoomFormat {
+  F2D
+  F3D
+  IMAX
+  F4DX
+
+  @@map("room_format")
+}
+
+/// Where a booking was sold (decision D4). Every booking before 12/2026 is WEB.
+enum SalesChannel {
+  WEB
+  POS
+  KIOSK
+
+  @@map("sales_channel")
+}
+
 enum ShowtimeStatus {
   SCHEDULED
   CANCELLED
@@ -100,6 +126,8 @@ enum PaymentStatus {
   EXPIRED
   /// Paid at the gateway after another attempt had already paid the booking: refund by hand.
   REFUND_REQUIRED
+  /// An admin refunded a REFUND_REQUIRED attempt outside the system and marked it (decision D2).
+  REFUNDED
 
   @@map("payment_status")
 }
@@ -251,6 +279,7 @@ model Room {
   name      String   @unique
   rows      Int
   cols      Int
+  format    RoomFormat @default(F2D)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -373,6 +402,7 @@ model Booking {
   userId           String        @map("user_id") @db.Uuid
   showtimeId       String        @map("showtime_id") @db.Uuid
   status           BookingStatus @default(PENDING)
+  channel          SalesChannel  @default(WEB)
   subtotal         Int
   discount         Int           @default(0)
   total            Int
