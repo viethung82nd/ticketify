@@ -286,13 +286,13 @@ model MovieGenre {
 }
 
 model Room {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  name      String   @unique
+  id        String     @id @default(uuid(7)) @db.Uuid
+  name      String     @unique
   rows      Int
   cols      Int
   format    RoomFormat @default(F2D)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   seats     Seat[]
   showtimes Showtime[]
@@ -387,13 +387,19 @@ model Combo {
 /// CHECKs (raw SQL): HELD ⇒ booking_id and held_until NOT NULL; AVAILABLE ⇒ booking_id NULL;
 /// SOLD ⇒ booking_id NOT NULL.
 model ShowtimeSeat {
-  showtimeId String             @map("showtime_id") @db.Uuid
-  seatId     String             @map("seat_id") @db.Uuid
-  status     ShowtimeSeatStatus @default(AVAILABLE)
-  bookingId  String?            @map("booking_id") @db.Uuid
-  heldUntil  DateTime?          @map("held_until") @db.Timestamptz(3)
+  showtimeId  String             @map("showtime_id") @db.Uuid
+  seatId      String             @map("seat_id") @db.Uuid
+  status      ShowtimeSeatStatus @default(AVAILABLE)
+  bookingId   String?            @map("booking_id") @db.Uuid
+  heldUntil   DateTime?          @map("held_until") @db.Timestamptz(3)
   /// Price locked when the showtime is created.
-  price      Int
+  price       Int
+  /// Seat type when the showtime was created (UC-A02). Filled by the BEFORE INSERT trigger
+  /// `showtime_seats_layout_snapshot` when not given; CHECK NOT NULL in raw SQL. Nullable here
+  /// only so inserts may leave it to the trigger.
+  seatType    SeatType?          @map("seat_type")
+  /// Couple pair of the seat when the showtime was created, copied like seatType.
+  coupleGroup Int?               @map("couple_group")
 
   showtime     Showtime      @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
   seat         Seat          @relation(fields: [seatId], references: [id])
