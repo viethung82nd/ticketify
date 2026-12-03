@@ -1,5 +1,13 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { cinemaDayRange, type DayType, PricingErrorCode, type SeatType } from '@ticketify/shared';
+import {
+  cinemaDayRange,
+  cinemaTimeOf,
+  type DayType,
+  PricingErrorCode,
+  type SeatType,
+  type TimeSlot,
+  timeSlotOf,
+} from '@ticketify/shared';
 import { apiException } from '../../common/errors/api-error';
 import { AppConfig } from '../../config/app-config.service';
 import type { Prisma } from '../../generated/prisma/client';
@@ -29,6 +37,11 @@ export class PricingService {
   /** The calendar day of `at` on the cinema's wall clock. */
   cinemaDay(at: Date): CinemaDay {
     return this.calendar.dayOf(at);
+  }
+
+  /** Time slot (UC-A06) of a showtime starting at `at`, on the cinema's wall clock. */
+  timeSlot(at: Date): TimeSlot {
+    return timeSlotOf(cinemaTimeOf(at, this.calendar.timeZone));
   }
 
   /**
