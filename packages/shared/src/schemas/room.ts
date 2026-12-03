@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SeatType } from '../enums.js';
+import { RoomFormat, SeatType } from '../enums.js';
 
 /** Limits shared by the API DTOs and the web forms so both validate the same way. */
 export const ROOM_LIMITS = {
@@ -48,16 +48,26 @@ const gridSizeSchema = (label: string, min: number, max: number) =>
     .min(min, { error: `Số ${label} từ ${min} đến ${max}` })
     .max(max, { error: `Số ${label} từ ${min} đến ${max}` });
 
+/** Projection format, used by the pricing rules (UC-A06); F2D when not sent. */
+const roomFormatSchema = z.enum(RoomFormat, { error: 'Định dạng phòng không hợp lệ' });
+
 /** `POST /admin/rooms`: the room and its full seat grid (every seat STANDARD and active). */
 export const createRoomRequestSchema = z.object({
   name: roomNameSchema,
+  format: roomFormatSchema.optional(),
   rows: gridSizeSchema('hàng', ROOM_LIMITS.rowsMin, ROOM_LIMITS.rowsMax),
   cols: gridSizeSchema('cột', ROOM_LIMITS.colsMin, ROOM_LIMITS.colsMax),
 });
 export type CreateRoomRequest = z.infer<typeof createRoomRequestSchema>;
 
-/** `PATCH /admin/rooms/:id`. Allowed even while the room has upcoming showtimes. */
-export const renameRoomRequestSchema = z.object({ name: roomNameSchema });
+/**
+ * `PATCH /admin/rooms/:id`: name and format. Allowed even while the room has upcoming showtimes;
+ * a new format prices only showtimes created afterwards.
+ */
+export const renameRoomRequestSchema = z.object({
+  name: roomNameSchema,
+  format: roomFormatSchema.optional(),
+});
 export type RenameRoomRequest = z.infer<typeof renameRoomRequestSchema>;
 
 /**
@@ -101,8 +111,9 @@ export const adminSeatSchema = z.object({
 export type AdminSeat = z.infer<typeof adminSeatSchema>;
 
 /**
- * Present while the room has SCHEDULED showtimes that have not ended: the seat layout is
- * frozen (prices and seat states are locked per showtime), only the name may change.
+ * Present while the room has SCHEDULED showtimes that have not ended. Since UC-A02 the layout can
+ * still be edited: those showtimes keep the layout and prices they were created with, and only
+ * showtimes created afterwards use the new one. The editor shows this as a notice.
  */
 export const roomLockSchema = z.object({
   activeShowtimeCount: z.number().int(),
@@ -117,6 +128,7 @@ export const adminRoomSummarySchema = z.object({
   name: z.string(),
   rows: z.number().int(),
   cols: z.number().int(),
+  format: z.enum(RoomFormat),
   seatCount: z.number().int(),
   activeSeatCount: z.number().int(),
   createdAt: z.string(),
@@ -130,6 +142,7 @@ export const adminRoomSchema = z.object({
   name: z.string(),
   rows: z.number().int(),
   cols: z.number().int(),
+  format: z.enum(RoomFormat),
   lock: roomLockSchema.nullable(),
   seats: z.array(adminSeatSchema),
   createdAt: z.string(),
@@ -143,7 +156,10 @@ export const RoomErrorCode = {
   ROOM_NAME_TAKEN: 'ROOM_NAME_TAKEN',
   /** 409: delete refused, the room has (or had) showtimes. */
   ROOM_HAS_SHOWTIMES: 'ROOM_HAS_SHOWTIMES',
-  /** 409: seat layout frozen by upcoming showtimes; `details` is a `RoomLock`. */
+  /**
+   * 409: seat layout frozen by upcoming showtimes; `details` is a `RoomLock`. No longer sent since
+   * UC-A02 (each showtime keeps its own copy of the layout); kept so older clients still compile.
+   */
   ROOM_IN_USE: 'ROOM_IN_USE',
   /** 422: a seat appears more than once in one batch; `details.seatIds` lists them. */
   INVALID_CHANGES: 'INVALID_CHANGES',
