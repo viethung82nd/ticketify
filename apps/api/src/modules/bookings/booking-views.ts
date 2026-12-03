@@ -33,7 +33,9 @@ const VIEW_INCLUDE = {
   },
   seats: {
     include: {
-      showtimeSeat: { select: { seat: { select: { row: true, number: true, type: true } } } },
+      showtimeSeat: {
+        select: { seatType: true, seat: { select: { row: true, number: true, type: true } } },
+      },
     },
   },
   combos: { orderBy: { id: 'asc' } },
@@ -97,7 +99,9 @@ export class BookingViews {
   private toView(booking: BookingWithLines, now = this.clock.now()): BookingView {
     const seats = booking.seats
       .map((line) => {
-        const { row, number, type } = line.showtimeSeat.seat;
+        const { row, number } = line.showtimeSeat.seat;
+        // The type the showtime was sold with (UC-A02), not the room's current one.
+        const type = line.showtimeSeat.seatType ?? line.showtimeSeat.seat.type;
         return {
           seatId: line.seatId,
           row,

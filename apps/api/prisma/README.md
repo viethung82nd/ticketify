@@ -17,6 +17,7 @@
 | `movies_date_range_check` | `movies` | `end_date IS NULL OR end_date >= release_date` |
 | `showtimes_time_range_check` | `showtimes` | `ends_at > starts_at` |
 | `showtimes_no_overlap` | `showtimes` | `EXCLUDE USING gist (room_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&) WHERE status <> 'CANCELLED'` — half-open, so back-to-back showtimes are allowed |
+| `showtime_seats_seat_type_check` | `showtime_seats` | `seat_type IS NOT NULL`; the BEFORE INSERT trigger `showtime_seats_layout_snapshot` copies `type` and `couple_group` from `seats` when an insert leaves them out (`*_showtime_seat_layout_snapshot` migration, UC-A02) |
 | `showtime_seats_available_check` | `showtime_seats` | `AVAILABLE ⇒ booking_id IS NULL` |
 | `showtime_seats_held_check` | `showtime_seats` | `HELD ⇒ booking_id IS NOT NULL AND held_until IS NOT NULL` |
 | `showtime_seats_sold_check` | `showtime_seats` | `SOLD ⇒ booking_id IS NOT NULL` (a sold seat always traces back to the paying booking) |

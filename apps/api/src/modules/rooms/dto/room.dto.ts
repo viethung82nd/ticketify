@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ROOM_LIMITS, SeatType } from '@ticketify/shared';
+import { ROOM_LIMITS, RoomFormat, SeatType } from '@ticketify/shared';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -20,6 +20,7 @@ import { trimNfcValue } from '../../../common/dto/transforms';
 import { OptionalNotNull } from '../../../common/dto/validators';
 
 const SEAT_TYPES = Object.values(SeatType);
+const ROOM_FORMATS = Object.values(RoomFormat);
 
 /** Mirrors `renameRoomRequestSchema`. */
 export class RenameRoomDto {
@@ -28,6 +29,14 @@ export class RenameRoomDto {
   @IsString()
   @Length(1, ROOM_LIMITS.nameMax)
   name: string;
+
+  @ApiPropertyOptional({
+    enum: ROOM_FORMATS,
+    description: 'Projection format for pricing (UC-A06); F2D on create when omitted',
+  })
+  @OptionalNotNull()
+  @IsIn(ROOM_FORMATS)
+  format?: RoomFormat;
 }
 
 /** Mirrors `createRoomRequestSchema`. */

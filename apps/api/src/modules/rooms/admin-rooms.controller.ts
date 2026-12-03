@@ -76,7 +76,6 @@ export class AdminRoomsController {
   @Patch(':id/seats')
   @ApiOkResponse({ description: 'All changes applied (all-or-nothing); the full new grid' })
   @ApiNotFoundResponse({ description: 'ROOM_NOT_FOUND' })
-  @ApiConflictResponse({ description: 'ROOM_IN_USE: upcoming showtimes freeze the layout' })
   @ApiUnprocessableEntityResponse({
     description: 'SEAT_NOT_FOUND, INVALID_COUPLE or COUPLE_INCONSISTENT (details.violations)',
   })

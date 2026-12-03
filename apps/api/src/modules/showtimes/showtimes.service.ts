@@ -218,7 +218,7 @@ export class ShowtimesService {
 
         const seats = await tx.seat.findMany({
           where: { roomId: dto.roomId, isActive: true },
-          select: { id: true, row: true, number: true, type: true },
+          select: { id: true, row: true, number: true, type: true, coupleGroup: true },
           orderBy: [{ row: 'asc' }, { number: 'asc' }],
         });
 
@@ -251,10 +251,13 @@ export class ShowtimesService {
           price: priceOf(seat.type),
         }));
         await tx.showtimeSeat.createMany({
-          data: locked.map((seat) => ({
+          data: seats.map((seat) => ({
             showtimeId: showtime.id,
-            seatId: seat.seatId,
-            price: seat.price,
+            seatId: seat.id,
+            price: priceOf(seat.type),
+            // The layout this showtime is sold with (UC-A02); later room edits do not change it.
+            seatType: seat.type,
+            coupleGroup: seat.coupleGroup,
           })),
         });
         return { id: showtime.id, dayType, seats: locked };

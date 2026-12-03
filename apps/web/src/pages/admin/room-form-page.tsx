@@ -4,6 +4,7 @@ import {
   createRoomRequestSchema,
   ROOM_LIMITS,
   RoomErrorCode,
+  RoomFormat,
 } from '@ticketify/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
@@ -14,18 +15,21 @@ import { AdminShell } from '@/components/admin/admin-shell';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { FormAlert } from '@/features/auth/auth-card';
 import { catalogErrorMessage, errorCodeOf, errorFieldsOf } from '@/features/catalog/catalog-errors';
 import { createRoom } from '@/features/rooms/rooms-api';
 import { roomKeys } from '@/features/rooms/use-rooms';
+import { ROOM_FORMAT_LABELS } from '@/features/rooms/room-format';
 
-const FORM_FIELDS: FieldPath<CreateRoomRequest>[] = ['name', 'rows', 'cols'];
+const FORM_FIELDS: FieldPath<CreateRoomRequest>[] = ['name', 'format', 'rows', 'cols'];
 const isFormField = (field: string): field is FieldPath<CreateRoomRequest> =>
   (FORM_FIELDS as string[]).includes(field);
 
 /** Messages for fields the API refused with 400 (same limits as the zod schema). */
 const FIELD_MESSAGES: Record<FieldPath<CreateRoomRequest>, string> = {
   name: `Tên phòng từ 1 đến ${ROOM_LIMITS.nameMax} ký tự`,
+  format: 'Định dạng phòng không hợp lệ',
   rows: `Số hàng từ ${ROOM_LIMITS.rowsMin} đến ${ROOM_LIMITS.rowsMax}`,
   cols: `Số cột từ ${ROOM_LIMITS.colsMin} đến ${ROOM_LIMITS.colsMax}`,
 };
@@ -42,7 +46,7 @@ export function NewRoomPage() {
     formState: { errors, isSubmitting },
   } = useForm<CreateRoomRequest>({
     resolver: zodResolver(createRoomRequestSchema),
-    defaultValues: { name: '', rows: 10, cols: 12 },
+    defaultValues: { name: '', format: RoomFormat.F2D, rows: 10, cols: 12 },
   });
   const [rows, cols] = useWatch({ control, name: ['rows', 'cols'] });
   const seatCount = Number.isInteger(rows) && Number.isInteger(cols) ? rows * cols : null;
@@ -81,6 +85,19 @@ export function NewRoomPage() {
             maxLength={ROOM_LIMITS.nameMax}
             {...register('name')}
           />
+        </FormField>
+        <FormField
+          label="Định dạng"
+          error={errors.format}
+          hint="Dùng để tính giá vé theo bảng giá."
+        >
+          <Select {...register('format')}>
+            {Object.values(RoomFormat).map((value) => (
+              <option key={value} value={value}>
+                {ROOM_FORMAT_LABELS[value]}
+              </option>
+            ))}
+          </Select>
         </FormField>
         <div className="grid gap-5 sm:grid-cols-2">
           <FormField

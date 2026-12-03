@@ -411,17 +411,39 @@ describe('Showtimes, schedule and seat map (real Postgres + Redis)', () => {
       expect(weekday.seats.map((seat) => seat.price)).toEqual([80_000, 80_000, 80_000]);
     });
 
-    it('locks the room layout until the showtime is cancelled', async () => {
+    it('a layout edit after a showtime is created changes only later showtimes (UC-A02)', async () => {
       const room = await createRoom(1, 2);
-      const created = await createShowtime((await movie()).id, room.id, vn('2026-11-02', '10:00'));
-      const edit = [{ seatId: room.seats[0]!.id, isActive: false }];
+      const film = await movie();
+      const first = await createShowtime(film.id, room.id, vn('2026-11-02', '10:00'));
+      const [off, vip] = [room.seats[0]!.id, room.seats[1]!.id];
 
-      const locked = await patchSeats(room.id, edit);
-      expect(locked.status).toBe(409);
-      expect(errorOf(locked).code).toBe('ROOM_IN_USE');
+      const edited = await patchSeats(room.id, [
+        { seatId: off, isActive: false },
+        { seatId: vip, type: 'VIP' },
+      ]);
+      expect(edited.status).toBe(200);
 
-      expect((await cancel(created.id)).status).toBe(200);
-      expect((await patchSeats(room.id, edit)).status).toBe(200);
+      // The first showtime still sells both seats as STANDARD at the price it was created with.
+      const rows = await db.prisma.showtimeSeat.findMany({
+        where: { showtimeId: first.id },
+        select: { seatId: true, seatType: true, price: true },
+        orderBy: { seatId: 'asc' },
+      });
+      expect(rows.map((row) => [row.seatType, row.price])).toEqual([
+        ['STANDARD', PRICES.STANDARD.WEEKDAY],
+        ['STANDARD', PRICES.STANDARD.WEEKDAY],
+      ]);
+      const map = bodyOf<{ seats: { id: string; type: string; status: string }[] }>(
+        await http().get(`/showtimes/${first.id}/seats`),
+      );
+      expect(map.seats.map((seat) => [seat.type, seat.status])).toEqual([
+        ['STANDARD', 'AVAILABLE'],
+        ['STANDARD', 'AVAILABLE'],
+      ]);
+
+      // A showtime created afterwards uses the new layout: one VIP seat only.
+      const second = await createShowtime(film.id, room.id, vn('2026-11-03', '10:00'));
+      expect(second.seats.map((seat) => [seat.seatId, seat.type])).toEqual([[vip, 'VIP']]);
     });
   });
 
@@ -915,19 +937,13 @@ describe('Showtimes, schedule and seat map (real Postgres + Redis)', () => {
         for (const { kind, res } of results) {
           count(`${kind} ${res.status}`);
           expect(res.status).toBeLessThan(500);
-          if (kind === 'create') expect(res.status).toBe(201);
-          else expect([200, 409]).toContain(res.status);
-          if (kind === 'edit' && res.status === 409) expect(errorOf(res).code).toBe('ROOM_IN_USE');
+          // UC-A02: edits are never refused any more; each showtime keeps its own copy.
+          expect(res.status).toBe(kind === 'create' ? 201 : 200);
         }
 
-        // Every showtime has exactly the room's active seats, priced by type, all AVAILABLE.
-        // (After the first showtime commits no edit can succeed, so the final layout is the one
-        // every create must have read.)
-        const active = await db.prisma.seat.findMany({
-          where: { roomId: room.id, isActive: true },
-          select: { id: true, type: true },
-          orderBy: { id: 'asc' },
-        });
+        // Every showtime copied one whole layout: its rows are exactly the seats its response
+        // lists, each with the type it was priced by, all AVAILABLE. The room lock serializes
+        // creates and edits, so a create never sees half of an edit.
         const created = results
           .filter((r) => r.kind === 'create')
           .map((r) => bodyOf<CreatedShowtime>(r.res));
@@ -935,24 +951,22 @@ describe('Showtimes, schedule and seat map (real Postgres + Redis)', () => {
         for (const showtime of created) {
           const rows = await db.prisma.showtimeSeat.findMany({
             where: { showtimeId: showtime.id },
-            select: { seatId: true, price: true, status: true },
+            select: { seatId: true, price: true, status: true, seatType: true },
             orderBy: { seatId: 'asc' },
           });
-          expect(rows.map((row) => row.seatId)).toEqual(active.map((seat) => seat.id));
+          expect(rows.map((row) => row.seatId)).toEqual(
+            showtime.seats.map((seat) => seat.seatId).sort(),
+          );
           expect(rows.every((row) => row.status === 'AVAILABLE')).toBe(true);
-          expect(rows.map((row) => row.price)).toEqual(
-            active.map((seat) => PRICES[seat.type].WEEKDAY),
-          );
-          expect(showtime.seats.map((seat) => seat.seatId).sort()).toEqual(
-            active.map((seat) => seat.id),
-          );
+          for (const row of rows) {
+            expect(row.seatType).not.toBeNull();
+            expect(row.price).toBe(PRICES[row.seatType!].WEEKDAY);
+          }
         }
       }
 
       expect(await overlappingPairs()).toEqual([]);
-      // Sanity: edits really raced the creates (some won before them, some were refused after).
-      expect(statuses.get('edit 409') ?? 0).toBeGreaterThan(0);
-      expect(statuses.get('edit 200') ?? 0).toBeGreaterThan(0);
+      expect(statuses.get('edit 200') ?? 0).toBe(ROUNDS * 4);
     });
   });
 });

@@ -291,7 +291,7 @@ Mười use case mở rộng theo `docs/USE_CASES_PLAN.md`. Chủ dự án giao 
 
 - [x] **8.0 (W0)** Nền tảng: role `CINEMA_MANAGER`/`POS_STAFF`/`TICKET_CHECKER`, `PaymentStatus.REFUNDED`, `Room.format`, `Booking.channel`
 - [x] **8.1 (UC-A03)** Danh mục phim: đạo diễn, diễn viên, ngôn ngữ, trailer, ngày kết thúc; cảnh báo suất đang bán
-- [ ] **8.2 (UC-A02)** Sơ đồ ghế: lối đi, Sweetbox, lưu khi đã có suất (snapshot loại ghế vào suất)
+- [x] **8.2 (UC-A02)** Sơ đồ ghế: lối đi, Sweetbox, lưu khi đã có suất (snapshot loại ghế vào suất)
 - [ ] **8.3 (UC-A06)** Bảng giá động theo định dạng phòng, loại ghế, loại ngày, khung giờ
 - [ ] **8.4 (UC-A04)** Sản phẩm, combo nhiều thành phần, tồn kho giữ theo đơn
 - [ ] **8.5 (UC-C03)** Vé đã đặt: 2 tab, QR theo trạng thái, đồng bộ khi check-in
@@ -402,6 +402,7 @@ Dòng ghi **đã duyệt 22/11/2026**: Claude tự quyết khi làm task, rồi 
 | Quyết định nền giai đoạn 8 (04/12/2026) | Claude quyết 04/12/2026 (chủ dự án giao), **chờ duyệt**: D1 giữ **một rạp**, phạm vi nhân viên là danh sách phòng; D2 không hoàn tiền tự động, `PaymentStatus.REFUNDED` chỉ do admin đánh dấu tay; D3 OTP chỉ qua email; D4 `Booking.channel` (`WEB` mặc định, `POS`, `KIOSK`); D5 được đánh giá phim khi có vé `CHECKED_IN` hoặc đơn `CONFIRMED` mà suất đã kết thúc, mỗi user một đánh giá mỗi phim. Chi tiết ở `docs/USE_CASES_PLAN.md` |
 | Role mới và `STAFF` cũ (8.0) | Claude quyết 04/12/2026, **chờ duyệt**: thêm `CINEMA_MANAGER`, `POS_STAFF`, `TICKET_CHECKER`; giữ `STAFF` (tài khoản cũ) với quyền như `TICKET_CHECKER`. Enum định dạng phòng dùng tên `F2D/F3D/IMAX/F4DX` vì tên giá trị enum không được bắt đầu bằng chữ số trong TypeScript |
 | Kết thúc phim khi còn suất đang bán (8.1, UC-A03) | Claude quyết 04/12/2026, **chờ duyệt**: `PATCH /admin/movies/:id` trả `409 MOVIE_HAS_OPEN_SHOWTIMES { openShowtimeCount, firstStartsAt }` khi chuyển `ENDED` (mốc: bây giờ) hoặc đặt/lùi `endDate` (mốc: 00:00 ngày sau `endDate`, giờ rạp) mà còn suất `SCHEDULED` sau mốc; gửi `force: true` **trong body** để vẫn lưu. Không tự hủy suất nào. Link trailer chỉ nhận https trên YouTube/Vimeo (không cổng, không thông tin đăng nhập); trang phim nhúng qua `youtube-nocookie.com` hoặc `player.vimeo.com`. Diễn viên là `text[]`, tối đa 20 tên. Cột mới đều nullable (expand-only), CHECK `duration > 0` và `end_date >= release_date` |
+| Sơ đồ ghế sửa được khi đã có suất (8.2, UC-A02) | Claude quyết 04/12/2026, **chờ duyệt**: mỗi suất giữ bản sao sơ đồ riêng (`showtime_seats.seat_type`, `couple_group`). Trigger `BEFORE INSERT` chép từ `seats` khi insert không ghi, nên seed, test và script tải không phải sửa; có CHECK `seat_type IS NOT NULL`. Sơ đồ ghế của suất, luật ghế đôi khi giữ ghế, vé và email đọc bản sao này. Bỏ `409 ROOM_IN_USE` (giữ mã trong enum để client cũ vẫn biên dịch). `lock` trong view chỉ còn là thông báo. Lối đi = ô ghế tắt (`isActive=false`); số ghế vẫn theo cột lưới (không đánh số lại bỏ qua lối đi). Sweetbox = `COUPLE` sẵn có (cặp 2 ô liền kề, cùng hàng). Thêm `Room.format` vào form tạo và sửa phòng. **Cắt:** đổi số hàng/cột sau khi tạo phòng (muốn đổi thì tạo phòng mới) |
 
 ## Quyết định chờ
 

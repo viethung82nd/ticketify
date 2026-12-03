@@ -9,6 +9,7 @@ import {
   type RoomLock,
   type SeatChange,
 } from '@ticketify/shared';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { ClockService } from '../../../src/infra/clock/clock.service';
@@ -607,10 +608,18 @@ describe('Rooms & seat layout (real Postgres + Redis)', () => {
       expect(await seatRows(room.id)).toEqual(before);
     });
 
-    it('409 ROOM_IN_USE: a locked room cannot be re-paired', async () => {
+    it('a room with upcoming showtimes can be re-paired; its showtimes keep their pairs (UC-A02)', async () => {
       const { room, id } = await roomWithPairs(1, 4, [['A1', 'A2']]);
-      await showtimeIn(room.id, '2026-11-02T10:00:00Z', '2026-11-02T12:00:00Z');
-      const before = await seatRows(room.id);
+      const { id: showtimeId } = await showtimeIn(
+        room.id,
+        '2026-11-02T10:00:00Z',
+        '2026-11-02T12:00:00Z',
+      );
+      // Rows inserted without type or pair, like the seed and load-test scripts: the trigger
+      // `showtime_seats_layout_snapshot` copies both from the room.
+      await db.prisma.$executeRaw`
+        INSERT INTO showtime_seats (showtime_id, seat_id, price)
+        SELECT ${showtimeId}::uuid, id, 80000 FROM seats WHERE room_id = ${room.id}::uuid`;
 
       const res = await patchSeats(room.id, [
         { seatId: id.get('A2')!, coupleWith: id.get('A3')! },
@@ -618,51 +627,58 @@ describe('Rooms & seat layout (real Postgres + Redis)', () => {
         { seatId: id.get('A1')!, type: 'STANDARD' },
       ]);
 
-      expect(res.status).toBe(409);
-      expect(errorOf(res).code).toBe('ROOM_IN_USE');
-      expect(await seatRows(room.id)).toEqual(before);
+      expect(res.status).toBe(200);
+      const snapshot = await db.prisma.showtimeSeat.findMany({
+        where: { showtimeId, seatType: 'COUPLE' },
+        select: { seatId: true },
+      });
+      expect(snapshot.map((row) => row.seatId).sort()).toEqual(
+        [id.get('A1')!, id.get('A2')!].sort(),
+      );
     });
   });
 
-  // ─── Layout lock ───
+  // ─── Layout and upcoming showtimes ───
 
-  describe('layout lock while showtimes are upcoming', () => {
-    it('upcoming showtime → 409 ROOM_IN_USE on seat edits, renaming still works', async () => {
+  describe('layout edits while showtimes are upcoming (UC-A02)', () => {
+    it('upcoming showtimes are reported, but seat edits and renaming both work', async () => {
       const room = await createRoom(2, 2);
       await showtimeIn(room.id, '2026-11-01T09:00:00Z', '2026-11-01T11:00:00Z'); // running now
       await showtimeIn(room.id, '2026-11-02T13:00:00Z', '2026-11-02T15:00:00Z'); // tomorrow
-      const before = await seatRows(room.id);
 
       const res = await patchSeats(room.id, [{ seatId: room.seats[0]!.id, type: 'VIP' }]);
 
-      expect(res.status).toBe(409);
-      expect(errorOf(res)).toMatchObject({
-        code: 'ROOM_IN_USE',
-        details: { activeShowtimeCount: 2, until: '2026-11-02T15:00:00.000Z' },
-      });
-      expect(await seatRows(room.id)).toEqual(before);
-
-      const detail = bodyOf<AdminRoom>(await admin('get', `/admin/rooms/${room.id}`));
-      expect(detail.lock).toEqual<RoomLock>({
+      expect(res.status).toBe(200);
+      expect(bodyOf<AdminRoom>(res).lock).toEqual<RoomLock>({
         activeShowtimeCount: 2,
         until: '2026-11-02T15:00:00.000Z',
       });
 
-      const renamed = await admin('patch', `/admin/rooms/${room.id}`, { name: 'Phòng đang chiếu' });
+      const renamed = await admin('patch', `/admin/rooms/${room.id}`, {
+        name: 'Phòng đang chiếu',
+        format: 'IMAX',
+      });
       expect(renamed.status).toBe(200);
-      expect(bodyOf<AdminRoom>(renamed).name).toBe('Phòng đang chiếu');
+      expect(bodyOf<AdminRoom>(renamed)).toMatchObject({
+        name: 'Phòng đang chiếu',
+        format: 'IMAX',
+      });
     });
 
-    it('finished or cancelled showtimes do not lock; the lock lifts when the last one ends', async () => {
+    it('finished or cancelled showtimes are not reported; the notice lifts when the last one ends', async () => {
       const room = await createRoom(1, 2);
       await showtimeIn(room.id, '2026-11-01T06:00:00Z', '2026-11-01T08:00:00Z'); // ended
       await showtimeIn(room.id, '2026-11-01T12:00:00Z', '2026-11-01T14:00:00Z', true); // cancelled
       const seatId = room.seats[0]!.id;
 
-      expect((await patchSeats(room.id, [{ seatId, type: 'VIP' }])).status).toBe(200);
+      expect(
+        bodyOf<AdminRoom>(await patchSeats(room.id, [{ seatId, type: 'VIP' }])).lock,
+      ).toBeNull();
 
       await showtimeIn(room.id, '2026-11-01T18:00:00Z', '2026-11-01T20:00:00Z');
-      expect((await patchSeats(room.id, [{ seatId, type: 'STANDARD' }])).status).toBe(409);
+      const during = await patchSeats(room.id, [{ seatId, type: 'STANDARD' }]);
+      expect(during.status).toBe(200);
+      expect(bodyOf<AdminRoom>(during).lock).not.toBeNull();
 
       clock.set('2026-11-01T20:00:00.000Z'); // ends_at is exclusive: ended now
       // The 15-minute access token from NOW has expired; sign a new one at the new time.
@@ -672,6 +688,26 @@ describe('Rooms & seat layout (real Postgres + Redis)', () => {
       });
       expect(res.status).toBe(200);
       expect(bodyOf<AdminRoom>(res).lock).toBeNull();
+    });
+
+    it('creates a room with a format (F2D by default) and refuses an unknown one', async () => {
+      const plain = await createRoom(1, 1);
+      expect(plain.format).toBe('F2D');
+      const imax = await admin('post', '/admin/rooms', {
+        name: `IMAX ${randomUUID().slice(0, 6)}`,
+        rows: 1,
+        cols: 1,
+        format: 'IMAX',
+      });
+      expect(imax.status).toBe(201);
+      expect(bodyOf<AdminRoom>(imax).format).toBe('IMAX');
+      const bad = await admin('post', '/admin/rooms', {
+        name: 'x',
+        rows: 1,
+        cols: 1,
+        format: '5D',
+      });
+      expect(bad.status).toBe(400);
     });
   });
 

@@ -406,7 +406,7 @@ export class BookingService {
     if (missing.length > 0) throw seatNotFound(missing);
     const partners = missingCouplePartners(
       seatIds,
-      await this.coupleSeats(tx, showtime.room_id, seatIds),
+      await this.coupleSeats(tx, showtimeId, seatIds),
     );
     if (partners.length > 0) throw coupleIncomplete(partners);
     const taken = unavailableSeatIds(locked.map(toLockedSeat), now);
@@ -634,14 +634,18 @@ export class BookingService {
     }
   }
 
-  /** Couple seats of the room in the pairs the request touches (the room layout is frozen). */
-  private async coupleSeats(tx: Tx, roomId: string, seatIds: string[]) {
+  /**
+   * Couple seats of this showtime in the pairs the request touches. Read from the showtime's own
+   * copy of the layout (UC-A02), so editing the room later never changes which seats are sold as
+   * a pair here.
+   */
+  private async coupleSeats(tx: Tx, showtimeId: string, seatIds: string[]) {
     const rows = await tx.$queryRaw<SeatInfoRow[]>`
-      SELECT id, type::text AS type, couple_group FROM seats
-      WHERE room_id = ${roomId}::uuid AND type = 'COUPLE' AND couple_group IN (
-        SELECT couple_group FROM seats
-        WHERE room_id = ${roomId}::uuid AND id = ANY(${seatIds}::uuid[])
-          AND type = 'COUPLE' AND couple_group IS NOT NULL)`;
+      SELECT seat_id AS id, seat_type::text AS type, couple_group FROM showtime_seats
+      WHERE showtime_id = ${showtimeId}::uuid AND seat_type = 'COUPLE' AND couple_group IN (
+        SELECT couple_group FROM showtime_seats
+        WHERE showtime_id = ${showtimeId}::uuid AND seat_id = ANY(${seatIds}::uuid[])
+          AND seat_type = 'COUPLE' AND couple_group IS NOT NULL)`;
     return rows.flatMap((row) =>
       row.couple_group === null ? [] : [{ id: row.id, coupleGroup: row.couple_group }],
     );

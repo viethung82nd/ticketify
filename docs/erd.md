@@ -162,6 +162,8 @@ erDiagram
         uuid booking_id FK "nullable; NULL iff AVAILABLE"
         timestamptz held_until "required when HELD"
         int price "locked at showtime creation"
+        seat_type seat_type "copied from seats on insert (trigger), CHECK NOT NULL"
+        int couple_group "nullable, copied from seats on insert"
     }
 
     bookings {
