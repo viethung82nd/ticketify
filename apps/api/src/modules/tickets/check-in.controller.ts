@@ -24,7 +24,7 @@ import { CheckInDto } from './dto/check-in.dto';
  */
 @ApiTags('tickets')
 @ApiBearerAuth()
-@Roles(Role.STAFF, Role.ADMIN)
+@Roles(Role.STAFF, Role.TICKET_CHECKER, Role.ADMIN)
 @Controller('tickets')
 export class CheckInController {
   constructor(private readonly checkIn: CheckInService) {}

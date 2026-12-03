@@ -51,6 +51,7 @@ const PAYMENT_LABELS: Record<PaymentStatus, string> = {
   [PaymentStatus.FAILED]: 'Thanh toán lỗi',
   [PaymentStatus.EXPIRED]: 'Lần thanh toán hết hạn',
   [PaymentStatus.REFUND_REQUIRED]: 'Trả hai lần, cần hoàn',
+  [PaymentStatus.REFUNDED]: 'Đã hoàn tiền',
 };
 
 const BOOKING_STATUSES = Object.values(BookingStatus);

@@ -8,7 +8,18 @@
 
 type ValueOf<T> = T[keyof T];
 
-export const Role = { USER: 'USER', ADMIN: 'ADMIN', STAFF: 'STAFF' } as const;
+/**
+ * STAFF is the ticket checker from before the extended roles (UC-A08) and keeps the rights of
+ * TICKET_CHECKER. CINEMA_MANAGER, POS_STAFF and TICKET_CHECKER act only on the rooms in their scope.
+ */
+export const Role = {
+  USER: 'USER',
+  ADMIN: 'ADMIN',
+  STAFF: 'STAFF',
+  CINEMA_MANAGER: 'CINEMA_MANAGER',
+  POS_STAFF: 'POS_STAFF',
+  TICKET_CHECKER: 'TICKET_CHECKER',
+} as const;
 export type Role = ValueOf<typeof Role>;
 
 export const MovieStatus = {
@@ -27,6 +38,14 @@ export type SeatType = ValueOf<typeof SeatType>;
 
 export const DayType = { WEEKDAY: 'WEEKDAY', WEEKEND: 'WEEKEND', HOLIDAY: 'HOLIDAY' } as const;
 export type DayType = ValueOf<typeof DayType>;
+
+/** Projection format of a room (UC-A06 pricing). */
+export const RoomFormat = { F2D: 'F2D', F3D: 'F3D', IMAX: 'IMAX', F4DX: 'F4DX' } as const;
+export type RoomFormat = ValueOf<typeof RoomFormat>;
+
+/** Where a booking was sold (decision D4); everything before 12/2026 is WEB. */
+export const SalesChannel = { WEB: 'WEB', POS: 'POS', KIOSK: 'KIOSK' } as const;
+export type SalesChannel = ValueOf<typeof SalesChannel>;
 
 export const ShowtimeStatus = { SCHEDULED: 'SCHEDULED', CANCELLED: 'CANCELLED' } as const;
 export type ShowtimeStatus = ValueOf<typeof ShowtimeStatus>;
@@ -55,6 +74,8 @@ export const PaymentStatus = {
   FAILED: 'FAILED',
   EXPIRED: 'EXPIRED',
   REFUND_REQUIRED: 'REFUND_REQUIRED',
+  /** Refunded by hand outside the system and marked by an admin (decision D2). */
+  REFUNDED: 'REFUNDED',
 } as const;
 export type PaymentStatus = ValueOf<typeof PaymentStatus>;
 
