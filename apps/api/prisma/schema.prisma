@@ -243,6 +243,17 @@ model Movie {
   backdropKey   String?     @map("backdrop_key")
   ageRating     AgeRating   @map("age_rating")
   releaseDate   DateTime    @map("release_date") @db.Date
+  /// Last day the movie is planned to play (cinema calendar). CHECK end_date >= release_date.
+  endDate       DateTime?   @map("end_date") @db.Date
+  director      String?
+  /// Main cast, in billing order.
+  cast          String[]    @default([])
+  /// Spoken language, e.g. "Tiếng Việt".
+  language      String?
+  /// Subtitle or dubbing, e.g. "Phụ đề tiếng Việt".
+  subtitle      String?
+  /// https link to the trailer on YouTube or Vimeo.
+  trailerUrl    String?     @map("trailer_url")
   status        MovieStatus @default(COMING_SOON)
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
