@@ -285,6 +285,24 @@ Chủ dự án yêu cầu giao diện công khai theo kiểu trang danh mục ph
 
 ---
 
+## Giai đoạn 8 — Mở rộng nghiệp vụ (04/12/2026)
+
+Mười use case mở rộng theo `docs/USE_CASES_PLAN.md`. Chủ dự án giao Claude tự quyết, tự mở PR và merge khi CI xanh. Các quyết định nền D1–D5 nằm trong plan và trong "Đã chốt" (**chờ duyệt**).
+
+- [x] **8.0 (W0)** Nền tảng: role `CINEMA_MANAGER`/`POS_STAFF`/`TICKET_CHECKER`, `PaymentStatus.REFUNDED`, `Room.format`, `Booking.channel`
+- [ ] **8.1 (UC-A03)** Danh mục phim: đạo diễn, diễn viên, ngôn ngữ, trailer, ngày kết thúc; cảnh báo suất đang bán
+- [ ] **8.2 (UC-A02)** Sơ đồ ghế: lối đi, Sweetbox, lưu khi đã có suất (snapshot loại ghế vào suất)
+- [ ] **8.3 (UC-A06)** Bảng giá động theo định dạng phòng, loại ghế, loại ngày, khung giờ
+- [ ] **8.4 (UC-A04)** Sản phẩm, combo nhiều thành phần, tồn kho giữ theo đơn
+- [ ] **8.5 (UC-C03)** Vé đã đặt: 2 tab, QR theo trạng thái, đồng bộ khi check-in
+- [ ] **8.6 (UC-C02)** Hồ sơ, đổi mật khẩu, OTP email, điểm thưởng, hạng thành viên
+- [ ] **8.7 (UC-C06)** Đánh giá phim
+- [ ] **8.8 (UC-A08)** Người dùng, phân quyền theo phòng, khóa tài khoản
+- [ ] **8.9 (UC-A09)** Tra cứu, kiểm tra lại với cổng, đánh dấu hoàn tiền, đối soát sao kê
+- [ ] **8.10 (UC-A10)** Báo cáo doanh thu chi tiết và xuất file
+
+---
+
 ## Đã chốt
 
 Dòng ghi **đã duyệt 22/11/2026**: Claude tự quyết khi làm task, rồi được chủ dự án giao tự duyệt lại ngày 22/11/2026. Dòng ghi **đã duyệt 30/11/2026**: lựa chọn của giai đoạn 6, chủ dự án giao Claude tự quyết ngày 30/11/2026; đã đọc lại, không đổi dòng nào. Dòng ghi **đã duyệt 01/12/2026**: Claude tự quyết (MoMo 22/11, SePay 23/11, làm mới giao diện 30/11–01/12/2026), chủ dự án duyệt toàn bộ ngày 01/12/2026, không đổi dòng nào. Với các dòng MoMo, đã đọc lại từng dòng, không đổi quyết định nào; những chỗ cần kiểm lại khi làm sandbox thật (3.6) vẫn giữ nguyên ghi chú. Việc còn mở nằm ở "Quyết định chờ".
@@ -381,6 +399,8 @@ Dòng ghi **đã duyệt 22/11/2026**: Claude tự quyết khi làm task, rồi 
 | Lịch chiếu trong seed (01/12/2026) | Claude quyết 01/12/2026, **chờ duyệt**: seed thêm Phòng 2 (9×10) và Phòng 3 (10×14), và lịch chiếu 7 ngày tới tính từ ngày chạy (giờ rạp). Mỗi phòng chiếu nối tiếp từ 9:00 (phòng sau lệch 30 phút), phim kế bắt đầu ở mốc 15 phút đầu tiên sau khi phòng trống (phim + 15 phút dọn), suất cuối bắt đầu trước 22:30. Phim chiếu luân phiên nên phim nào đã khởi chiếu và chưa `ENDED` cũng có suất mỗi ngày. Ghi thẳng bằng Prisma (seed không chạy Nest) theo đúng quy tắc của `POST /admin/showtimes`: chỉ suất tương lai, `ShowtimeSeat` cho mọi ghế đang bật, giá theo loại ngày (lễ trước cuối tuần). Bỏ qua khung giờ trùng suất chưa hủy trong phòng, nên chạy lại chỉ thêm ngày mới |
 | Slug dành riêng `trending` (UI.5) | Claude quyết 30/11/2026, **đã duyệt 01/12/2026**: route `/movies/trending` khai báo trước `/movies/:slug`, nên không phim nào được slug `trending`: tạo phim tên "Trending" ra `trending-2`, admin tự đặt slug `trending` bị `409 SLUG_TAKEN` |
 | `showtime_seats` gần như không có HOT update (6.3) | Claude quyết 30/11/2026 (chủ dự án giao): **không đổi gì** lúc này. Đo trên DB tải: 278 999 UPDATE, 339 HOT, vì giữ/nhả ghế đổi `booking_id` có index. Hậu quả đo được nhỏ (sơ đồ ghế suất hot sau khoảng 25 lần chạy: 81 trang heap thay vì 17, vẫn 0,44 ms). Giữ index `showtime_seats_booking_id_idx` (dùng khi nhả ghế theo đơn); không chỉnh autovacuum riêng khi chưa có số đo production. Xem lại khi deploy (giai đoạn 7) bằng `pg_stat_user_tables` (`n_tup_hot_upd`, `n_dead_tup`) |
+| Quyết định nền giai đoạn 8 (04/12/2026) | Claude quyết 04/12/2026 (chủ dự án giao), **chờ duyệt**: D1 giữ **một rạp**, phạm vi nhân viên là danh sách phòng; D2 không hoàn tiền tự động, `PaymentStatus.REFUNDED` chỉ do admin đánh dấu tay; D3 OTP chỉ qua email; D4 `Booking.channel` (`WEB` mặc định, `POS`, `KIOSK`); D5 được đánh giá phim khi có vé `CHECKED_IN` hoặc đơn `CONFIRMED` mà suất đã kết thúc, mỗi user một đánh giá mỗi phim. Chi tiết ở `docs/USE_CASES_PLAN.md` |
+| Role mới và `STAFF` cũ (8.0) | Claude quyết 04/12/2026, **chờ duyệt**: thêm `CINEMA_MANAGER`, `POS_STAFF`, `TICKET_CHECKER`; giữ `STAFF` (tài khoản cũ) với quyền như `TICKET_CHECKER`. Enum định dạng phòng dùng tên `F2D/F3D/IMAX/F4DX` vì tên giá trị enum không được bắt đầu bằng chữ số trong TypeScript |
 
 ## Quyết định chờ
 

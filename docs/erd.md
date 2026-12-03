@@ -49,7 +49,7 @@ erDiagram
         text password_hash "argon2id"
         text full_name
         text phone "nullable"
-        role role "USER | ADMIN | STAFF"
+        role role "USER | ADMIN | STAFF | CINEMA_MANAGER | POS_STAFF | TICKET_CHECKER"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -96,6 +96,7 @@ erDiagram
         text name UK
         int rows
         int cols
+        room_format format "F2D | F3D | IMAX | F4DX, default F2D"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -163,6 +164,7 @@ erDiagram
         uuid user_id FK "UK(user_id, idempotency_key)"
         uuid showtime_id FK
         booking_status status "PENDING | CONFIRMED | NEEDS_REVIEW | EXPIRED"
+        sales_channel channel "WEB | POS | KIOSK, default WEB"
         int subtotal
         int discount
         int total
@@ -214,7 +216,7 @@ erDiagram
         payment_provider provider "VNPAY | MOMO | SEPAY, default VNPAY"
         text txn_ref UK "vnp_TxnRef (VNPay) | orderId (MoMo) | payment code (SePay)"
         int amount
-        payment_status status "PENDING | SUCCESS | FAILED | EXPIRED | REFUND_REQUIRED"
+        payment_status status "PENDING | SUCCESS | FAILED | EXPIRED | REFUND_REQUIRED | REFUNDED"
         text vnp_transaction_no UK "nullable, VNPay only"
         text provider_transaction_id "nullable, UK(provider, provider_transaction_id)"
         text provider_request_id UK "nullable, MoMo requestId"
