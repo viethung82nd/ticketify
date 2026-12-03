@@ -1,4 +1,5 @@
 import {
+  type BookingTab,
   bookingAlreadyPendingDetailsSchema,
   type Booking,
   bookingPageSchema,
@@ -96,6 +97,8 @@ export const retryAfterOf = (error: unknown): number | undefined => {
 
 export interface MyBookingsQuery {
   status?: BookingStatus;
+  /** UC-C03: `upcoming` (still to come) or `history`. */
+  tab?: BookingTab;
   page?: number;
   pageSize?: number;
 }
