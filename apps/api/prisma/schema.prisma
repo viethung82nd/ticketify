@@ -200,6 +200,9 @@ model User {
   lifetimeSpend Int        @default(0) @map("lifetime_spend")
   /// Sum of the ledger; CHECK >= 0.
   pointsBalance Int        @default(0) @map("points_balance")
+  /// UC-A08: set = cannot sign in or refresh. CHECK users_lock_check (reason with every lock).
+  lockedAt      DateTime?  @map("locked_at") @db.Timestamptz(3)
+  lockedReason  String?    @map("locked_reason")
   createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -212,6 +215,10 @@ model User {
   voucherUsages    VoucherUsage[]
   pointLedger      LoyaltyPointLedger[]
   emailOtps        EmailOtp[]
+
+  reviews Review[]
+
+  roomScopes StaffRoomScope[]
 
   @@map("users")
 }
@@ -326,6 +333,11 @@ model Movie {
   genres    MovieGenre[]
   showtimes Showtime[]
 
+  /// UC-C06: VISIBLE reviews only; average = rating_total / review_count. CHECK movies_rating_check.
+  reviewCount Int      @default(0) @map("review_count")
+  ratingTotal Int      @default(0) @map("rating_total")
+  reviews     Review[]
+
   @@map("movies")
 }
 
@@ -361,6 +373,8 @@ model Room {
 
   seats     Seat[]
   showtimes Showtime[]
+
+  staffScopes StaffRoomScope[]
 
   @@map("rooms")
 }
@@ -883,4 +897,46 @@ model SepayTransaction {
   @@index([paymentId])
   @@index([outcome, receivedAt])
   @@map("sepay_transactions")
+}
+
+/// Rooms a scoped staff member may act on (UC-A08, D1: one cinema, scope = rooms).
+model StaffRoomScope {
+  userId    String   @map("user_id") @db.Uuid
+  roomId    String   @map("room_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roomId])
+  @@index([roomId])
+  @@map("staff_room_scopes")
+}
+
+enum ReviewStatus {
+  VISIBLE
+  PENDING
+  HIDDEN
+
+  @@map("review_status")
+}
+
+/// One review per user per movie (UC-C06, D5). CHECK rating 1–5, content <= 2000 chars.
+model Review {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  movieId   String       @map("movie_id") @db.Uuid
+  rating    Int
+  content   String?
+  status    ReviewStatus @default(VISIBLE)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, movieId])
+  @@index([movieId, status, createdAt])
+  @@index([status, createdAt])
+  @@map("reviews")
 }

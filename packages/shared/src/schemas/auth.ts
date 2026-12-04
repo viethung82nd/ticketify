@@ -83,6 +83,8 @@ export const AuthErrorCode = {
   REFRESH_TOKEN_EXPIRED: 'REFRESH_TOKEN_EXPIRED',
   REFRESH_TOKEN_REUSED: 'REFRESH_TOKEN_REUSED',
   USER_NOT_FOUND: 'USER_NOT_FOUND',
+  /** UC-A08: the account is locked; login 403, refresh 401. */
+  ACCOUNT_LOCKED: 'ACCOUNT_LOCKED',
 } as const;
 export type AuthErrorCode = (typeof AuthErrorCode)[keyof typeof AuthErrorCode];
 

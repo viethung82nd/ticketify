@@ -1,8 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { apiException } from '../../common/errors/api-error';
 import {
+  AdminUserErrorCode,
   type CheckedTicket,
   CheckInResult,
   type CheckInResponse,
+  type Role,
+  SCOPED_ROLES,
   TicketStatus,
 } from '@ticketify/shared';
 import { AppConfig } from '../../config/app-config.service';
@@ -22,6 +26,8 @@ export interface CheckInInput {
   showtimeId?: string;
   /** The staff member scanning, recorded on the ticket. */
   staffId: string;
+  /** Scoped roles (UC-A08) may only check in showtimes of the rooms in their scope. */
+  staffRole?: Role;
 }
 
 interface TicketRow {
@@ -29,6 +35,7 @@ interface TicketRow {
   status: TicketStatus;
   checked_in_at: Date | null;
   showtime_id: string;
+  room_id: string;
   seat_row: string;
   seat_number: number;
   movie_title: string;
@@ -104,6 +111,20 @@ export class CheckInService {
     const ticket = await this.read(code);
     if (!ticket) return { result: CheckInResult.NOT_FOUND };
 
+    if (input.staffRole && SCOPED_ROLES.includes(input.staffRole)) {
+      const scope = await this.prisma.staffRoomScope.findUnique({
+        where: { userId_roomId: { userId: input.staffId, roomId: ticket.room_id } },
+        select: { roomId: true },
+      });
+      if (!scope) {
+        throw apiException(
+          HttpStatus.FORBIDDEN,
+          AdminUserErrorCode.ROOM_OUT_OF_SCOPE,
+          'This showtime is in a room outside your scope',
+        );
+      }
+    }
+
     if (input.showtimeId && ticket.showtime_id !== input.showtimeId) {
       return {
         result: CheckInResult.WRONG_SHOWTIME,
@@ -156,7 +177,7 @@ export class CheckInService {
 
   private async read(code: string): Promise<TicketRow | undefined> {
     const [row] = await this.prisma.$queryRaw<TicketRow[]>`
-      SELECT t.code, t.status::text AS status, t.checked_in_at, t.showtime_id,
+      SELECT t.code, t.status::text AS status, t.checked_in_at, t.showtime_id, st.room_id,
              s.row AS seat_row, s.number AS seat_number,
              m.title AS movie_title, r.name AS room_name, st.starts_at, b.code AS booking_code,
              b.id AS booking_id, b.user_id
