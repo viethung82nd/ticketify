@@ -151,3 +151,11 @@ export const StockReservationStatus = {
   RELEASED: 'RELEASED',
 } as const;
 export type StockReservationStatus = ValueOf<typeof StockReservationStatus>;
+
+/** A movie review (UC-C06). PENDING is held for an admin: the text hit the banned-word list. */
+export const ReviewStatus = {
+  VISIBLE: 'VISIBLE',
+  PENDING: 'PENDING',
+  HIDDEN: 'HIDDEN',
+} as const;
+export type ReviewStatus = ValueOf<typeof ReviewStatus>;

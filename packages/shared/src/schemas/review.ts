@@ -3,6 +3,7 @@
  * showtime is over); one review per user per movie, editable.
  */
 import { z } from 'zod';
+import { ReviewStatus } from '../enums.js';
 
 export const MOVIE_REVIEW_LIMITS = {
   contentMax: 2000,
@@ -12,14 +13,6 @@ export const MOVIE_REVIEW_LIMITS = {
   writesMax: 10,
   writeWindowSeconds: 60 * 60,
 } as const;
-
-export const ReviewStatus = {
-  VISIBLE: 'VISIBLE',
-  /** Held for an admin: the text hit the banned-word list. */
-  PENDING: 'PENDING',
-  HIDDEN: 'HIDDEN',
-} as const;
-export type ReviewStatus = (typeof ReviewStatus)[keyof typeof ReviewStatus];
 
 /**
  * Words that send a review to moderation (UC-C06), matched as whole words in lower case. Two
