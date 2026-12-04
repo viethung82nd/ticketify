@@ -138,3 +138,35 @@ export class LookupQueryDto {
   @Length(3, 32)
   q: string;
 }
+
+/** Mirrors `seatIncidentRequestSchema`. */
+export class SeatIncidentDto {
+  @ApiProperty()
+  @IsUUID('all')
+  roomId: string;
+
+  @ApiProperty({ type: [String], minItems: 1, maxItems: 50 })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @IsUUID('all', { each: true })
+  seatIds: string[];
+
+  @ApiPropertyOptional({ description: 'Only this showtime; omitted = the whole room' })
+  @IsOptional()
+  @IsUUID('all')
+  showtimeId?: string;
+
+  @ApiProperty({ minLength: 1, maxLength: 500 })
+  @Transform(trimValue)
+  @IsString()
+  @Length(1, 500)
+  reason: string;
+}
+
+export class IncidentsQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID('all')
+  roomId?: string;
+}

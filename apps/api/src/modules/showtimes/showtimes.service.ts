@@ -14,6 +14,7 @@ import {
   type ShowtimeConflict,
   ShowtimeErrorCode,
   type ShowtimePreview,
+  ShowtimeSeatStatus,
   ShowtimeStatus,
 } from '@ticketify/shared';
 import { apiException } from '../../common/errors/api-error';
@@ -269,10 +270,20 @@ export class ShowtimesService {
           type: seat.type,
           price: priceOf(seat.type),
         }));
+        // UC-S06: a seat under an open room-wide incident starts out of sale (room lock above).
+        const broken = new Set(
+          (
+            await tx.seatIncident.findMany({
+              where: { roomId: dto.roomId, showtimeId: null, resolvedAt: null },
+              select: { seatId: true },
+            })
+          ).map((incident) => incident.seatId),
+        );
         await tx.showtimeSeat.createMany({
           data: seats.map((seat) => ({
             showtimeId: showtime.id,
             seatId: seat.id,
+            ...(broken.has(seat.id) ? { status: ShowtimeSeatStatus.BLOCKED } : {}),
             price: priceOf(seat.type),
             // The layout this showtime is sold with (UC-A02); later room edits do not change it.
             seatType: seat.type,

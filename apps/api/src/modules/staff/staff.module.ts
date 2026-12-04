@@ -8,6 +8,8 @@ import { ConcessionsService } from './concessions.service';
 import { DeskController } from './desk.controller';
 import { DeskService } from './desk.service';
 import { PosController } from './pos.controller';
+import { SeatIncidentsController } from './seat-incidents.controller';
+import { SeatIncidentsService } from './seat-incidents.service';
 import { PosService } from './pos.service';
 import { StaffController } from './staff.controller';
 import { StaffService } from './staff.service';
@@ -15,7 +17,14 @@ import { StaffService } from './staff.service';
 /** Counter staff: point of sale, check-in desk, broken seats (UC-S01–S06). */
 @Module({
   imports: [ShowtimesModule, BookingsModule, RealtimeModule, TicketsModule],
-  controllers: [StaffController, PosController, DeskController],
-  providers: [StaffService, PosService, TicketCodes, ConcessionsService, DeskService],
+  controllers: [StaffController, PosController, DeskController, SeatIncidentsController],
+  providers: [
+    StaffService,
+    PosService,
+    TicketCodes,
+    ConcessionsService,
+    DeskService,
+    SeatIncidentsService,
+  ],
 })
 export class StaffModule {}

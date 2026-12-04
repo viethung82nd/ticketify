@@ -9,6 +9,9 @@ import {
   type CheckInProgress,
   type CheckInResponse,
   type ConcessionOrder,
+  DayType,
+  SeatType,
+  type SeatIncident,
   type PosCheckoutResult,
   type TicketPrint,
   Role,
@@ -425,6 +428,136 @@ describe('Staff area scope (real Postgres + Redis)', () => {
       const elsewhere = await newUser(Role.TICKET_CHECKER, [(await fixtures.room()).id]);
       expect((await get(elsewhere, progress)).status).toBe(403);
       expect((await get(seller, progress)).status).toBe(403);
+    });
+  });
+
+  describe('broken seats (UC-S06)', () => {
+    const scene = async () => {
+      const room = await fixtures.room();
+      const seats = [await fixtures.seat(room.id, 1), await fixtures.seat(room.id, 2)];
+      const showtime = await showtimeIn(room.id, 18);
+      await db.prisma.showtimeSeat.createMany({
+        data: seats.map((seat) => ({ showtimeId: showtime.id, seatId: seat.id, price: 90_000 })),
+      });
+      const checker = await newUser(Role.TICKET_CHECKER, [room.id]);
+      return { room, seats, showtime, checker };
+    };
+    const statusOf = async (showtimeId: string, seatId: string) =>
+      (
+        await db.prisma.showtimeSeat.findUniqueOrThrow({
+          where: { showtimeId_seatId: { showtimeId, seatId } },
+        })
+      ).status;
+
+    it('blocks a free seat for one showtime, refuses a hold on it, and reopens it', async () => {
+      const { room, seats, showtime, checker } = await scene();
+      const body = {
+        roomId: room.id,
+        seatIds: [seats[0]!.id],
+        showtimeId: showtime.id,
+        reason: 'Ghế gãy',
+      };
+      expect(
+        (await call(checker, 'post', '/staff/incidents', { ...body, reason: ' ' })).status,
+      ).toBe(400);
+      const opened = bodyOf<SeatIncident[]>(await call(checker, 'post', '/staff/incidents', body));
+      expect(opened).toMatchObject([
+        { seatLabel: 'A1', reason: 'Ghế gãy', openedByName: 'Nhân viên' },
+      ]);
+      expect(await statusOf(showtime.id, seats[0]!.id)).toBe('BLOCKED');
+
+      const customer = await newUser(Role.USER);
+      const hold = await call(customer, 'post', '/bookings', {
+        showtimeId: showtime.id,
+        seatIds: [seats[0]!.id],
+      });
+      expect(hold.status).toBe(409);
+
+      expect(
+        bodyOf<SeatIncident[]>(await get(checker, '/staff/incidents')).map((one) => one.id),
+      ).toEqual([opened[0]!.id]);
+      expect(
+        (await call(checker, 'post', `/staff/incidents/${opened[0]!.id}/resolve`)).status,
+      ).toBe(204);
+      expect(await statusOf(showtime.id, seats[0]!.id)).toBe('AVAILABLE');
+      expect(
+        (await call(checker, 'post', `/staff/incidents/${opened[0]!.id}/resolve`)).status,
+      ).toBe(404);
+      expect(await db.prisma.auditLog.count({ where: { entityId: opened[0]!.id } })).toBe(2);
+    });
+
+    it('refuses the lot when a seat is held, and a block racing a hold never gives both', async () => {
+      const { room, seats, showtime, checker } = await scene();
+      const customer = await newUser(Role.USER);
+      await call(customer, 'post', '/bookings', {
+        showtimeId: showtime.id,
+        seatIds: [seats[1]!.id],
+      });
+      const refused = await call(checker, 'post', '/staff/incidents', {
+        roomId: room.id,
+        seatIds: seats.map((seat) => seat.id),
+        showtimeId: showtime.id,
+        reason: 'Hỏng',
+      });
+      expect(refused.status).toBe(409);
+      expect(errorOf(refused)).toMatchObject({
+        code: 'SEAT_NOT_BLOCKABLE',
+        details: { seatLabels: ['A2'] },
+      });
+      expect(await statusOf(showtime.id, seats[0]!.id)).toBe('AVAILABLE');
+
+      const other = await newUser(Role.USER);
+      const [block, hold] = await Promise.all([
+        call(checker, 'post', '/staff/incidents', {
+          roomId: room.id,
+          seatIds: [seats[0]!.id],
+          showtimeId: showtime.id,
+          reason: 'Hỏng',
+        }),
+        call(other, 'post', '/bookings', { showtimeId: showtime.id, seatIds: [seats[0]!.id] }),
+      ]);
+      const won = [block.status === 201, hold.status === 201].filter(Boolean);
+      expect(won).toHaveLength(1);
+      expect(await statusOf(showtime.id, seats[0]!.id)).toBe(
+        block.status === 201 ? 'BLOCKED' : 'HELD',
+      );
+    });
+
+    it('a room-wide incident blocks showtimes to come, and new ones, until it is resolved', async () => {
+      const { room, seats, showtime, checker } = await scene();
+      const opened = bodyOf<SeatIncident[]>(
+        await call(checker, 'post', '/staff/incidents', {
+          roomId: room.id,
+          seatIds: [seats[0]!.id],
+          reason: 'Thay ghế',
+        }),
+      );
+      expect(opened[0]!.showtimeId).toBeNull();
+      expect(await statusOf(showtime.id, seats[0]!.id)).toBe('BLOCKED');
+
+      await db.prisma.seatPrice.createMany({
+        data: Object.values(SeatType).flatMap((seatType) =>
+          Object.values(DayType).map((dayType) => ({ seatType, dayType, price: 90_000 })),
+        ),
+        skipDuplicates: true,
+      });
+      const admin = await newUser(Role.ADMIN);
+      const created = await call(admin, 'post', '/admin/showtimes', {
+        movieId: (await fixtures.movie()).id,
+        roomId: room.id,
+        startsAt: '2026-11-06T12:00:00.000Z',
+      });
+      expect(created.status).toBe(201);
+      const later = bodyOf<{ id: string }>(created).id;
+      expect(await statusOf(later, seats[0]!.id)).toBe('BLOCKED');
+      expect(await statusOf(later, seats[1]!.id)).toBe('AVAILABLE');
+
+      const pos = await newUser(Role.POS_STAFF, [room.id]);
+      expect((await get(pos, '/staff/incidents')).status).toBe(403);
+
+      await call(checker, 'post', `/staff/incidents/${opened[0]!.id}/resolve`);
+      expect(await statusOf(showtime.id, seats[0]!.id)).toBe('AVAILABLE');
+      expect(await statusOf(later, seats[0]!.id)).toBe('AVAILABLE');
     });
   });
 });
