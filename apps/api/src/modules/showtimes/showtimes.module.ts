@@ -10,5 +10,6 @@ import { ShowtimesService } from './showtimes.service';
   imports: [PricingModule],
   controllers: [AdminShowtimesController, ShowtimesController],
   providers: [ShowtimesService, ScheduleService],
+  exports: [ShowtimesService, ScheduleService],
 })
 export class ShowtimesModule {}
