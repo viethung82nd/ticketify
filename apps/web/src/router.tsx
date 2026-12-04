@@ -11,6 +11,7 @@ import { AdminPricingPage } from '@/pages/admin/admin-pricing-page';
 import { AdminRoomsPage } from '@/pages/admin/admin-rooms-page';
 import { AdminReviewPage } from '@/pages/admin/admin-review-page';
 import { AdminReconciliationPage } from '@/pages/admin/admin-reconciliation-page';
+import { AdminReviewsPage } from '@/pages/admin/admin-reviews-page';
 import { AdminShowtimesPage } from '@/pages/admin/admin-showtimes-page';
 import { AdminVouchersPage } from '@/pages/admin/admin-vouchers-page';
 import { EditMoviePage, NewMoviePage } from '@/pages/admin/movie-form-page';
@@ -68,6 +69,7 @@ export const router = createBrowserRouter([
           { path: 'admin/vouchers', element: <AdminVouchersPage /> },
           { path: 'admin/review', element: <AdminReviewPage /> },
           { path: 'admin/reconciliation', element: <AdminReconciliationPage /> },
+          { path: 'admin/reviews', element: <AdminReviewsPage /> },
         ],
       },
       {

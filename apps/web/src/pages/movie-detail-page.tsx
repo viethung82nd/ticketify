@@ -15,6 +15,7 @@ import {
   STATUS_LABELS,
 } from '@/features/catalog/movie-labels';
 import { useMovie } from '@/features/catalog/use-catalog';
+import { MovieReviewsSection } from '@/features/reviews/movie-reviews';
 
 function Fact({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
@@ -199,6 +200,8 @@ export function MovieDetailPage() {
           </h2>
           <MovieSchedule movieId={movie.id} />
         </section>
+
+        <MovieReviewsSection slug={movie.slug} />
       </>
     );
   }

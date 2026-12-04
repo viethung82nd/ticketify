@@ -152,6 +152,14 @@ export const StockReservationStatus = {
 } as const;
 export type StockReservationStatus = ValueOf<typeof StockReservationStatus>;
 
+/** A movie review (UC-C06). PENDING is held for an admin: the text hit the banned-word list. */
+export const ReviewStatus = {
+  VISIBLE: 'VISIBLE',
+  PENDING: 'PENDING',
+  HIDDEN: 'HIDDEN',
+} as const;
+export type ReviewStatus = ValueOf<typeof ReviewStatus>;
+
 /** Member tier (UC-C02); the order is the rank and a tier never goes down. */
 export const MemberTier = {
   MEMBER: 'MEMBER',
