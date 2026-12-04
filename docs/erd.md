@@ -25,6 +25,8 @@ erDiagram
     movies ||--o{ reviews : "reviewed in"
     users ||--o{ reviews : "writes"
     rooms ||--o{ seats : "contains"
+    users ||--o{ staff_room_scopes : "may act in"
+    rooms ||--o{ staff_room_scopes : ""
     rooms ||--o{ showtimes : "hosts"
 
     showtimes ||--o{ showtime_seats : "has"
@@ -59,12 +61,20 @@ erDiagram
         text full_name
         text phone "nullable"
         role role "USER | ADMIN | STAFF | CINEMA_MANAGER | POS_STAFF | TICKET_CHECKER"
+        timestamptz locked_at "nullable; set = no sign-in, no refresh"
+        text locked_reason "nullable, CHECK set with locked_at"
         date date_of_birth "nullable"
         member_tier tier "MEMBER | VIP | VVIP, never down"
         int lifetime_spend "CHECK >= 0"
         int points_balance "CHECK >= 0"
         timestamptz created_at
         timestamptz updated_at
+    }
+
+    staff_room_scopes {
+        uuid user_id PK,FK
+        uuid room_id PK,FK
+        timestamptz created_at
     }
 
     loyalty_point_ledger {

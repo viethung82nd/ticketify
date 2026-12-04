@@ -1,4 +1,4 @@
-import { MovieStatus, Role } from '@ticketify/shared';
+import { can, MovieStatus, Permission, type Role } from '@ticketify/shared';
 
 export interface NavItem {
   to: string;
@@ -31,10 +31,11 @@ const PUBLIC_NAV: NavItem[] = [
 export function navItemsFor(role: Role | undefined): NavItem[] {
   const items = [...PUBLIC_NAV];
   if (role) items.push({ to: '/me/bookings', label: 'Vé của tôi', isActive: startsWith('/me') });
-  if (role === Role.STAFF || role === Role.TICKET_CHECKER || role === Role.ADMIN) {
+  // The permission matrix (UC-A08) decides, as on the API.
+  if (can(role, Permission.CHECK_IN)) {
     items.push({ to: '/staff', label: 'Soát vé', isActive: startsWith('/staff') });
   }
-  if (role === Role.ADMIN) {
+  if (can(role, Permission.USERS_MANAGE)) {
     items.push({ to: '/admin/movies', label: 'Quản trị', isActive: startsWith('/admin') });
   }
   return items;

@@ -12,11 +12,16 @@ export const AuditAction = {
    * system (PLAN §5 "Xử lý NEEDS_REVIEW"). The booking keeps its status; no money moves.
    */
   BOOKING_REVIEW_RESOLVED: 'booking.review_resolved',
+  /** UC-A08: an admin changed a user's role, room scope or lock. */
+  USER_ROLE_CHANGED: 'user.role_changed',
+  USER_ROOMS_SET: 'user.rooms_set',
+  USER_LOCKED: 'user.locked',
+  USER_UNLOCKED: 'user.unlocked',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 
 /** The kind of row an action was about; `entityId` is that row's id. */
-export const AuditEntity = { BOOKING: 'booking' } as const;
+export const AuditEntity = { BOOKING: 'booking', USER: 'user' } as const;
 export type AuditEntity = (typeof AuditEntity)[keyof typeof AuditEntity];
 
 export interface AuditLogInput {
