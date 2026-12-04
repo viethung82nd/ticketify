@@ -8,6 +8,7 @@ import { RealtimeGateway } from './realtime.gateway';
 import { DEFAULT_REALTIME_CHANNEL_KEY, REALTIME_CHANNEL_KEY } from './realtime-redis';
 import { RealtimeTransport } from './realtime-transport';
 import { SeatEvents } from './seat-events';
+import { TicketEvents } from './ticket-events';
 
 const channelKey = { provide: REALTIME_CHANNEL_KEY, useValue: DEFAULT_REALTIME_CHANNEL_KEY };
 
@@ -25,8 +26,9 @@ const channelKey = { provide: REALTIME_CHANNEL_KEY, useValue: DEFAULT_REALTIME_C
     { provide: RealtimeTransport, useClass: GatewayTransport },
     SeatEvents,
     NotificationEvents,
+    TicketEvents,
   ],
-  exports: [SeatEvents, NotificationEvents, REALTIME_CHANNEL_KEY],
+  exports: [SeatEvents, NotificationEvents, TicketEvents, REALTIME_CHANNEL_KEY],
 })
 export class RealtimeModule {}
 
@@ -37,7 +39,8 @@ export class RealtimeModule {}
     { provide: RealtimeTransport, useClass: EmitterTransport },
     SeatEvents,
     NotificationEvents,
+    TicketEvents,
   ],
-  exports: [SeatEvents, NotificationEvents, RealtimeTransport],
+  exports: [SeatEvents, NotificationEvents, TicketEvents, RealtimeTransport],
 })
 export class RealtimeWorkerModule {}

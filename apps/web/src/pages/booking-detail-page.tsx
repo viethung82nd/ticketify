@@ -11,6 +11,7 @@ import { formatCountdown, useCountdown } from '@/features/bookings/use-countdown
 import { errorCodeOf } from '@/features/catalog/catalog-errors';
 import { PaymentOptions } from '@/features/payments/payment-options';
 import { SEAT_TYPE_NAMES } from '@/features/seats/seat-selection';
+import { TicketQrList } from '@/features/tickets/ticket-qr-list';
 import { useTicketPdf } from '@/features/tickets/tickets-api';
 import { cinemaDate, cinemaTime, longDayLabel } from '@/lib/cinema-time';
 import type { BookingPageState } from './booking-page';
@@ -214,6 +215,7 @@ export function BookingDetailPage() {
       )}
 
       {booking.status === BookingStatus.CONFIRMED && <TicketPdfButton bookingId={booking.id} />}
+      {booking.status === BookingStatus.CONFIRMED && <TicketQrList bookingId={booking.id} />}
 
       <section
         aria-label="Chi tiết đơn"

@@ -3,7 +3,8 @@ import {
   BOOKING_LIMITS,
   type BookingCombo,
   BookingErrorCode,
-  type BookingStatus,
+  BookingStatus,
+  BookingTab,
   type Booking as BookingView,
   type Page,
   seatLabel,
@@ -46,6 +47,7 @@ type BookingWithLines = Prisma.BookingGetPayload<{ include: typeof VIEW_INCLUDE 
 
 export interface MyBookingsQuery {
   status?: BookingStatus;
+  tab?: BookingTab;
   page?: number;
   pageSize?: number;
 }
@@ -80,18 +82,35 @@ export class BookingViews {
   async listOfUser(userId: string, query: MyBookingsQuery): Promise<Page<BookingView>> {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? BOOKING_LIMITS.listPageSizeDefault;
-    const where: Prisma.BookingWhereInput = { userId, status: query.status };
+    const now = this.clock.now();
+    // UC-C03: still to come = paid and not over yet, or waiting for a payment that can still
+    // land. Everything else (over, expired, cancelled, under review) is history.
+    const upcoming: Prisma.BookingWhereInput = {
+      OR: [
+        { status: BookingStatus.CONFIRMED, showtime: { endsAt: { gt: now } } },
+        { status: BookingStatus.PENDING, holdUntil: { gt: now } },
+      ],
+    };
+    const where: Prisma.BookingWhereInput = {
+      userId,
+      status: query.status,
+      ...(query.tab === BookingTab.UPCOMING ? upcoming : {}),
+      ...(query.tab === BookingTab.HISTORY ? { NOT: upcoming } : {}),
+    };
     const [total, bookings] = await this.prisma.$transaction([
       this.prisma.booking.count({ where }),
       this.prisma.booking.findMany({
         where,
         include: VIEW_INCLUDE,
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        // Upcoming: the next showtime first. Otherwise newest booking first.
+        orderBy:
+          query.tab === BookingTab.UPCOMING
+            ? [{ showtime: { startsAt: 'asc' } }, { id: 'asc' }]
+            : [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
     ]);
-    const now = this.clock.now();
     return { items: bookings.map((b) => this.toView(b, now)), total, page, pageSize };
   }
 
