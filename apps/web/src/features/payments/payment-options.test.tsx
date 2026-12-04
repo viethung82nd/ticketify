@@ -152,7 +152,11 @@ describe('PaymentOptions', () => {
     expect(within(panel).getByTestId('sepay-amount')).toHaveTextContent('180.000 ₫');
     expect(within(panel).getByTestId('sepay-content')).toHaveTextContent('TKF04817263');
     expect(within(panel).getByTestId('sepay-account')).toHaveTextContent('0071000888999');
-    expect(within(panel).getByRole('status')).toHaveTextContent('Đang chờ ngân hàng báo nhận tiền');
+    expect(
+      within(panel)
+        .getAllByRole('status')
+        .some((status) => status.textContent?.includes('Đang chờ ngân hàng báo nhận tiền')),
+    ).toBe(true);
     expect(within(panel).getByTestId('sepay-countdown')).toHaveTextContent(/^\d{2,}:\d{2}$/);
     expect(leaveTo).not.toHaveBeenCalled();
     // The booking is read again (polling) to learn when the webhook confirmed it.
@@ -185,6 +189,44 @@ describe('PaymentOptions', () => {
 
     expect(screen.queryByTestId('sepay-panel')).not.toBeInTheDocument();
     expect(screen.getByTestId('pay-sepay')).toBeEnabled();
+  });
+
+  it('SePay: focus goes to the panel heading, then back to the transfer button (never to <body>)', async () => {
+    post.mockResolvedValue({ data: SEPAY_CREATED });
+    const { user, sepay } = renderOptions();
+    await user.click(sepay);
+
+    const heading = await screen.findByRole('heading', { name: 'Chuyển khoản ngân hàng (VietQR)' });
+    expect(heading).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Chọn phương thức khác' }));
+    expect(screen.getByTestId('pay-sepay')).toHaveFocus();
+  });
+
+  it('SePay: the countdown is a timer outside every live region (not read out each second)', async () => {
+    post.mockResolvedValue({ data: SEPAY_CREATED });
+    const { user, sepay } = renderOptions();
+    await user.click(sepay);
+
+    const countdown = await screen.findByTestId('sepay-countdown');
+    expect(countdown).toHaveAttribute('role', 'timer');
+    expect(countdown.closest('[role="status"],[role="alert"],[aria-live]')).toBeNull();
+    expect(screen.getByText(/Đang chờ ngân hàng báo nhận tiền/)).toHaveAttribute('role', 'status');
+  });
+
+  it('SePay: copying is announced, and a refused clipboard says to copy by hand', async () => {
+    post.mockResolvedValue({ data: SEPAY_CREATED });
+    const { user, sepay } = renderOptions();
+    await user.click(sepay);
+
+    await user.click(await screen.findByRole('button', { name: 'Sao chép số tiền' }));
+    expect(await screen.findByText('Đã sao chép số tiền')).toHaveAttribute('role', 'status');
+
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('denied'));
+    await user.click(screen.getByRole('button', { name: 'Sao chép nội dung' }));
+    const refused = await screen.findByText('Không sao chép được, hãy chép tay');
+    expect(refused).toHaveAttribute('role', 'status');
+    expect(refused).not.toHaveClass('sr-only');
   });
 
   it('SePay 503 PAYMENT_NOT_CONFIGURED: a message, no panel, the buttons usable again', async () => {
