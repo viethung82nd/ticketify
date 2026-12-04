@@ -16,7 +16,7 @@ const STATUS: Record<BookingStatus, { label: string; className: string }> = {
   },
   [BookingStatus.CONFIRMED]: {
     label: 'Đã xác nhận',
-    className: 'border-brand/50 bg-brand/10 text-brand',
+    className: 'border-[#4cc38a]/40 bg-[#4cc38a]/10 text-[#86dcb0]',
   },
   [BookingStatus.NEEDS_REVIEW]: {
     label: 'Đang được xử lý',
@@ -58,13 +58,13 @@ function BookingRow({ booking }: { booking: Booking }) {
   const seats = booking.seats.map((seat) => seat.label).join(', ');
 
   return (
-    <li className="rounded-2xl border border-white/10 bg-surface p-5">
+    <li className="rounded-xl border border-white/8 bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to={`/bookings/${booking.id}`}
-              className="text-lg font-bold text-cream hover:text-brand"
+              className="text-lg font-semibold text-cream hover:text-brand"
             >
               {booking.movie.title}
             </Link>
@@ -109,9 +109,9 @@ export function MyBookingsPage() {
   return (
     <section className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6">
       <header className="flex items-center gap-3">
-        <Ticket className="size-7 text-brand" aria-hidden />
+        <Ticket className="size-6 text-muted-foreground" strokeWidth={1.5} aria-hidden />
         <div className="flex-1">
-          <h1 className="text-2xl font-bold text-cream">Vé của tôi</h1>
+          <h1 className="text-3xl leading-tight font-medium text-cream">Vé của tôi</h1>
           <p className="text-sm text-muted-foreground">
             “Sắp tới”: suất chưa chiếu xong và đơn đang chờ thanh toán. Mở một đơn đã xác nhận để
             xem mã QR vào rạp, hoặc tải vé PDF.
@@ -141,7 +141,7 @@ export function MyBookingsPage() {
         <div
           role="status"
           aria-label="Đang tải danh sách đơn"
-          className="h-64 animate-pulse rounded-2xl bg-white/5"
+          className="h-64 animate-pulse rounded-xl bg-white/5"
         />
       )}
       {!isPending && !data && <ErrorState error={error} onRetry={() => void refetch()} />}

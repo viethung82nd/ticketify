@@ -5,24 +5,25 @@ import { cn } from '@/lib/utils';
 import { groupOf, isSelectable, seatAriaLabel } from './seat-selection';
 
 /**
- * Seat looks, after the Ticketor seat map. Every state has its own colour AND its own mark or
- * border, so it never relies on colour alone.
+ * Seat looks: a dark auditorium where the seats are muted (graphite, dark gold for VIP, velvet for
+ * couple seats) and the seats you pick are the only yellow in the room. Every state has its own
+ * colour AND its own mark or border, so it never relies on colour alone.
  */
 const TYPE_CLASSES: Record<SeatType, string> = {
-  [SeatType.STANDARD]: 'bg-[#d9d9d1] text-[#0b0b0b]',
-  [SeatType.VIP]: 'bg-[#f1ec9c] text-[#0b0b0b]',
-  [SeatType.COUPLE]: 'bg-[#3d3d38] text-cream border border-white/30',
+  [SeatType.STANDARD]: 'bg-[#3b3d44] text-cream/75 border-t border-white/15',
+  [SeatType.VIP]: 'bg-[#5b5232] text-[#f6efc4] border-t border-white/15',
+  [SeatType.COUPLE]: 'bg-[#5c3438] text-[#f7dfe0] border-t border-white/15',
 };
 const TYPE_MARKS: Record<SeatType, string> = {
   [SeatType.STANDARD]: '',
   [SeatType.VIP]: 'V',
   [SeatType.COUPLE]: 'Đ',
 };
-const HELD_CLASSES = 'bg-[#262624] text-white/55 border border-dashed border-white/35';
-const SOLD_CLASSES = 'bg-[#1a1a19] text-white/40 border border-white/10';
+const HELD_CLASSES = 'bg-transparent text-white/55 border border-dashed border-white/35';
+const SOLD_CLASSES = 'bg-white/[0.04] text-white/40 border border-white/8';
 const OFF_CLASSES =
-  'bg-[#141413] text-white/30 border border-white/10 overflow-hidden after:pointer-events-none after:absolute after:top-1/2 after:left-[-3px] after:h-[2px] after:w-[calc(100%+6px)] after:-rotate-45 after:bg-white/40';
-const SELECTED_CLASSES = 'ring-[3px] ring-brand ring-offset-2 ring-offset-surface';
+  'bg-transparent text-white/30 border border-white/8 overflow-hidden after:pointer-events-none after:absolute after:top-1/2 after:left-[-3px] after:h-[2px] after:w-[calc(100%+6px)] after:-rotate-45 after:bg-white/25';
+const SELECTED_CLASSES = 'bg-brand text-brand-foreground border-transparent';
 
 type Look = 'free' | 'held' | 'sold' | 'off';
 
@@ -124,11 +125,23 @@ export function SeatMap({ rows, cols, seats, selected, onToggle, label }: SeatMa
 
   return (
     <div className="mx-auto w-fit">
-      <div
-        aria-hidden
-        className="mx-auto mb-8 flex h-8 w-4/5 items-center justify-center bg-gradient-to-b from-white/25 to-white/5 text-[11px] font-semibold tracking-[0.3em] text-cream/80 uppercase [clip-path:polygon(0_0,100%_0,90%_100%,10%_100%)]"
-      >
-        Màn hình
+      {/* The screen: a curved line of light, its glow falling faintly over the front rows. */}
+      <div aria-hidden className="relative mx-auto mb-10 w-4/5">
+        <svg viewBox="0 0 400 20" preserveAspectRatio="none" className="h-5 w-full">
+          <path
+            d="M2 18 Q200 -6 398 18"
+            fill="none"
+            stroke="var(--cream)"
+            strokeOpacity="0.85"
+            strokeWidth="2"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+        <div className="pointer-events-none absolute inset-x-0 top-3 h-32 bg-gradient-to-b from-white/[0.06] to-white/0 [mask-image:linear-gradient(to_right,transparent,black_25%,black_75%,transparent)]" />
+        <p aria-hidden className="mt-1 text-center text-xs text-muted-foreground">
+          Màn hình
+        </p>
       </div>
       <div
         role="grid"
@@ -136,13 +149,13 @@ export function SeatMap({ rows, cols, seats, selected, onToggle, label }: SeatMa
         aria-rowcount={rows}
         aria-colcount={cols + 1}
         onKeyDown={onKeyDown}
-        className="space-y-2"
+        className="relative space-y-2"
       >
         {rowLabels.map((row, r) => (
           <div key={row} role="row" className="flex items-center gap-1.5">
             <span
               role="rowheader"
-              className="flex w-6 items-center justify-center text-xs font-semibold text-muted-foreground"
+              className="flex w-6 items-center justify-center text-xs text-muted-foreground tabular-nums"
             >
               {row}
             </span>
@@ -172,13 +185,13 @@ export function SeatMap({ rows, cols, seats, selected, onToggle, label }: SeatMa
                     onFocus={() => setFocus({ r, c })}
                     onClick={() => onToggle(seat)}
                     className={cn(
-                      'relative flex size-8 items-center justify-center rounded-md text-xs font-bold transition-[box-shadow,transform] outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cream',
+                      'relative flex size-8 items-center justify-center rounded-t-lg rounded-b-[4px] text-xs font-medium transition-[box-shadow,background-color,color] duration-150 ease-(--ease-out) outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cream',
                       seatClasses(seat),
                       joinsRight && 'rounded-r-none border-r-0',
                       joinsLeft && 'rounded-l-none border-l-0',
                       isSelected && SELECTED_CLASSES,
                       isSelectable(seat) || isSelected
-                        ? 'cursor-pointer hover:-translate-y-px'
+                        ? 'cursor-pointer hover:ring-1 hover:ring-white/60'
                         : 'cursor-not-allowed',
                     )}
                   >
@@ -189,9 +202,11 @@ export function SeatMap({ rows, cols, seats, selected, onToggle, label }: SeatMa
                       aria-hidden
                       className={cn(
                         'absolute inset-y-0 -right-1.5 z-10 w-1.5 border-y',
-                        lookOf(seat) === 'free'
-                          ? 'border-white/30 bg-[#3d3d38]'
-                          : 'border-white/15 bg-[#1f1f1d]',
+                        isSelected
+                          ? 'border-transparent bg-brand'
+                          : lookOf(seat) === 'free'
+                            ? 'border-transparent bg-[#5c3438]'
+                            : 'border-white/8 bg-white/[0.04]',
                       )}
                     />
                   )}
@@ -214,7 +229,8 @@ function LegendItem({ swatch, children }: { swatch: ReactNode; children: ReactNo
   );
 }
 
-const SWATCH = 'relative flex size-6 items-center justify-center rounded text-[11px] font-bold';
+const SWATCH =
+  'relative flex size-6 items-center justify-center rounded-t-md rounded-b-[3px] text-[11px] font-medium';
 
 export function SeatLegend() {
   return (

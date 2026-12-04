@@ -68,13 +68,13 @@ function LiveBand({ live }: { live: LiveState }) {
         'flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm',
         failed
           ? 'border-destructive/40 bg-destructive/10 text-destructive'
-          : 'border-brand/40 bg-brand/10 text-cream',
+          : 'border-white/8 bg-surface text-cream',
       )}
     >
       {failed ? (
         <WifiOff className="size-4" aria-hidden />
       ) : (
-        <Loader2 className="size-4 animate-spin text-brand" aria-hidden />
+        <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />
       )}
       {text}
       {live.phase === 'reconnecting' && (
@@ -343,7 +343,7 @@ export function BookingPage() {
         : null;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
       <Link
         to={`/movies/${showtime.movie.slug}`}
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-cream"
@@ -354,7 +354,7 @@ export function BookingPage() {
       <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-3">
           <AgeBadge rating={showtime.movie.ageRating} />
-          <h1 className="text-2xl font-extrabold text-cream sm:text-3xl">Chọn ghế</h1>
+          <h1 className="text-3xl leading-tight font-medium text-cream">Chọn ghế</h1>
         </div>
         <p className="text-sm text-muted-foreground">
           {showtime.movie.title} · {cinemaTime(showtime.startsAt)},{' '}
@@ -367,7 +367,7 @@ export function BookingPage() {
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <section
           aria-label="Sơ đồ ghế"
-          className="space-y-6 overflow-x-auto rounded-2xl border border-white/10 bg-surface p-5 sm:p-8"
+          className="space-y-8 overflow-x-auto rounded-2xl border border-white/8 bg-sunken p-5 sm:p-8"
         >
           <SeatMap
             rows={showtime.room.rows}
@@ -390,10 +390,10 @@ export function BookingPage() {
 
         <aside
           aria-label="Tóm tắt đơn"
-          className="flex h-fit flex-col gap-5 rounded-2xl border border-white/10 bg-surface p-5"
+          className="relative flex h-fit flex-col gap-5 rounded-2xl border border-white/8 bg-surface p-5"
         >
           <div>
-            <h2 className="flex items-baseline justify-between font-semibold text-cream">
+            <h2 className="flex items-baseline justify-between font-medium text-cream">
               Ghế đã chọn
               <span className="text-sm font-normal text-muted-foreground tabular-nums">
                 {selected.length}/{SEATS_MAX}
@@ -417,7 +417,7 @@ export function BookingPage() {
           </div>
 
           <div className="border-t border-white/10 pt-4">
-            <h2 className="font-semibold text-cream">Đồ ăn & uống</h2>
+            <h2 className="font-medium text-cream">Đồ ăn & uống</h2>
             {combos.isPending ? (
               <p className="mt-2 text-sm text-muted-foreground">Đang tải combo…</p>
             ) : combos.error ? (
@@ -494,7 +494,8 @@ export function BookingPage() {
             )}
           </div>
 
-          <div className="border-t border-white/10 pt-4">
+          {/* Signature: the total sits below a ticket tear line. */}
+          <div className="ticket-perforation pt-5">
             <PriceSummary
               lines={priceLines}
               subtotal={localTotal}

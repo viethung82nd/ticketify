@@ -92,11 +92,11 @@ function Panel({
     <div
       role="status"
       data-testid={testId}
-      className="flex flex-col items-center gap-4 rounded-2xl border border-white/10 bg-surface px-6 py-12 text-center"
+      className="flex flex-col items-center gap-4 rounded-xl border border-white/8 bg-surface px-6 py-12 text-center"
     >
       {icon}
       <div className="space-y-2">
-        <h2 className="text-xl font-bold text-cream">{title}</h2>
+        <h2 className="text-xl font-semibold text-cream">{title}</h2>
         {children && <div className="max-w-md text-sm text-muted-foreground">{children}</div>}
       </div>
     </div>
@@ -260,7 +260,7 @@ export function PaymentResultPage({
       <div
         role="status"
         aria-label="Đang kiểm tra kết quả thanh toán"
-        className="h-64 animate-pulse rounded-2xl bg-white/5"
+        className="h-64 animate-pulse rounded-xl bg-white/5"
       />
     );
   } else if (!data) {
@@ -303,7 +303,7 @@ export function PaymentResultPage({
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
-      <h1 className="text-3xl font-extrabold text-cream">Kết quả thanh toán</h1>
+      <h1 className="text-3xl leading-tight font-medium text-cream">Kết quả thanh toán</h1>
       <BookingStepper current={2} />
       {content}
     </div>

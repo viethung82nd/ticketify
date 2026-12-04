@@ -68,7 +68,7 @@ export function PriceSummary({
           </Row>
         ))}
       </dl>
-      <dl className="space-y-2 border-t border-white/10 pt-4">
+      <dl className="space-y-2 border-t border-white/8 pt-4">
         {voucher && (
           <>
             <Row label="Tạm tính" testId="price-subtotal">
@@ -77,7 +77,7 @@ export function PriceSummary({
             <Row
               label={
                 <>
-                  Giảm giá <span className="font-semibold text-cream">{voucher.code}</span>
+                  Giảm giá <span className="font-medium text-cream">{voucher.code}</span>
                 </>
               }
               testId="price-discount"
@@ -90,9 +90,12 @@ export function PriceSummary({
             </Row>
           </>
         )}
-        <div className="flex justify-between pt-1 text-base font-bold text-cream">
+        <div className="flex items-baseline justify-between pt-1 text-sm font-medium text-cream">
           <dt>{totalLabel}</dt>
-          <dd className="text-brand tabular-nums" data-testid={totalTestId}>
+          <dd
+            className="text-2xl font-medium tracking-[-0.01em] text-cream tabular-nums"
+            data-testid={totalTestId}
+          >
             {vnd(total)}
           </dd>
         </div>

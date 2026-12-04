@@ -42,11 +42,11 @@ function Countdown({
   if (elapsed) return null;
   const urgent = remaining < 60_000;
   return (
-    <div className="flex items-center justify-between gap-4 rounded-2xl border border-brand/40 bg-brand/10 px-5 py-4">
+    <div className="flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-surface px-5 py-4">
       <div className="flex items-center gap-3">
-        <Clock className="size-6 text-brand" aria-hidden />
+        <Clock className="size-5 text-muted-foreground" strokeWidth={1.5} aria-hidden />
         <div>
-          <p className="font-semibold text-cream">Ghế đang được giữ cho bạn</p>
+          <p className="font-medium text-cream">Ghế đang được giữ cho bạn</p>
           <p className="text-sm text-muted-foreground">
             Hoàn tất thanh toán trước khi hết giờ (hạn {cinemaTime(booking.expiresAt)}).
           </p>
@@ -59,8 +59,8 @@ function Countdown({
         data-remaining-ms={remaining}
         className={
           urgent
-            ? 'text-3xl font-extrabold text-destructive tabular-nums'
-            : 'text-3xl font-extrabold text-brand tabular-nums'
+            ? 'text-3xl font-medium tracking-[-0.01em] text-destructive tabular-nums'
+            : 'text-3xl font-medium tracking-[-0.01em] text-cream tabular-nums'
         }
       >
         {formatCountdown(remaining)}
@@ -74,16 +74,16 @@ function ExpiredScreen({ booking }: { booking: Booking }) {
     <div
       role="alert"
       data-testid="booking-expired"
-      className="flex flex-col items-center gap-4 rounded-2xl border border-white/10 bg-surface px-6 py-12 text-center"
+      className="flex flex-col items-center gap-4 rounded-xl border border-white/8 bg-surface px-6 py-12 text-center"
     >
-      <TimerOff className="size-10 text-muted-foreground" aria-hidden />
+      <TimerOff className="size-8 text-muted-foreground" strokeWidth={1.5} aria-hidden />
       <div className="space-y-1">
-        <h2 className="text-xl font-bold text-cream">Đơn đã hết hạn</h2>
+        <h2 className="text-xl font-medium text-cream">Đơn đã hết hạn</h2>
         <p className="max-w-md text-sm text-muted-foreground">
           Thời gian giữ ghế của đơn {booking.code} đã kết thúc. Ghế sẽ được trả lại cho suất chiếu.
         </p>
       </div>
-      <Button asChild className="h-11 rounded-xl px-6 font-semibold">
+      <Button asChild className="h-11 px-6">
         <Link to={`/showtimes/${booking.showtimeId}/book`}>Chọn lại ghế</Link>
       </Button>
     </div>
@@ -102,7 +102,7 @@ function TicketPdfButton({ bookingId }: { bookingId: string }) {
   return (
     <div className="space-y-1.5">
       <Button
-        className="h-11 w-full rounded-xl font-semibold sm:w-auto sm:px-6"
+        className="h-11 w-full sm:w-auto sm:px-6"
         disabled={pdf.isPending}
         onClick={() => pdf.mutate(bookingId)}
       >
@@ -143,7 +143,7 @@ export function BookingDetailPage() {
         <div
           role="status"
           aria-label="Đang tải đơn"
-          className="h-80 animate-pulse rounded-2xl bg-white/5"
+          className="h-80 animate-pulse rounded-xl bg-white/5"
         />
       </div>
     );
@@ -172,10 +172,7 @@ export function BookingDetailPage() {
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
       <header className="space-y-1">
         <p className="text-sm text-muted-foreground">Mã đơn</p>
-        <h1
-          className="text-3xl font-extrabold tracking-wider text-cream"
-          data-testid="booking-code"
-        >
+        <h1 className="font-mono text-2xl font-medium text-cream" data-testid="booking-code">
           {booking.code}
         </h1>
       </header>
@@ -184,9 +181,9 @@ export function BookingDetailPage() {
       {shownSubtotal !== undefined && shownSubtotal !== booking.subtotal && (
         <p
           role="status"
-          className="flex gap-2 rounded-xl border border-brand/40 bg-brand/10 px-4 py-2.5 text-sm text-cream"
+          className="flex gap-2 rounded-xl border border-white/8 bg-surface px-4 py-3 text-sm text-cream"
         >
-          <Info className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+          <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
           Tạm tính máy chủ tính là {vnd(booking.subtotal)}, khác với {vnd(shownSubtotal)} hiển thị
           lúc chọn (giá combo hoặc giá vé vừa thay đổi). Đơn dùng giá của máy chủ.
         </p>
@@ -207,7 +204,7 @@ export function BookingDetailPage() {
       ) : (
         <p
           role="status"
-          className="flex items-center gap-2 rounded-2xl border border-white/10 bg-surface px-5 py-4 font-semibold text-cream"
+          className="flex items-center gap-2 rounded-xl border border-white/8 bg-surface px-5 py-4 font-medium text-cream"
         >
           <CircleCheck className="size-5 text-brand" aria-hidden />
           Trạng thái: {STATUS_LABELS[booking.status]}
@@ -219,16 +216,16 @@ export function BookingDetailPage() {
 
       <section
         aria-label="Chi tiết đơn"
-        className="space-y-5 rounded-2xl border border-white/10 bg-surface p-5"
+        className="relative space-y-5 rounded-xl border border-white/8 bg-surface p-5"
       >
         <div>
-          <h2 className="text-lg font-bold text-cream">{booking.movie.title}</h2>
+          <h2 className="text-lg font-medium text-cream">{booking.movie.title}</h2>
           <p className="text-sm text-muted-foreground">
             {cinemaTime(booking.showtime.startsAt)},{' '}
             {longDayLabel(cinemaDate(booking.showtime.startsAt))} · {booking.room.name}
           </p>
         </div>
-        <div className="border-t border-white/10 pt-4">
+        <div className="ticket-perforation pt-5">
           <PriceSummary
             lines={[
               ...booking.seats.map((seat) => ({
