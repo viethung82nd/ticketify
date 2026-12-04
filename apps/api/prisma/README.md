@@ -36,6 +36,8 @@
 | `payments_momo_request_id_check` | `payments` | `provider = 'MOMO' ⇒ provider_request_id IS NOT NULL` — a MoMo attempt is re-sent with its own requestId (`*_payment_provider_momo` migration) |
 | `payments_vnp_transaction_no_provider_check` | `payments` | `vnp_transaction_no IS NOT NULL ⇒ provider = 'VNPAY'` |
 | `sepay_transactions_transfer_check` | `sepay_transactions` | `transfer_type IN ('in', 'out') AND transfer_amount >= 0` (`*_payment_provider_sepay` migration) |
+| `reconciliation_batches_counts_check` | `reconciliation_batches` | every count >= 0, `line_count` = their sum, `period_from <= period_to` |
+| `reconciliation_lines_shape_check` | `reconciliation_lines` | `MISSING_IN_STATEMENT` ⇒ no `line_no` or `statement_amount`, has `payment_id` and `system_amount`; `MISSING_IN_SYSTEM` ⇒ has `line_no`, `statement_amount`, `provider_transaction_id`; other verdicts ⇒ all of these and `payment_id`, `system_amount` |
 | `sepay_transactions_settled_payment_check` | `sepay_transactions` | `outcome = 'SETTLED' ⇒ payment_id IS NOT NULL` |
 | `vouchers_code_format_check` | `vouchers` | `code ~ '^[A-Z0-9]{4,20}$'` — stored upper-case, so the plain unique index on `code` is case-insensitive in effect (`*_vouchers` migration) |
 | `vouchers_discount_check` | `vouchers` | `PERCENT` ⇒ `discount_value` 1–100 and `max_discount` NULL or > 0; `FIXED` ⇒ `discount_value` > 0 and `max_discount` NULL |

@@ -203,15 +203,16 @@ model User {
   createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  refreshTokens    RefreshToken[]
-  bookings         Booking[]
-  notifications    Notification[]
-  checkedInTickets Ticket[]             @relation("TicketCheckedInBy")
-  auditLogs        AuditLog[]
-  resolvedReviews  Booking[]            @relation("BookingReviewResolver")
-  voucherUsages    VoucherUsage[]
-  pointLedger      LoyaltyPointLedger[]
-  emailOtps        EmailOtp[]
+  reconciliationBatches ReconciliationBatch[]
+  refreshTokens         RefreshToken[]
+  bookings              Booking[]
+  notifications         Notification[]
+  checkedInTickets      Ticket[]              @relation("TicketCheckedInBy")
+  auditLogs             AuditLog[]
+  resolvedReviews       Booking[]             @relation("BookingReviewResolver")
+  voucherUsages         VoucherUsage[]
+  pointLedger           LoyaltyPointLedger[]
+  emailOtps             EmailOtp[]
 
   @@map("users")
 }
@@ -757,11 +758,14 @@ model Payment {
   responseCode          String?         @map("response_code")
   rawPayload            Json?           @map("raw_payload")
   processedAt           DateTime?       @map("processed_at") @db.Timestamptz(3)
+  /// First time a gateway statement line matched this payment exactly (UC-A09); never cleared.
+  reconciledAt          DateTime?       @map("reconciled_at") @db.Timestamptz(3)
   createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  booking           Booking            @relation(fields: [bookingId], references: [id])
-  sepayTransactions SepayTransaction[]
+  booking             Booking              @relation(fields: [bookingId], references: [id])
+  sepayTransactions   SepayTransaction[]
+  reconciliationLines ReconciliationLine[]
 
   @@unique([provider, providerTransactionId])
   @@index([bookingId])
@@ -883,4 +887,64 @@ model SepayTransaction {
   @@index([paymentId])
   @@index([outcome, receivedAt])
   @@map("sepay_transactions")
+}
+
+/// Verdict of one line of a reconciliation (UC-A09).
+enum ReconciliationLineStatus {
+  /// The statement and the payment agree (same gateway transaction id, same amount).
+  RECONCILED
+  /// The statement lists money the system has no received payment for.
+  MISSING_IN_SYSTEM
+  /// A payment the system recorded as received in the statement's period, absent from it.
+  MISSING_IN_STATEMENT
+  /// Same transaction id, different amount.
+  AMOUNT_MISMATCH
+
+  @@map("reconciliation_line_status")
+}
+
+/// One imported gateway statement (UC-A09). The same file can be imported only once (file_hash).
+model ReconciliationBatch {
+  id                      String          @id @default(uuid(7)) @db.Uuid
+  provider                PaymentProvider
+  /// SHA-256 of the provider and the normalized file content.
+  fileHash                String          @unique @map("file_hash")
+  fileName                String?         @map("file_name")
+  importedBy              String?         @map("imported_by") @db.Uuid
+  /// Earliest and latest paid_at of the statement's lines.
+  periodFrom              DateTime        @map("period_from") @db.Timestamptz(3)
+  periodTo                DateTime        @map("period_to") @db.Timestamptz(3)
+  lineCount               Int             @map("line_count")
+  reconciledCount         Int             @map("reconciled_count")
+  missingInSystemCount    Int             @map("missing_in_system_count")
+  missingInStatementCount Int             @map("missing_in_statement_count")
+  amountMismatchCount     Int             @map("amount_mismatch_count")
+  createdAt               DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  importer User?                @relation(fields: [importedBy], references: [id], onDelete: SetNull)
+  lines    ReconciliationLine[]
+
+  @@index([createdAt])
+  @@map("reconciliation_batches")
+}
+
+/// One verdict of a reconciliation: a statement line, or a payment the statement left out.
+model ReconciliationLine {
+  id                    String                   @id @default(uuid(7)) @db.Uuid
+  batchId               String                   @map("batch_id") @db.Uuid
+  status                ReconciliationLineStatus
+  /// 1-based line of the file (header excluded); null for MISSING_IN_STATEMENT.
+  lineNo                Int?                     @map("line_no")
+  providerTransactionId String?                  @map("provider_transaction_id")
+  statementAmount       Int?                     @map("statement_amount")
+  paidAt                DateTime?                @map("paid_at") @db.Timestamptz(3)
+  paymentId             String?                  @map("payment_id") @db.Uuid
+  systemAmount          Int?                     @map("system_amount")
+
+  batch   ReconciliationBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  payment Payment?            @relation(fields: [paymentId], references: [id])
+
+  @@index([batchId, status])
+  @@index([paymentId])
+  @@map("reconciliation_lines")
 }
