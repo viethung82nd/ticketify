@@ -1,9 +1,17 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiForbiddenResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import { type AdminShowtime, STAFF_AREA_ROLES, type StaffScope } from '@ticketify/shared';
+import {
+  type AdminShowtime,
+  type CheckInProgress,
+  Permission,
+  rolesWith,
+  STAFF_AREA_ROLES,
+  type StaffScope,
+} from '@ticketify/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AdminShowtimesQueryDto } from '../showtimes/dto/showtime.dto';
+import { BOOKING_ID as UUID_ID } from './pos.controller';
 import { StaffService } from './staff.service';
 
 /** The frame of the staff area (`/staff/*`, docs/STAFF_PLAN.md). */
@@ -32,5 +40,15 @@ export class StaffController {
     @Query() query: AdminShowtimesQueryDto,
   ): Promise<AdminShowtime[]> {
     return this.staff.showtimes(user, query.date);
+  }
+
+  @Get('showtimes/:id/check-in')
+  @Roles(...rolesWith(Permission.CHECK_IN))
+  @ApiOkResponse({ description: 'Valid tickets of the showtime and how many have gone in' })
+  checkInProgress(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_ID) id: string,
+  ): Promise<CheckInProgress> {
+    return this.staff.checkInProgress(user, id);
   }
 }

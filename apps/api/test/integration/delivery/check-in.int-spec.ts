@@ -39,6 +39,7 @@ describe('Check-in — POST /tickets/check-in (real Postgres + Redis)', () => {
   let fixtures: Fixtures;
   let staffToken: string;
   let staffId: string;
+  let staffName: string;
   let adminToken: string;
   let userToken: string;
   const clock = new FakeClock(NOW);
@@ -64,7 +65,9 @@ describe('Check-in — POST /tickets/check-in (real Postgres + Redis)', () => {
 
     staffToken = await accessTokenFor(app, db.prisma, Role.STAFF);
     adminToken = await accessTokenFor(app, db.prisma, Role.ADMIN);
-    staffId = (await db.prisma.user.findFirstOrThrow({ where: { role: Role.STAFF } })).id;
+    ({ id: staffId, fullName: staffName } = await db.prisma.user.findFirstOrThrow({
+      where: { role: Role.STAFF },
+    }));
     const user = await fixtures.user();
     userToken = app.get(AccessTokenIssuer).issue({ id: user.id, role: Role.USER }).token;
   });
@@ -178,6 +181,7 @@ describe('Check-in — POST /tickets/check-in (real Postgres + Redis)', () => {
         showtimeId: scene.showtime.id,
         bookingCode: scene.booking.code,
         checkedInAt: NOW,
+        checkedInByName: staffName,
       },
     });
     expect(await stored(ticket.code)).toEqual({

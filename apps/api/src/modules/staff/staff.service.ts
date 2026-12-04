@@ -1,6 +1,13 @@
-import { Injectable } from '@nestjs/common';
-import { type AdminShowtime, ShowtimeStatus, type StaffScope } from '@ticketify/shared';
-import { roomsInScope, type ScopedActor } from '../../common/room-scope';
+import { HttpStatus, Injectable } from '@nestjs/common';
+import {
+  type AdminShowtime,
+  type CheckInProgress,
+  ShowtimeErrorCode,
+  ShowtimeStatus,
+  type StaffScope,
+} from '@ticketify/shared';
+import { apiException } from '../../common/errors/api-error';
+import { assertRoomInScope, roomsInScope, type ScopedActor } from '../../common/room-scope';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { ShowtimesService } from '../showtimes/showtimes.service';
 
@@ -37,5 +44,26 @@ export class StaffService {
         showtime.status === ShowtimeStatus.SCHEDULED &&
         (ids === 'ALL' || ids.includes(showtime.room.id)),
     );
+  }
+
+  /** Tickets of one showtime gone in so far (UC-S05), for the door's progress bar. */
+  async checkInProgress(actor: ScopedActor, showtimeId: string): Promise<CheckInProgress> {
+    const showtime = await this.prisma.showtime.findUnique({
+      where: { id: showtimeId },
+      select: { roomId: true },
+    });
+    if (!showtime) {
+      throw apiException(
+        HttpStatus.NOT_FOUND,
+        ShowtimeErrorCode.SHOWTIME_NOT_FOUND,
+        'No such showtime',
+      );
+    }
+    await assertRoomInScope(this.prisma, actor, showtime.roomId);
+    const [counts] = await this.prisma.$queryRaw<{ tickets: number; checked_in: number }[]>`
+      SELECT count(*)::int AS tickets,
+             count(*) FILTER (WHERE status = 'CHECKED_IN')::int AS checked_in
+      FROM tickets WHERE showtime_id = ${showtimeId}::uuid AND status <> 'VOID'`;
+    return { tickets: counts!.tickets, checkedIn: counts!.checked_in };
   }
 }
