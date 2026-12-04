@@ -13,6 +13,8 @@ interface Props {
   onDate: (date: string) => void;
   selectedId: string | null;
   onSelect: (showtime: AdminShowtime) => void;
+  /** The door still needs a showtime that has started; the counter does not sell it. */
+  allowStarted?: boolean;
 }
 
 /** Seats still on sale: neither sold nor held (an expired hold counts until it is swept). */
@@ -23,7 +25,14 @@ const freeOf = (showtime: AdminShowtime) =>
  * Day chips and the day's showtimes in the staff's rooms, grouped by film, one button per start
  * time with the seats left. Past starts are shown but cannot be picked.
  */
-export function PosShowtimePicker({ today, date, onDate, selectedId, onSelect }: Props) {
+export function PosShowtimePicker({
+  today,
+  date,
+  onDate,
+  selectedId,
+  onSelect,
+  allowStarted = false,
+}: Props) {
   const { data, isPending, isError } = useStaffShowtimes(date);
   // When the list was opened: a start that passes meanwhile is refused by the hold anyway.
   const [now] = useState(Date.now);
@@ -77,7 +86,7 @@ export function PosShowtimePicker({ today, date, onDate, selectedId, onSelect }:
             <h3 className="mb-2 font-medium text-cream">{title}</h3>
             <div className="flex flex-wrap gap-2">
               {showtimes.map((showtime) => {
-                const started = Date.parse(showtime.startsAt) <= now;
+                const started = !allowStarted && Date.parse(showtime.startsAt) <= now;
                 const free = freeOf(showtime);
                 const selected = showtime.id === selectedId;
                 return (
