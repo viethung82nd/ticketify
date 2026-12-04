@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { BookingStepper } from '@/components/booking/booking-stepper';
 import { MovieCarousel } from '@/components/catalog/movie-carousel';
-import { type SectionAccent, SectionPanel } from '@/components/layout/section-panel';
+import { SectionPanel } from '@/components/layout/section-panel';
 import { useMovies } from '@/features/catalog/use-catalog';
 
 /** "Xem tất cả" link to the movie list on one status tab. */
@@ -11,9 +11,9 @@ function SeeAll({ status }: { status: MovieStatus }) {
   return (
     <Link
       to={`/movies?status=${status}`}
-      className="flex items-center gap-1 rounded-lg text-sm font-semibold text-brand underline-offset-4 hover:underline"
+      className="flex items-center gap-1 rounded-md text-sm font-medium text-cream underline-offset-4 transition-colors hover:text-brand"
     >
-      Xem tất cả <ArrowRight className="size-4" aria-hidden />
+      Xem tất cả <ArrowRight className="size-4 text-muted-foreground" aria-hidden />
     </Link>
   );
 }
@@ -24,25 +24,22 @@ function StatusCarousel({
   status,
   title,
   description,
-  accent,
   empty,
 }: {
   id: string;
   status: MovieStatus;
   title: string;
   description: string;
-  accent: SectionAccent;
   empty: string;
 }) {
   const { data, isPending, error, refetch } = useMovies({ status, pageSize: 12 });
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-10">
+    <div className="mx-auto max-w-7xl px-4 pt-16 sm:px-6">
       <SectionPanel
         id={id}
         title={title}
         description={description}
-        accent={accent}
         action={<SeeAll status={status} />}
       >
         <MovieCarousel
@@ -64,8 +61,7 @@ export function NowShowing() {
       id="dang-chieu"
       status={MovieStatus.NOW_SHOWING}
       title="Đang chiếu"
-      description="Phim đang chiếu tại rạp — đặt vé ngay hôm nay."
-      accent="brand"
+      description="Chọn phim để xem lịch chiếu và chọn ghế"
       empty="Hiện chưa có phim đang chiếu. Hãy quay lại sau nhé."
     />
   );
@@ -77,8 +73,7 @@ export function ComingSoon() {
       id="sap-chieu"
       status={MovieStatus.COMING_SOON}
       title="Sắp chiếu"
-      description="Phim sắp ra rạp — xem trước lịch khởi chiếu."
-      accent="rose"
+      description="Xem trước ngày khởi chiếu"
       empty="Chưa có phim nào sắp chiếu."
     />
   );
@@ -93,12 +88,11 @@ const FACTS = [
 
 export function HowItWorks() {
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-10">
+    <div className="mx-auto max-w-7xl px-4 pt-16 sm:px-6">
       <SectionPanel
         id="rap"
         title="Đặt vé trong 4 bước"
         description="Một rạp, nhiều phòng chiếu. Ghế được giữ cho bạn trong lúc thanh toán."
-        accent="emerald"
       >
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           <div className="space-y-6">
@@ -108,11 +102,13 @@ export function HowItWorks() {
               thanh toán qua VNPay và nhận vé có mã QR qua email.
             </p>
           </div>
-          <dl className="grid grid-cols-3 gap-3 rounded-xl border border-white/10 p-4 lg:grid-cols-1">
+          <dl className="grid gap-4 rounded-xl border border-white/8 p-5 sm:grid-cols-3 lg:grid-cols-1">
             {FACTS.map((fact) => (
-              <div key={fact.label} className="flex flex-col-reverse gap-0.5">
+              <div key={fact.label} className="flex flex-col-reverse gap-1">
                 <dt className="text-xs text-muted-foreground sm:text-sm">{fact.label}</dt>
-                <dd className="text-xl font-bold text-cream sm:text-2xl">{fact.value}</dd>
+                <dd className="text-xl font-medium text-cream tabular-nums sm:text-2xl">
+                  {fact.value}
+                </dd>
               </div>
             ))}
           </dl>
