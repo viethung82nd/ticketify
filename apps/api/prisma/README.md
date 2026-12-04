@@ -23,6 +23,9 @@
 | `products_stock_check` | `products` | `stock_quantity >= 0` (`*_combo_stock` migration, UC-A04; exercised in `booking/combo-stock.int-spec.ts`) |
 | `combo_items_quantity_check` | `combo_items` | `quantity > 0` |
 | `booking_stock_reservations_quantity_check` | `booking_stock_reservations` | `quantity > 0` |
+| `reviews_rating_check` | `reviews` | `rating BETWEEN 1 AND 5` (`*_movie_reviews` migration, UC-C06; exercised in `catalog/reviews.int-spec.ts`) |
+| `reviews_content_check` | `reviews` | `content IS NULL OR char_length(content) <= 2000` |
+| `movies_rating_check` | `movies` | `review_count >= 0 AND rating_total BETWEEN review_count AND 5 * review_count` |
 | `showtime_seats_seat_type_check` | `showtime_seats` | `seat_type IS NOT NULL`; the BEFORE INSERT trigger `showtime_seats_layout_snapshot` copies `type` and `couple_group` from `seats` when an insert leaves them out (`*_showtime_seat_layout_snapshot` migration, UC-A02) |
 | `showtime_seats_available_check` | `showtime_seats` | `AVAILABLE ⇒ booking_id IS NULL` |
 | `showtime_seats_held_check` | `showtime_seats` | `HELD ⇒ booking_id IS NOT NULL AND held_until IS NOT NULL` |
