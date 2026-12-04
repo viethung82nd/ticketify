@@ -30,11 +30,14 @@ export function daysInRange(from: string, to: string): number {
 /**
  * Filters of the admin booking list, newest first. `from`/`to` are cinema days and match the day
  * the booking was **created** (held), both included. `q` matches the booking code exactly (any
- * letter case) or the customer's email by substring.
+ * letter case), a payment's `txnRef` or gateway transaction id exactly (UC-A09), or the
+ * customer's email or phone by substring. `paymentStatus`: bookings with at least one payment
+ * attempt in that status (e.g. REFUND_REQUIRED, to find the refunds still owed).
  */
 export const adminBookingsQuerySchema = z
   .object({
     status: z.enum(BookingStatus).optional(),
+    paymentStatus: z.enum(PaymentStatus).optional(),
     q: z.string().trim().min(1).max(ADMIN_REPORT_LIMITS.searchMax).optional(),
     from: cinemaDateSchema.optional(),
     to: cinemaDateSchema.optional(),

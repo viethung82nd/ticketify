@@ -14,6 +14,7 @@ const ADMIN_NAV = [
   { to: '/admin/vouchers', label: 'Voucher' },
   { to: '/admin/review', label: 'Đơn cần xử lý' },
   { to: '/admin/reports', label: 'Báo cáo' },
+  { to: '/admin/reconciliation', label: 'Đối soát' },
   { to: '/admin/users', label: 'Người dùng' },
   { to: '/admin/reviews', label: 'Đánh giá phim' },
 ];

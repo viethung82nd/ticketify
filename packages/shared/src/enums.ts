@@ -177,3 +177,12 @@ export const LoyaltyReason = {
   ADJUST: 'ADJUST',
 } as const;
 export type LoyaltyReason = (typeof LoyaltyReason)[keyof typeof LoyaltyReason];
+
+/** Verdict of one line of a gateway statement reconciliation (UC-A09). */
+export const ReconciliationLineStatus = {
+  RECONCILED: 'RECONCILED',
+  MISSING_IN_SYSTEM: 'MISSING_IN_SYSTEM',
+  MISSING_IN_STATEMENT: 'MISSING_IN_STATEMENT',
+  AMOUNT_MISMATCH: 'AMOUNT_MISMATCH',
+} as const;
+export type ReconciliationLineStatus = ValueOf<typeof ReconciliationLineStatus>;

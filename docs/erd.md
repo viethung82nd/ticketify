@@ -46,6 +46,9 @@ erDiagram
     showtime_seats ||--o{ tickets : ""
     bookings ||--o{ payments : "attempts"
     payments |o--o{ sepay_transactions : "transfers naming it"
+    users |o--o{ reconciliation_batches : "imports"
+    reconciliation_batches ||--o{ reconciliation_lines : "verdicts"
+    payments |o--o{ reconciliation_lines : "checked by"
 
     vouchers ||--o{ voucher_usages : "used by"
     bookings ||--o| voucher_usages : "applies"
@@ -331,8 +334,37 @@ erDiagram
         text response_code "nullable"
         jsonb raw_payload "nullable"
         timestamptz processed_at "nullable"
+        timestamptz reconciled_at "nullable, first exact statement match, never cleared"
         timestamptz created_at
         timestamptz updated_at
+    }
+
+    reconciliation_batches {
+        uuid id PK
+        payment_provider provider
+        text file_hash UK "SHA-256 of provider + normalized CSV: one import per file"
+        text file_name "nullable"
+        uuid imported_by FK "nullable, SET NULL"
+        timestamptz period_from "first paid_at of the statement"
+        timestamptz period_to "last paid_at; CHECK period_from <= period_to"
+        int line_count "CHECK = sum of the four counts"
+        int reconciled_count
+        int missing_in_system_count
+        int missing_in_statement_count
+        int amount_mismatch_count
+        timestamptz created_at "index"
+    }
+
+    reconciliation_lines {
+        uuid id PK
+        uuid batch_id FK "index (batch_id, status), CASCADE"
+        reconciliation_line_status status "RECONCILED | MISSING_IN_SYSTEM | MISSING_IN_STATEMENT | AMOUNT_MISMATCH"
+        int line_no "nullable: null only for MISSING_IN_STATEMENT (CHECK)"
+        text provider_transaction_id "nullable"
+        int statement_amount "nullable: null only for MISSING_IN_STATEMENT (CHECK)"
+        timestamptz paid_at "nullable"
+        uuid payment_id FK "nullable only for MISSING_IN_SYSTEM (CHECK), index"
+        int system_amount "nullable"
     }
 
     sepay_transactions {
@@ -383,7 +415,7 @@ erDiagram
     audit_logs {
         uuid id PK
         uuid actor_id FK "nullable, the admin who acted"
-        text action "booking.review_resolved"
+        text action "booking.review_resolved | payment.refunded | user.role_changed | user.rooms_set | user.locked | user.unlocked"
         text entity_type "index (entity_type, entity_id, created_at)"
         text entity_id
         text note "nullable, required by the endpoint"

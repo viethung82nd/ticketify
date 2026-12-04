@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { ADMIN_REPORT_LIMITS, BookingStatus } from '@ticketify/shared';
+import { ADMIN_REPORT_LIMITS, BookingStatus, PaymentStatus } from '@ticketify/shared';
 import { Transform } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { blankToUndefined } from '../../../common/dto/transforms';
@@ -19,8 +19,18 @@ export class AdminBookingsQueryDto {
   status?: BookingStatus;
 
   @ApiPropertyOptional({
+    enum: PaymentStatus,
+    description: 'Bookings with at least one payment attempt in this status (UC-A09)',
+  })
+  @IsOptional()
+  @IsEnum(PaymentStatus)
+  paymentStatus?: PaymentStatus;
+
+  @ApiPropertyOptional({
     maxLength: ADMIN_REPORT_LIMITS.searchMax,
-    description: 'Booking code (exact, any case) or part of the customer email',
+    description:
+      'Booking code (exact, any case), txnRef or gateway transaction id (exact), or part of ' +
+      'the customer email or phone',
   })
   @IsOptional()
   @Transform(blankToUndefined)

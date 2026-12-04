@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { RateLimitService } from '../../common/rate-limit/rate-limit.service';
 import { RealtimeModule } from '../realtime/realtime.module';
+import { BookingExpiryService } from '../bookings/booking-expiry.service';
+import { AdminPaymentsController } from './admin-payments.controller';
+import { AdminPaymentsService } from './admin-payments.service';
 import { AdminReviewController } from './admin-review.controller';
 import { AdminReviewService } from './admin-review.service';
 import { MomoClient } from './momo/momo.client';
@@ -9,11 +12,14 @@ import { MomoPaymentsController } from './momo/momo-payments.controller';
 import { PaymentRateLimiter } from './payment-rate-limiter';
 import { PaymentService } from './payment.service';
 import { PaymentsController } from './payments.controller';
+import { ReconciliationController } from './reconciliation/reconciliation.controller';
+import { ReconciliationService } from './reconciliation/reconciliation.service';
 import { SepayConfig } from './sepay/sepay.config';
 import { SepayPaymentService } from './sepay/sepay-payment.service';
 import { SepayPaymentsController } from './sepay/sepay-payments.controller';
 import { TicketCodes } from './seat-settlement';
 import { VnpayService } from './vnpay/vnpay.service';
+import { VnpayQuerydrClient } from './vnpay/vnpay-querydr.client';
 
 /**
  * Online payments: VNPay (ROADMAP phase 3), MoMo (11/2026) and SePay bank transfer (11/2026) —
@@ -27,6 +33,8 @@ import { VnpayService } from './vnpay/vnpay.service';
     MomoPaymentsController,
     SepayPaymentsController,
     AdminReviewController,
+    AdminPaymentsController,
+    ReconciliationController,
   ],
   providers: [
     PaymentService,
@@ -39,6 +47,11 @@ import { VnpayService } from './vnpay/vnpay.service';
     PaymentRateLimiter,
     TicketCodes,
     AdminReviewService,
+    // UC-A09: an admin's recheck is the hold expiry run now, with the same gateway queries.
+    VnpayQuerydrClient,
+    BookingExpiryService,
+    AdminPaymentsService,
+    ReconciliationService,
   ],
   exports: [VnpayService],
 })
