@@ -59,8 +59,16 @@ export type SalesChannel = ValueOf<typeof SalesChannel>;
 export const ShowtimeStatus = { SCHEDULED: 'SCHEDULED', CANCELLED: 'CANCELLED' } as const;
 export type ShowtimeStatus = ValueOf<typeof ShowtimeStatus>;
 
-/** AVAILABLE ──hold──► HELD ──confirm──► SOLD; HELD ──release──► AVAILABLE */
-export const ShowtimeSeatStatus = { AVAILABLE: 'AVAILABLE', HELD: 'HELD', SOLD: 'SOLD' } as const;
+/**
+ * AVAILABLE ──hold──► HELD ──confirm──► SOLD; HELD ──release──► AVAILABLE;
+ * AVAILABLE ──staff incident──► BLOCKED ──reopen──► AVAILABLE (UC-S06).
+ */
+export const ShowtimeSeatStatus = {
+  AVAILABLE: 'AVAILABLE',
+  HELD: 'HELD',
+  SOLD: 'SOLD',
+  BLOCKED: 'BLOCKED',
+} as const;
 export type ShowtimeSeatStatus = ValueOf<typeof ShowtimeSeatStatus>;
 
 /** PENDING ──► CONFIRMED | NEEDS_REVIEW | EXPIRED */
@@ -92,8 +100,24 @@ export type PaymentStatus = ValueOf<typeof PaymentStatus>;
  * The gateway a payment attempt goes through (MoMo added 11/2026, SePay bank transfer 11/2026;
  * older rows are VNPAY).
  */
-export const PaymentProvider = { VNPAY: 'VNPAY', MOMO: 'MOMO', SEPAY: 'SEPAY' } as const;
+export const PaymentProvider = {
+  VNPAY: 'VNPAY',
+  MOMO: 'MOMO',
+  SEPAY: 'SEPAY',
+  /** Cash at the counter (UC-S01/S02). */
+  CASH: 'CASH',
+  /** Card or transfer on the counter terminal (UC-S01/S02). */
+  CARD_POS: 'CARD_POS',
+} as const;
 export type PaymentProvider = ValueOf<typeof PaymentProvider>;
+
+/** Who a counter ticket was sold to (UC-S04); online tickets are ADULT. */
+export const Audience = {
+  ADULT: 'ADULT',
+  STUDENT: 'STUDENT',
+  CHILD_SENIOR: 'CHILD_SENIOR',
+} as const;
+export type Audience = ValueOf<typeof Audience>;
 
 /** ISSUED ──► CHECKED_IN; ISSUED ──► VOID */
 export const TicketStatus = { ISSUED: 'ISSUED', CHECKED_IN: 'CHECKED_IN', VOID: 'VOID' } as const;

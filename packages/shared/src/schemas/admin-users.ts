@@ -17,6 +17,10 @@ export const Permission = {
   REVIEWS_MODERATE: 'reviews.moderate',
   /** Scanning tickets at the door; scoped roles only for their rooms. */
   CHECK_IN: 'tickets.check_in',
+  /** Selling tickets and snacks at the counter (UC-S01–S04); scoped roles only for their rooms. */
+  POS_SELL: 'pos.sell',
+  /** Taking a broken seat out of sale (UC-S06); scoped roles only for their rooms. */
+  SEAT_INCIDENT: 'seats.incident',
   /** Buying tickets for oneself (every signed-in user). */
   BOOK: 'bookings.book',
 } as const;
@@ -29,10 +33,15 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
   [Role.USER]: [Permission.BOOK],
   [Role.ADMIN]: ALL,
   /** Kept for compatibility: the door staff of before 12/2026, every room. */
-  [Role.STAFF]: [Permission.BOOK, Permission.CHECK_IN],
-  [Role.CINEMA_MANAGER]: [Permission.BOOK, Permission.CHECK_IN],
-  [Role.POS_STAFF]: [Permission.BOOK],
-  [Role.TICKET_CHECKER]: [Permission.BOOK, Permission.CHECK_IN],
+  [Role.STAFF]: [Permission.BOOK, Permission.CHECK_IN, Permission.SEAT_INCIDENT],
+  [Role.CINEMA_MANAGER]: [
+    Permission.BOOK,
+    Permission.CHECK_IN,
+    Permission.POS_SELL,
+    Permission.SEAT_INCIDENT,
+  ],
+  [Role.POS_STAFF]: [Permission.BOOK, Permission.POS_SELL],
+  [Role.TICKET_CHECKER]: [Permission.BOOK, Permission.CHECK_IN, Permission.SEAT_INCIDENT],
 };
 
 /** Roles that act only on the rooms of their scope (`staff_room_scopes`, D1). */
