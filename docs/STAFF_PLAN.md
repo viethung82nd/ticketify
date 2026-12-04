@@ -15,7 +15,7 @@ Lập ngày 05/12/2026. Chủ dự án giao Claude tự quyết; các quyết đ
 | S7 | Số ghế mỗi đơn quầy | Tối đa 10 (online vẫn 6) |
 | S8 | Ghế lẻ | Chỉ áp dụng ở quầy: cảnh báo, chốt được khi nhân viên ghi đè có lý do (`AuditLog`). Luồng online không đổi |
 | S9 | Bắp nước không kèm vé (UC-S02) | Bảng `concession_orders`, trừ thẳng `products.stock_quantity` trong cùng transaction |
-| S10 | Ghế hỏng (UC-S06) | `ShowtimeSeatStatus.BLOCKED` và bảng `seat_incidents`. Theo suất, hoặc cả phòng (mọi suất chưa kết thúc và `seats.is_active = false`). Khóa tất cả hoặc không ghế nào: có ghế HELD/SOLD thì `409` |
+| S10 | Ghế hỏng (UC-S06) | `ShowtimeSeatStatus.BLOCKED` và bảng `seat_incidents`. Theo suất, hoặc cả phòng (mọi suất chưa kết thúc, và suất tạo mới trong lúc sự cố còn mở được tạo sẵn ghế BLOCKED; không đụng `seats.is_active` nên mở lại là trả ghế về nguyên trạng). Khóa tất cả hoặc không ghế nào: có ghế HELD/SOLD thì `409` |
 | S11 | Check-in đã dùng | Trả giờ soát và tên nhân viên đã soát. Không lưu thiết bị |
 | S12 | In vé | Trang in khổ 80 mm bằng CSS `@media print` của trình duyệt. In lại ghi `AuditLog` |
 
@@ -26,5 +26,5 @@ Lập ngày 05/12/2026. Chủ dự án giao Claude tự quyết; các quyết đ
 - [x] M2 POS vé và giảm giá đối tượng (UC-S01, S04)
 - [x] M3 POS bắp nước, tra cứu và in vé (UC-S02, S03)
 - [x] M4 Check-in QR (UC-S05)
-- [ ] M5 Khóa ghế sự cố (UC-S06)
+- [x] M5 Khóa ghế sự cố (UC-S06)
 - [ ] M6 Kiểm thử tích hợp, seed tài khoản nhân viên, tài liệu

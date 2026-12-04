@@ -3,13 +3,17 @@ import {
   type CheckedTicket,
   type CheckInResponse,
   CheckInResult,
+  can,
+  Permission,
 } from '@ticketify/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Camera, CameraOff, CircleCheck, CircleX, ScanLine, X } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { PosShowtimePicker } from '@/components/staff/pos-showtime-picker';
+import { SeatIncidentPanel } from '@/components/staff/seat-incident-panel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAuthStore } from '@/features/auth/auth-store';
 import { useCheckInProgress } from '@/features/staff/staff-api';
 import { checkInFailureMessage } from '@/features/tickets/check-in-errors';
 import { checkInTicket } from '@/features/tickets/tickets-api';
@@ -143,6 +147,12 @@ export function StaffCheckInPage() {
   const [busy, setBusy] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const showtimeId = showtime?.id;
+  const mayBlock = can(
+    useAuthStore((state) => state.user?.role),
+    Permission.SEAT_INCIDENT,
+  );
+  const [view, setView] = useState<'scan' | 'seats'>('scan');
+  const seatsView = view === 'seats' && showtime !== null && mayBlock;
 
   const submit = useCallback(
     async (body: { token?: string; code?: string }) => {
@@ -211,80 +221,111 @@ export function StaffCheckInPage() {
             </p>
           )}
           {showtime && <Progress showtimeId={showtime.id} />}
-        </div>
-
-        <form onSubmit={submitTyped} className="flex gap-2">
-          <Input
-            ref={field}
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            placeholder="Quét QR hoặc nhập mã vé / mã đơn"
-            aria-label="Mã vé hoặc mã đơn"
-            autoFocus
-            autoComplete="off"
-            spellCheck={false}
-            className="h-14 font-mono text-lg uppercase placeholder:font-sans placeholder:normal-case"
-          />
-          <Button
-            type="submit"
-            disabled={busy || code.trim() === ''}
-            className="h-14 rounded-xl px-6 text-base"
-          >
-            <ScanLine className="size-5" aria-hidden />
-            Soát
-          </Button>
-        </form>
-
-        {failure && (
-          <p
-            role="alert"
-            className="rounded-2xl border-2 border-destructive bg-destructive/15 p-4 text-cream"
-          >
-            {failure}
-          </p>
-        )}
-        {response && <Verdict response={response} />}
-
-        <div className="space-y-3 rounded-2xl border border-white/8 bg-surface p-4">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">Không có máy quét? Dùng camera.</p>
-            {phase === 'scanning' ? (
-              <Button variant="outline" className="rounded-xl" onClick={stop}>
-                <CameraOff className="size-4" aria-hidden />
-                Tắt camera
-              </Button>
-            ) : (
-              <Button
-                variant="outline"
-                className="rounded-xl"
-                onClick={start}
-                disabled={phase === 'unsupported' || phase === 'starting'}
-              >
-                <Camera className="size-4" aria-hidden />
-                {phase === 'starting' ? 'Đang mở…' : 'Mở camera'}
-              </Button>
-            )}
-          </div>
-          {phase === 'unsupported' && (
-            <p className="text-sm text-muted-foreground">
-              Trình duyệt này không giải mã được QR. Hãy dùng Chrome hoặc Edge, hoặc nhập mã.
-            </p>
+          {showtime && mayBlock && (
+            <div role="group" aria-label="Việc ở cửa" className="flex rounded-xl bg-sunken p-1">
+              {(
+                [
+                  ['scan', 'Soát vé'],
+                  ['seats', 'Ghế hỏng'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={view === id}
+                  onClick={() => setView(id)}
+                  className={cn(
+                    'h-9 flex-1 rounded-lg text-sm font-medium',
+                    view === id ? 'bg-brand text-brand-foreground' : 'text-muted-foreground',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           )}
-          {scanError && <p className="text-sm text-destructive">{scanError}</p>}
-          <div
-            className={
-              phase === 'scanning' ? 'overflow-hidden rounded-xl border border-brand/40' : 'hidden'
-            }
-          >
-            <video
-              ref={attachVideo}
-              muted
-              playsInline
-              aria-label="Hình ảnh từ camera để quét mã QR"
-              className="aspect-video w-full bg-black object-cover"
-            />
-          </div>
         </div>
+
+        {seatsView ? (
+          <SeatIncidentPanel key={showtime.id} showtime={showtime} />
+        ) : (
+          <>
+            <form onSubmit={submitTyped} className="flex gap-2">
+              <Input
+                ref={field}
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                placeholder="Quét QR hoặc nhập mã vé / mã đơn"
+                aria-label="Mã vé hoặc mã đơn"
+                autoFocus
+                autoComplete="off"
+                spellCheck={false}
+                className="h-14 font-mono text-lg uppercase placeholder:font-sans placeholder:normal-case"
+              />
+              <Button
+                type="submit"
+                disabled={busy || code.trim() === ''}
+                className="h-14 rounded-xl px-6 text-base"
+              >
+                <ScanLine className="size-5" aria-hidden />
+                Soát
+              </Button>
+            </form>
+
+            {failure && (
+              <p
+                role="alert"
+                className="rounded-2xl border-2 border-destructive bg-destructive/15 p-4 text-cream"
+              >
+                {failure}
+              </p>
+            )}
+            {response && <Verdict response={response} />}
+
+            <div className="space-y-3 rounded-2xl border border-white/8 bg-surface p-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm text-muted-foreground">Không có máy quét? Dùng camera.</p>
+                {phase === 'scanning' ? (
+                  <Button variant="outline" className="rounded-xl" onClick={stop}>
+                    <CameraOff className="size-4" aria-hidden />
+                    Tắt camera
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    className="rounded-xl"
+                    onClick={start}
+                    disabled={phase === 'unsupported' || phase === 'starting'}
+                  >
+                    <Camera className="size-4" aria-hidden />
+                    {phase === 'starting' ? 'Đang mở…' : 'Mở camera'}
+                  </Button>
+                )}
+              </div>
+              {phase === 'unsupported' && (
+                <p className="text-sm text-muted-foreground">
+                  Trình duyệt này không giải mã được QR. Hãy dùng Chrome hoặc Edge, hoặc nhập mã.
+                </p>
+              )}
+              {scanError && <p className="text-sm text-destructive">{scanError}</p>}
+              <div
+                className={
+                  phase === 'scanning'
+                    ? 'overflow-hidden rounded-xl border border-brand/40'
+                    : 'hidden'
+                }
+              >
+                <video
+                  ref={attachVideo}
+                  muted
+                  playsInline
+                  aria-label="Hình ảnh từ camera để quét mã QR"
+                  className="aspect-video w-full bg-black object-cover"
+                />
+              </div>
+            </div>
+          </>
+        )}
       </section>
     </div>
   );
