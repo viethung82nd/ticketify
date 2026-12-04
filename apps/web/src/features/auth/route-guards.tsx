@@ -2,6 +2,7 @@ import type { Role } from '@ticketify/shared';
 import { Loader2 } from 'lucide-react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { useAuthStore } from './auth-store';
+import { homePathFor } from './home-path';
 
 /** Router state carried to /login so the user returns where they were. */
 export interface FromState {
@@ -38,12 +39,13 @@ export function RequireAuth({ roles }: { roles?: Role[] }) {
 /** Layout route for /login and /register: signed-in users are sent back where they came from. */
 export function GuestOnly() {
   const status = useAuthStore((state) => state.status);
+  const role = useAuthStore((state) => state.user?.role);
   const location = useLocation();
 
   if (status === 'idle' || status === 'loading') return <SessionPending />;
   if (status === 'authenticated') {
     const from = (location.state as FromState | null)?.from;
-    return <Navigate to={from ?? '/'} replace />;
+    return <Navigate to={from ?? homePathFor(role)} replace />;
   }
   return <Outlet />;
 }

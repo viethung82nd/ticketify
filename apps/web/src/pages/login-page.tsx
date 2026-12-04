@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { login } from '@/features/auth/auth-api';
+import { homePathFor } from '@/features/auth/home-path';
 import { AuthCard, FormAlert } from '@/features/auth/auth-card';
 import { authErrorMessage } from '@/features/auth/auth-errors';
 import type { FromState } from '@/features/auth/route-guards';
@@ -17,7 +18,8 @@ export function LoginPage() {
   usePageTitle('Đăng nhập');
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as FromState | null)?.from ?? '/';
+  const requested = (location.state as FromState | null)?.from;
+  const from = requested ?? '/';
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
@@ -28,8 +30,8 @@ export function LoginPage() {
   const onSubmit = async (values: LoginRequest) => {
     setFormError(null);
     try {
-      await login(values);
-      await navigate(from, { replace: true });
+      const session = await login(values);
+      await navigate(requested ?? homePathFor(session.user.role), { replace: true });
     } catch (error) {
       setFormError(authErrorMessage(error));
     }

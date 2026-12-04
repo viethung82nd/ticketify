@@ -1,4 +1,4 @@
-import { AUTH_LIMITS, AuthErrorCode } from '@ticketify/shared';
+import { AUTH_LIMITS, AuthErrorCode, type AuthSession, Role } from '@ticketify/shared';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -20,6 +20,7 @@ function renderAt(path: '/login' | '/register', from?: string) {
       { path: '/register', element: <RegisterPage /> },
       { path: '/', element: <p>Trang chủ</p> },
       { path: '/me/bookings', element: <p>Vé của tôi</p> },
+      { path: '/admin/dashboard', element: <p>Quản trị</p> },
     ],
     { initialEntries: [{ pathname: path, state: from ? { from } : null }] },
   );
@@ -69,6 +70,21 @@ describe('Login form', () => {
     expect(await screen.findByText('Vé của tôi')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/me/bookings');
     expect(loginMock).toHaveBeenCalledWith(expect.objectContaining({ password: 'mat-khau-dai' }));
+  });
+
+  it.each([
+    [Role.ADMIN, '/admin/dashboard'],
+    [Role.USER, '/'],
+  ])('valid, no page to return to: a %s lands on %s', async (role, path) => {
+    loginMock.mockResolvedValue({ user: { role } } as AuthSession);
+    const { router, user } = renderAt('/login');
+
+    await user.type(field('Email'), 'an@example.com');
+    await user.type(field('Mật khẩu'), 'mat-khau-dai');
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    await screen.findByText(path === '/' ? 'Trang chủ' : 'Quản trị');
+    expect(router.state.location.pathname).toBe(path);
   });
 
   it.each([
