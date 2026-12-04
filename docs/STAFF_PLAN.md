@@ -27,4 +27,10 @@ Lập ngày 05/12/2026. Chủ dự án giao Claude tự quyết; các quyết đ
 - [x] M3 POS bắp nước, tra cứu và in vé (UC-S02, S03)
 - [x] M4 Check-in QR (UC-S05)
 - [x] M5 Khóa ghế sự cố (UC-S06)
-- [ ] M6 Kiểm thử tích hợp, seed tài khoản nhân viên, tài liệu
+- [x] M6 Kiểm thử tích hợp, seed tài khoản nhân viên, tài liệu
+
+## Còn thiếu
+
+- Bộ chọn suất ở quầy đếm "còn N" vẫn tính cả ghế BLOCKED là ghế trống.
+- Tiến độ soát vé cập nhật bằng polling 5 giây, chưa qua realtime.
+- Bán bắp nước không gắn với phòng nên không lọc theo phạm vi phòng của nhân viên.

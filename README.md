@@ -44,7 +44,7 @@ pnpm --filter @ticketify/api dev:worker   # worker BullMQ: hết hạn giữ gh�
 | http://localhost:8025 | Mailpit (hộp thư dev) |
 | http://localhost:9001 | RustFS console (đăng nhập bằng `S3_ACCESS_KEY` / `S3_SECRET_KEY`) |
 
-Tài khoản seed: `admin@ticketify.local`, `staff@ticketify.local`, `user@ticketify.local`, mật khẩu lấy từ `SEED_*_PASSWORD` trong `.env` (chỉ dùng cho dev).
+Tài khoản seed: `admin@ticketify.local`, `staff@ticketify.local`, `user@ticketify.local`, mật khẩu lấy từ `SEED_*_PASSWORD` trong `.env` (chỉ dùng cho dev). Khu nhân viên rạp `/staff` (bán vé và bắp nước tại quầy, in vé, soát vé, khóa ghế hỏng; xem `docs/STAFF_PLAN.md`) có thêm `quay@ticketify.local` (thu ngân) và `soatve@ticketify.local` (soát vé), dùng `SEED_STAFF_PASSWORD`, trực cả 3 phòng.
 
 Seed có 20 phim hư cấu (tên, nội dung và ảnh đều tự tạo) đủ ba trạng thái, kèm poster và ảnh nền vẽ bằng `apps/api/scripts/render-seed-images.ts` (ảnh JPEG đã commit trong `apps/api/prisma/seed/images/`). Seed chỉ tải ảnh lên RustFS cho phim **chưa có** ảnh, nên không ghi đè ảnh admin đã tải; thiếu biến `S3_*` hoặc RustFS chưa chạy thì seed bỏ qua phần ảnh và báo một dòng.
 
