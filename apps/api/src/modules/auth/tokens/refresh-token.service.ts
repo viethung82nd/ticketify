@@ -16,12 +16,14 @@ export interface IssuedRefreshToken {
 type RejectionCode =
   | typeof AuthErrorCode.REFRESH_TOKEN_INVALID
   | typeof AuthErrorCode.REFRESH_TOKEN_EXPIRED
-  | typeof AuthErrorCode.REFRESH_TOKEN_REUSED;
+  | typeof AuthErrorCode.REFRESH_TOKEN_REUSED
+  | typeof AuthErrorCode.ACCOUNT_LOCKED;
 
 const REJECTION_MESSAGES: Record<RejectionCode, string> = {
   REFRESH_TOKEN_INVALID: 'Refresh token is invalid',
   REFRESH_TOKEN_EXPIRED: 'Refresh token expired',
   REFRESH_TOKEN_REUSED: 'Refresh token was already used; all sessions have been revoked',
+  ACCOUNT_LOCKED: 'This account is locked',
 };
 
 /** Thrown inside the rotation transaction so Prisma rolls it back. */
@@ -86,6 +88,8 @@ export class RefreshTokenService {
         if (current.expiresAt.getTime() <= now.getTime()) {
           throw new RefreshRejection(AuthErrorCode.REFRESH_TOKEN_EXPIRED);
         }
+        // UC-A08: locking revokes the tokens too; this also covers a token issued in between.
+        if (current.user.lockedAt) throw new RefreshRejection(AuthErrorCode.ACCOUNT_LOCKED);
 
         const { token, data } = this.newToken();
         const next = await tx.refreshToken.create({ data: { ...data, userId: current.userId } });

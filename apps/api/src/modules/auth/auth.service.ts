@@ -81,6 +81,14 @@ export class AuthService {
     if (!(await this.hasher.matches(user.passwordHash, dto.password))) {
       throw invalidCredentials();
     }
+    // UC-A08: only told after the right password, so a lock reveals nothing to a guesser.
+    if (user.lockedAt) {
+      throw apiException(
+        HttpStatus.FORBIDDEN,
+        AuthErrorCode.ACCOUNT_LOCKED,
+        'This account is locked',
+      );
+    }
 
     await this.rateLimiter.resetEmail(dto.email);
     const refresh = await this.refreshTokens.issue(user.id);

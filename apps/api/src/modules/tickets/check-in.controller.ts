@@ -7,7 +7,7 @@ import {
   ApiTags,
   ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
-import { type CheckInResponse, Role } from '@ticketify/shared';
+import { type CheckInResponse, Permission, rolesWith } from '@ticketify/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { validationFailed } from '../../common/errors/api-error';
@@ -24,7 +24,7 @@ import { CheckInDto } from './dto/check-in.dto';
  */
 @ApiTags('tickets')
 @ApiBearerAuth()
-@Roles(Role.STAFF, Role.TICKET_CHECKER, Role.ADMIN)
+@Roles(...rolesWith(Permission.CHECK_IN))
 @Controller('tickets')
 export class CheckInController {
   constructor(private readonly checkIn: CheckInService) {}
@@ -57,6 +57,7 @@ export class CheckInController {
       code: dto.code,
       showtimeId: dto.showtimeId,
       staffId: staff.id,
+      staffRole: staff.role,
     });
   }
 }
