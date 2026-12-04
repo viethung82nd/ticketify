@@ -15,6 +15,7 @@ import {
   type VoucherUseOnConfirm,
 } from '../vouchers/voucher-usages';
 import { consumeStock, releaseStock } from '../combos/combo-stock';
+import { awardPoints } from '../users/loyalty';
 import { readVnpayReport } from './vnpay/vnpay-ipn';
 
 type Tx = Prisma.TransactionClient;
@@ -422,6 +423,8 @@ async function confirmBooking(
   const voucherUse = await consumeVoucherUse(tx, booking.id, now);
   // Its combo stock is spent too (UC-A04); units an expiry gave back are taken again.
   await consumeStock(tx, booking.id, now);
+  // UC-C02: points and tier, once per booking whatever replays the confirmation.
+  await awardPoints(tx, booking.id, now);
 
   // No skipDuplicates: ON CONFLICT DO NOTHING would also swallow a violation of the partial
   // unique index on (showtime_id, seat_id) and confirm a booking with a ticket missing.

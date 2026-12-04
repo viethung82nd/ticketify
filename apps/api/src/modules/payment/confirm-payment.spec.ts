@@ -306,6 +306,7 @@ describe('confirmPayment — branch A (PENDING, seats still HELD)', () => {
       'UPDATE bookings',
       'UPDATE voucher_usages',
       'UPDATE booking_stock_reservations',
+      'INSERT loyalty_point_ledger',
       'INSERT tickets',
       'INSERT outbox_events',
     ]);
@@ -558,6 +559,7 @@ describe('confirmPayment — branch B (EXPIRED booking)', () => {
       'UPDATE bookings',
       'UPDATE voucher_usages',
       'UPDATE booking_stock_reservations',
+      'INSERT loyalty_point_ledger',
       'INSERT tickets',
       'INSERT outbox_events',
     ]);

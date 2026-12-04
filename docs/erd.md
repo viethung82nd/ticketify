@@ -22,6 +22,8 @@ erDiagram
     movies ||--o{ movie_genres : ""
     genres ||--o{ movie_genres : ""
     movies ||--o{ showtimes : "screened in"
+    movies ||--o{ reviews : "reviewed in"
+    users ||--o{ reviews : "writes"
     rooms ||--o{ seats : "contains"
     users ||--o{ staff_room_scopes : "may act in"
     rooms ||--o{ staff_room_scopes : ""
@@ -48,6 +50,9 @@ erDiagram
     vouchers ||--o{ voucher_usages : "used by"
     bookings ||--o| voucher_usages : "applies"
     users ||--o{ voucher_usages : "uses"
+    users ||--o{ loyalty_point_ledger : "points"
+    bookings |o--o{ loyalty_point_ledger : "earned by"
+    users ||--o{ email_otps : "email change"
 
     users {
         uuid id PK
@@ -58,6 +63,10 @@ erDiagram
         role role "USER | ADMIN | STAFF | CINEMA_MANAGER | POS_STAFF | TICKET_CHECKER"
         timestamptz locked_at "nullable; set = no sign-in, no refresh"
         text locked_reason "nullable, CHECK set with locked_at"
+        date date_of_birth "nullable"
+        member_tier tier "MEMBER | VIP | VVIP, never down"
+        int lifetime_spend "CHECK >= 0"
+        int points_balance "CHECK >= 0"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -65,6 +74,27 @@ erDiagram
     staff_room_scopes {
         uuid user_id PK,FK
         uuid room_id PK,FK
+        timestamptz created_at
+    }
+
+    loyalty_point_ledger {
+        uuid id PK
+        uuid user_id FK
+        int delta "CHECK <> 0"
+        loyalty_reason reason "EARN | REDEEM | REFUND | EXPIRE | ADJUST"
+        uuid booking_id FK "nullable; one EARN per booking (partial UK)"
+        timestamptz expires_at "nullable"
+        timestamptz created_at
+    }
+
+    email_otps {
+        uuid id PK
+        uuid user_id FK
+        text new_email
+        text code_hash "sha256(id:code)"
+        int attempts "CHECK >= 0"
+        timestamptz expires_at
+        timestamptz consumed_at "nullable"
         timestamptz created_at
     }
 
@@ -96,6 +126,19 @@ erDiagram
         text subtitle "nullable"
         text trailer_url "nullable, https YouTube or Vimeo"
         movie_status status "COMING_SOON | NOW_SHOWING | ENDED"
+        timestamptz created_at
+        int review_count "VISIBLE reviews; CHECK movies_rating_check"
+        int rating_total "sum of their ratings; average = total / count"
+        timestamptz updated_at
+    }
+
+    reviews {
+        uuid id PK
+        uuid user_id FK "UK (user_id, movie_id)"
+        uuid movie_id FK
+        int rating "CHECK 1–5"
+        text content "nullable, <= 2000 chars"
+        review_status status "VISIBLE | PENDING | HIDDEN"
         timestamptz created_at
         timestamptz updated_at
     }

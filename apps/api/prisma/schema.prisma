@@ -184,31 +184,98 @@ enum VoucherUsageStatus {
 // ───────────────────────────── Users & auth ─────────────────────────────
 
 model User {
-  id           String    @id @default(uuid(7)) @db.Uuid
+  id            String     @id @default(uuid(7)) @db.Uuid
   /// Stored lower-cased by the application.
-  email        String    @unique
+  email         String     @unique
   /// argon2id hash.
-  passwordHash String    @map("password_hash")
-  fullName     String    @map("full_name")
-  phone        String?
-  role         Role      @default(USER)
+  passwordHash  String     @map("password_hash")
+  fullName      String     @map("full_name")
+  phone         String?
+  role          Role       @default(USER)
+  /// UC-C02. Cinema calendar date.
+  dateOfBirth   DateTime?  @map("date_of_birth") @db.Date
+  /// Never goes down (GREATEST over the enum order). CHECK users_loyalty_check.
+  tier          MemberTier @default(MEMBER)
+  /// VND paid over all confirmed bookings; decides the tier.
+  lifetimeSpend Int        @default(0) @map("lifetime_spend")
+  /// Sum of the ledger; CHECK >= 0.
+  pointsBalance Int        @default(0) @map("points_balance")
   /// UC-A08: set = cannot sign in or refresh. CHECK users_lock_check (reason with every lock).
-  lockedAt     DateTime? @map("locked_at") @db.Timestamptz(3)
-  lockedReason String?   @map("locked_reason")
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lockedAt      DateTime?  @map("locked_at") @db.Timestamptz(3)
+  lockedReason  String?    @map("locked_reason")
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   refreshTokens    RefreshToken[]
   bookings         Booking[]
   notifications    Notification[]
-  checkedInTickets Ticket[]       @relation("TicketCheckedInBy")
+  checkedInTickets Ticket[]             @relation("TicketCheckedInBy")
   auditLogs        AuditLog[]
-  resolvedReviews  Booking[]      @relation("BookingReviewResolver")
+  resolvedReviews  Booking[]            @relation("BookingReviewResolver")
   voucherUsages    VoucherUsage[]
+  pointLedger      LoyaltyPointLedger[]
+  emailOtps        EmailOtp[]
+
+  reviews Review[]
 
   roomScopes StaffRoomScope[]
 
   @@map("users")
+}
+
+enum MemberTier {
+  MEMBER
+  VIP
+  VVIP
+
+  @@map("member_tier")
+}
+
+enum LoyaltyReason {
+  EARN
+  REDEEM
+  REFUND
+  EXPIRE
+  ADJUST
+
+  @@map("loyalty_reason")
+}
+
+/// One change of a user's points (UC-C02). One EARN per booking (partial unique index
+/// loyalty_point_ledger_one_earn_per_booking); CHECK delta <> 0.
+model LoyaltyPointLedger {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  delta     Int
+  reason    LoyaltyReason
+  bookingId String?       @map("booking_id") @db.Uuid
+  /// When the points of an EARN row lapse (not enforced yet: the expiry job was cut).
+  expiresAt DateTime?     @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([bookingId])
+  @@map("loyalty_point_ledger")
+}
+
+/// A code mailed to the new address of an email change (UC-C02, D3); only its hash is kept.
+model EmailOtp {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  newEmail   String    @map("new_email")
+  codeHash   String    @map("code_hash")
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("email_otps")
 }
 
 /// Refresh token rotation: each use issues a new token and links the old one via replacedBy.
@@ -265,6 +332,11 @@ model Movie {
 
   genres    MovieGenre[]
   showtimes Showtime[]
+
+  /// UC-C06: VISIBLE reviews only; average = rating_total / review_count. CHECK movies_rating_check.
+  reviewCount Int      @default(0) @map("review_count")
+  ratingTotal Int      @default(0) @map("rating_total")
+  reviews     Review[]
 
   @@map("movies")
 }
@@ -554,6 +626,8 @@ model Booking {
   voucherUsage      VoucherUsage?
   stockReservations BookingStockReservation[]
 
+  pointLedger LoyaltyPointLedger[]
+
   @@unique([userId, idempotencyKey])
   @@index([status, holdUntil])
   @@index([showtimeId])
@@ -837,4 +911,32 @@ model StaffRoomScope {
   @@id([userId, roomId])
   @@index([roomId])
   @@map("staff_room_scopes")
+}
+
+enum ReviewStatus {
+  VISIBLE
+  PENDING
+  HIDDEN
+
+  @@map("review_status")
+}
+
+/// One review per user per movie (UC-C06, D5). CHECK rating 1–5, content <= 2000 chars.
+model Review {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  movieId   String       @map("movie_id") @db.Uuid
+  rating    Int
+  content   String?
+  status    ReviewStatus @default(VISIBLE)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, movieId])
+  @@index([movieId, status, createdAt])
+  @@index([status, createdAt])
+  @@map("reviews")
 }
