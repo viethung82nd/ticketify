@@ -6,6 +6,7 @@ export * from './schemas/movie.js';
 export * from './schemas/room.js';
 export * from './schemas/pricing.js';
 export * from './schemas/price-rule.js';
+export * from './schemas/review.js';
 export * from './schemas/profile.js';
 export * from './seat-layout.js';
 export * from './schemas/showtime.js';
