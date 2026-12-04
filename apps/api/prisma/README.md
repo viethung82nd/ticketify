@@ -23,6 +23,10 @@
 | `products_stock_check` | `products` | `stock_quantity >= 0` (`*_combo_stock` migration, UC-A04; exercised in `booking/combo-stock.int-spec.ts`) |
 | `combo_items_quantity_check` | `combo_items` | `quantity > 0` |
 | `booking_stock_reservations_quantity_check` | `booking_stock_reservations` | `quantity > 0` |
+| `users_loyalty_check` | `users` | `points_balance >= 0 AND lifetime_spend >= 0` (`*_profile_loyalty` migration, UC-C02; exercised in `users/profile-loyalty.int-spec.ts`) |
+| `loyalty_point_ledger_delta_check` | `loyalty_point_ledger` | `delta <> 0` |
+| `email_otps_attempts_check` | `email_otps` | `attempts >= 0` |
+| `loyalty_point_ledger_one_earn_per_booking` | `loyalty_point_ledger` | `UNIQUE (booking_id) WHERE reason = 'EARN'`: a payment confirmed twice earns once (`INSERT … ON CONFLICT DO NOTHING`) |
 | `showtime_seats_seat_type_check` | `showtime_seats` | `seat_type IS NOT NULL`; the BEFORE INSERT trigger `showtime_seats_layout_snapshot` copies `type` and `couple_group` from `seats` when an insert leaves them out (`*_showtime_seat_layout_snapshot` migration, UC-A02) |
 | `showtime_seats_available_check` | `showtime_seats` | `AVAILABLE ⇒ booking_id IS NULL` |
 | `showtime_seats_held_check` | `showtime_seats` | `HELD ⇒ booking_id IS NOT NULL AND held_until IS NOT NULL` |
@@ -65,7 +69,7 @@ Both are empty. Adding unrelated indexes to `tickets`, `payments` and `showtimes
 ## Rules
 
 1. **Never use `prisma db push`** against a real database: it skips migration files, so none of the constraints above would exist.
-2. **Do not enable the `partialIndexes` preview feature** without also declaring the two partial unique indexes in `schema.prisma` with exactly the same names and predicates; otherwise Prisma will start diffing them and generate `DROP INDEX`.
+2. **Do not enable the `partialIndexes` preview feature** without also declaring the partial unique indexes in `schema.prisma` with exactly the same names and predicates; otherwise Prisma will start diffing them and generate `DROP INDEX`.
 3. Changing one of these constraints = a **new** hand-written migration (`prisma migrate dev --create-only --name <name>`, then write SQL). Never edit an applied migration.
 4. After any schema change, run the two drift commands above; the CI integration tests also fail if a constraint disappears.
 5. `prisma db pull` does not round-trip these constraints; do not regenerate the schema from the database.
