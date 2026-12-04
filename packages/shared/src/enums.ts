@@ -151,3 +151,21 @@ export const StockReservationStatus = {
   RELEASED: 'RELEASED',
 } as const;
 export type StockReservationStatus = ValueOf<typeof StockReservationStatus>;
+
+/** Member tier (UC-C02); the order is the rank and a tier never goes down. */
+export const MemberTier = {
+  MEMBER: 'MEMBER',
+  VIP: 'VIP',
+  VVIP: 'VVIP',
+} as const;
+export type MemberTier = (typeof MemberTier)[keyof typeof MemberTier];
+
+/** Why a user's points changed (UC-C02). */
+export const LoyaltyReason = {
+  EARN: 'EARN',
+  REDEEM: 'REDEEM',
+  REFUND: 'REFUND',
+  EXPIRE: 'EXPIRE',
+  ADJUST: 'ADJUST',
+} as const;
+export type LoyaltyReason = (typeof LoyaltyReason)[keyof typeof LoyaltyReason];
