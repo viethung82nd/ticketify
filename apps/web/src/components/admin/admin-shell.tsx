@@ -13,6 +13,7 @@ const ADMIN_NAV = [
   { to: '/admin/combos', label: 'Combo' },
   { to: '/admin/vouchers', label: 'Voucher' },
   { to: '/admin/review', label: 'Đơn cần xử lý' },
+  { to: '/admin/reconciliation', label: 'Đối soát' },
 ];
 
 /** Page frame for admin screens: section tabs, title, optional actions on the right. */

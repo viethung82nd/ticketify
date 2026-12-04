@@ -6,8 +6,8 @@ import {
   formatVnd,
   PaymentStatus,
 } from '@ticketify/shared';
-import { Search, X } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { ChevronDown, Search, X } from 'lucide-react';
+import { type FormEvent, Fragment, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { AdminShell } from '@/components/admin/admin-shell';
 import { Pagination } from '@/components/catalog/pagination';
@@ -16,6 +16,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { TableScroll } from '@/components/ui/table-scroll';
+import { BookingPayments } from '@/features/admin-payments/booking-payments';
+import { PAYMENT_LABELS } from '@/features/admin-payments/payment-labels';
 import {
   type AdminBookingsParams,
   useAdminBookings,
@@ -45,25 +47,21 @@ const STATUS: Record<BookingStatus, { label: string; className: string }> = {
   },
 };
 
-const PAYMENT_LABELS: Record<PaymentStatus, string> = {
-  [PaymentStatus.PENDING]: 'Đang chờ VNPay',
-  [PaymentStatus.SUCCESS]: 'Đã thanh toán',
-  [PaymentStatus.FAILED]: 'Thanh toán lỗi',
-  [PaymentStatus.EXPIRED]: 'Lần thanh toán hết hạn',
-  [PaymentStatus.REFUND_REQUIRED]: 'Trả hai lần, cần hoàn',
-  [PaymentStatus.REFUNDED]: 'Đã hoàn tiền',
-};
-
 const BOOKING_STATUSES = Object.values(BookingStatus);
 const isBookingStatus = (value: string | null): value is BookingStatus =>
   BOOKING_STATUSES.includes(value as BookingStatus);
+const PAYMENT_STATUSES = Object.values(PaymentStatus);
+const isPaymentStatus = (value: string | null): value is PaymentStatus =>
+  PAYMENT_STATUSES.includes(value as PaymentStatus);
 
 /** The filters in the URL, so a filtered list can be reloaded, bookmarked and sent to someone. */
 function paramsOf(search: URLSearchParams): AdminBookingsParams {
   const status = search.get('status');
+  const paymentStatus = search.get('paymentStatus');
   const page = Number(search.get('page') ?? '1');
   return {
     ...(isBookingStatus(status) ? { status } : {}),
+    ...(isPaymentStatus(paymentStatus) ? { paymentStatus } : {}),
     ...(search.get('q') ? { q: search.get('q') ?? undefined } : {}),
     ...(search.get('from') ? { from: search.get('from') ?? undefined } : {}),
     ...(search.get('to') ? { to: search.get('to') ?? undefined } : {}),
@@ -73,45 +71,71 @@ function paramsOf(search: URLSearchParams): AdminBookingsParams {
 
 function BookingRow({ booking }: { booking: AdminBooking }) {
   const status = STATUS[booking.status];
+  const [open, setOpen] = useState(false);
+  const panelId = `payments-${booking.id}`;
   return (
-    <tr data-booking={booking.code} className="align-top">
-      <td className="px-4 py-3">
-        <span className="font-semibold tracking-wide text-cream">{booking.code}</span>
-        <span className="block text-xs text-muted-foreground">Tạo {at(booking.createdAt)}</span>
-      </td>
-      <td className="px-4 py-3">
-        <span className="block text-cream">{booking.user.fullName}</span>
-        <span className="block text-xs break-all text-muted-foreground">{booking.user.email}</span>
-      </td>
-      <td className="px-4 py-3">
-        <span className="block text-cream">{booking.showtime.movieTitle}</span>
-        <span className="block text-xs text-muted-foreground">
-          {at(booking.showtime.startsAt)} · {booking.showtime.roomName} ·{' '}
-          {booking.seatLabels.join(', ')}
-        </span>
-      </td>
-      <td className="px-4 py-3">
-        <span
-          className={cn(
-            'inline-block rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
-            status.className,
-          )}
-        >
-          {status.label}
-        </span>
-        <span className="mt-1 block text-xs text-muted-foreground">
-          {booking.paymentStatus ? PAYMENT_LABELS[booking.paymentStatus] : 'Chưa thanh toán'}
-        </span>
-      </td>
-      <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
-        <span className="block font-semibold text-cream">{vnd(booking.total)}</span>
-        {booking.voucherCode && (
-          <span className="block text-xs text-muted-foreground">
-            {booking.voucherCode} −{vnd(booking.discount)}
+    <Fragment>
+      <tr data-booking={booking.code} className="align-top">
+        <td className="px-4 py-3">
+          <span className="font-semibold tracking-wide text-cream">{booking.code}</span>
+          <span className="block text-xs text-muted-foreground">Tạo {at(booking.createdAt)}</span>
+        </td>
+        <td className="px-4 py-3">
+          <span className="block text-cream">{booking.user.fullName}</span>
+          <span className="block text-xs break-all text-muted-foreground">
+            {booking.user.email}
           </span>
-        )}
-      </td>
-    </tr>
+        </td>
+        <td className="px-4 py-3">
+          <span className="block text-cream">{booking.showtime.movieTitle}</span>
+          <span className="block text-xs text-muted-foreground">
+            {at(booking.showtime.startsAt)} · {booking.showtime.roomName} ·{' '}
+            {booking.seatLabels.join(', ')}
+          </span>
+        </td>
+        <td className="px-4 py-3">
+          <span
+            className={cn(
+              'inline-block rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
+              status.className,
+            )}
+          >
+            {status.label}
+          </span>
+          <span className="mt-1 block text-xs text-muted-foreground">
+            {booking.paymentStatus ? PAYMENT_LABELS[booking.paymentStatus] : 'Chưa thanh toán'}
+          </span>
+        </td>
+        <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
+          <span className="block font-semibold text-cream">{vnd(booking.total)}</span>
+          {booking.voucherCode && (
+            <span className="block text-xs text-muted-foreground">
+              {booking.voucherCode} −{vnd(booking.discount)}
+            </span>
+          )}
+        </td>
+        <td className="px-4 py-3 text-right">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="rounded-lg"
+            aria-expanded={open}
+            aria-controls={panelId}
+            onClick={() => setOpen(!open)}
+          >
+            Giao dịch
+            <ChevronDown aria-hidden className={cn('transition-transform', open && 'rotate-180')} />
+          </Button>
+        </td>
+      </tr>
+      {open && (
+        <tr id={panelId}>
+          <td colSpan={6} className="bg-white/[0.02] px-4 pb-4">
+            <BookingPayments bookingId={booking.id} />
+          </td>
+        </tr>
+      )}
+    </Fragment>
   );
 }
 
@@ -123,6 +147,7 @@ export function AdminBookingsPage() {
   const [draft, setDraft] = useState({
     q: params.q ?? '',
     status: params.status ?? '',
+    paymentStatus: params.paymentStatus ?? '',
     from: params.from ?? '',
     to: params.to ?? '',
   });
@@ -145,7 +170,7 @@ export function AdminBookingsPage() {
   };
 
   const clear = () => {
-    setDraft({ q: '', status: '', from: '', to: '' });
+    setDraft({ q: '', status: '', paymentStatus: '', from: '', to: '' });
     setFormError(null);
     setSearch({});
   };
@@ -156,7 +181,9 @@ export function AdminBookingsPage() {
     setSearch(next);
   };
 
-  const filtered = Boolean(params.status || params.q || params.from || params.to);
+  const filtered = Boolean(
+    params.status || params.paymentStatus || params.q || params.from || params.to,
+  );
 
   return (
     <AdminShell title="Đơn hàng" description="Mọi đơn đặt vé, mới nhất trước.">
@@ -164,14 +191,14 @@ export function AdminBookingsPage() {
         onSubmit={apply}
         role="search"
         aria-label="Lọc đơn"
-        className="mb-6 grid gap-3 rounded-2xl border border-white/10 bg-surface p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]"
+        className="mb-6 grid gap-3 rounded-2xl border border-white/10 bg-surface p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]"
       >
         <label className="space-y-1.5 text-sm">
-          <span className="block font-medium text-cream">Mã đơn hoặc email</span>
+          <span className="block font-medium text-cream">Mã đơn, mã giao dịch, email hoặc SĐT</span>
           <Input
             value={draft.q}
             maxLength={ADMIN_REPORT_LIMITS.searchMax}
-            placeholder="VD: K7PX3MQ9TA hoặc @gmail"
+            placeholder="VD: K7PX3MQ9TA, 0909… hoặc @gmail"
             onChange={(event) => setDraft({ ...draft, q: event.target.value })}
           />
         </label>
@@ -185,6 +212,20 @@ export function AdminBookingsPage() {
             {BOOKING_STATUSES.map((status) => (
               <option key={status} value={status}>
                 {STATUS[status].label}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label className="space-y-1.5 text-sm">
+          <span className="block font-medium text-cream">Thanh toán</span>
+          <Select
+            value={draft.paymentStatus}
+            onChange={(event) => setDraft({ ...draft, paymentStatus: event.target.value })}
+          >
+            <option value="">Tất cả</option>
+            {PAYMENT_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {PAYMENT_LABELS[status]}
               </option>
             ))}
           </Select>
@@ -264,6 +305,9 @@ export function AdminBookingsPage() {
                   </th>
                   <th scope="col" className="px-4 py-3 text-right">
                     Số tiền
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    <span className="sr-only">Giao dịch</span>
                   </th>
                 </tr>
               </thead>

@@ -7,6 +7,7 @@ import {
   type Page,
   type RevenueReport,
   revenueReportSchema,
+  type PaymentStatus,
 } from '@ticketify/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
@@ -14,6 +15,7 @@ import { apiClient } from '@/lib/api-client';
 /** Filters of the admin booking list, as kept in the page URL. Empty = not filtered. */
 export interface AdminBookingsParams {
   status?: BookingStatus;
+  paymentStatus?: PaymentStatus;
   q?: string;
   from?: string;
   to?: string;
