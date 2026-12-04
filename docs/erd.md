@@ -22,6 +22,8 @@ erDiagram
     movies ||--o{ movie_genres : ""
     genres ||--o{ movie_genres : ""
     movies ||--o{ showtimes : "screened in"
+    movies ||--o{ reviews : "reviewed in"
+    users ||--o{ reviews : "writes"
     rooms ||--o{ seats : "contains"
     rooms ||--o{ showtimes : "hosts"
 
@@ -86,6 +88,19 @@ erDiagram
         text subtitle "nullable"
         text trailer_url "nullable, https YouTube or Vimeo"
         movie_status status "COMING_SOON | NOW_SHOWING | ENDED"
+        timestamptz created_at
+        int review_count "VISIBLE reviews; CHECK movies_rating_check"
+        int rating_total "sum of their ratings; average = total / count"
+        timestamptz updated_at
+    }
+
+    reviews {
+        uuid id PK
+        uuid user_id FK "UK (user_id, movie_id)"
+        uuid movie_id FK
+        int rating "CHECK 1–5"
+        text content "nullable, <= 2000 chars"
+        review_status status "VISIBLE | PENDING | HIDDEN"
         timestamptz created_at
         timestamptz updated_at
     }
