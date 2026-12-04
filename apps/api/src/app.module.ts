@@ -24,6 +24,7 @@ import { RealtimeModule } from './modules/realtime/realtime.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { RoomsModule } from './modules/rooms/rooms.module';
 import { ShowtimesModule } from './modules/showtimes/showtimes.module';
+import { StaffModule } from './modules/staff/staff.module';
 import { TicketsModule } from './modules/tickets/tickets.module';
 import { UsersModule } from './modules/users/users.module';
 import { VouchersModule } from './modules/vouchers/vouchers.module';
@@ -45,6 +46,7 @@ import { VouchersModule } from './modules/vouchers/vouchers.module';
     RoomsModule,
     PricingModule,
     ShowtimesModule,
+    StaffModule,
     CombosModule,
     VouchersModule,
     ReportsModule,

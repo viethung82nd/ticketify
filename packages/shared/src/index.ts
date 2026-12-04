@@ -7,6 +7,7 @@ export * from './schemas/room.js';
 export * from './schemas/pricing.js';
 export * from './schemas/price-rule.js';
 export * from './schemas/admin-users.js';
+export * from './schemas/staff.js';
 export * from './schemas/review.js';
 export * from './schemas/profile.js';
 export * from './seat-layout.js';
