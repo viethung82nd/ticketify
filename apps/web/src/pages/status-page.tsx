@@ -4,10 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useHealth } from '@/features/health/use-health';
 import { env } from '@/lib/env';
+import { usePageTitle } from '@/lib/page-title';
 
 const SERVICE_LABELS: Record<string, string> = { database: 'PostgreSQL', redis: 'Redis' };
 
 export function StatusPage() {
+  usePageTitle('Trạng thái hệ thống');
   const { data, error, isPending, isFetching, refetch } = useHealth();
 
   return (

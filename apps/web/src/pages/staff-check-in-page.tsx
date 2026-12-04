@@ -16,6 +16,7 @@ import { checkInFailureMessage } from '@/features/tickets/check-in-errors';
 import { checkInTicket } from '@/features/tickets/tickets-api';
 import { useQrScanner } from '@/features/tickets/use-qr-scanner';
 import { cinemaDate, cinemaTime } from '@/lib/cinema-time';
+import { usePageTitle } from '@/lib/page-title';
 
 /** How each verdict is shown: one colour, one sentence, no jargon. */
 const VERDICTS: Record<CheckInResult, { tone: string; title: string; note: string }> = {
@@ -127,6 +128,7 @@ function Verdict({ response }: { response: CheckInResponse }) {
  * ticket (429: the camera still works), becomes a message of its own.
  */
 export function StaffCheckInPage() {
+  usePageTitle('Soát vé');
   const user = useAuthStore((state) => state.user);
   const [response, setResponse] = useState<CheckInResponse | null>(null);
   const [failure, setFailure] = useState<string | null>(null);

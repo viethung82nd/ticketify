@@ -11,12 +11,14 @@ import { register as registerAccount } from '@/features/auth/auth-api';
 import { AuthCard, FormAlert } from '@/features/auth/auth-card';
 import { authErrorMessage } from '@/features/auth/auth-errors';
 import type { FromState } from '@/features/auth/route-guards';
+import { usePageTitle } from '@/lib/page-title';
 
 /** An empty optional input means "not provided", not "invalid". */
 const blankAsUndefined = (value: string): string | undefined =>
   value.trim() === '' ? undefined : value;
 
 export function RegisterPage() {
+  usePageTitle('Đăng ký');
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as FromState | null)?.from ?? '/';

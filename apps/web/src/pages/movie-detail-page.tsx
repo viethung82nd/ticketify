@@ -16,6 +16,7 @@ import {
 } from '@/features/catalog/movie-labels';
 import { useMovie } from '@/features/catalog/use-catalog';
 import { MovieReviewsSection } from '@/features/reviews/movie-reviews';
+import { usePageTitle } from '@/lib/page-title';
 
 function Fact({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
@@ -115,6 +116,9 @@ function MovieTrailer({ title, url }: { title: string; url: string | null }) {
 export function MovieDetailPage() {
   const { slug = '' } = useParams();
   const { data: movie, isPending, error, refetch } = useMovie(slug);
+  usePageTitle(
+    movie?.title ?? (errorCodeOf(error) === 'MOVIE_NOT_FOUND' ? 'Không tìm thấy phim' : undefined),
+  );
 
   let body: ReactNode;
   if (isPending) {

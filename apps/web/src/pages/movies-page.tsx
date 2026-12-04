@@ -10,6 +10,7 @@ import { useGenres, useMovies } from '@/features/catalog/use-catalog';
 import { useMovieQuery } from '@/features/catalog/use-movie-query';
 import { scrollBehavior } from '@/lib/motion';
 import { cn } from '@/lib/utils';
+import { usePageTitle } from '@/lib/page-title';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -57,6 +58,7 @@ function SearchBox({ initial, onSearch }: { initial: string; onSearch: (q: strin
 }
 
 export function MoviesPage() {
+  usePageTitle('Phim');
   const [query, update] = useMovieQuery();
   const movies = useMovies(query);
   const genres = useGenres();

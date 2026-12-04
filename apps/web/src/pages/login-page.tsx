@@ -11,8 +11,10 @@ import { login } from '@/features/auth/auth-api';
 import { AuthCard, FormAlert } from '@/features/auth/auth-card';
 import { authErrorMessage } from '@/features/auth/auth-errors';
 import type { FromState } from '@/features/auth/route-guards';
+import { usePageTitle } from '@/lib/page-title';
 
 export function LoginPage() {
+  usePageTitle('Đăng nhập');
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as FromState | null)?.from ?? '/';

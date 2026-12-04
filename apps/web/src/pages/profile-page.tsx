@@ -17,6 +17,7 @@ import {
 } from '@/features/profile/profile-api';
 import { profileErrorMessage } from '@/features/profile/profile-errors';
 import { cinemaDate } from '@/lib/cinema-time';
+import { usePageTitle } from '@/lib/page-title';
 
 const TIER_LABELS: Record<MemberTier, string> = {
   [MemberTier.MEMBER]: 'Thành viên',
@@ -349,6 +350,7 @@ function PointsCard() {
 
 /** `/me/profile` (UC-C02): profile, password, email change by OTP, points and tier. */
 export function ProfilePage() {
+  usePageTitle('Tài khoản');
   const { data, isPending, error, refetch } = useProfile();
   return (
     <section className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6">
