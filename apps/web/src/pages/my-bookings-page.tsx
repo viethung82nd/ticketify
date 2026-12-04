@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { useMyBookings } from '@/features/bookings/bookings-api';
 import { useTicketPdf } from '@/features/tickets/tickets-api';
 import { cinemaDate, cinemaTime } from '@/lib/cinema-time';
+import { cn } from '@/lib/utils';
+import { usePageTitle } from '@/lib/page-title';
 
 const vnd = (amount: number) => `${formatVnd(amount)} ₫`;
 
@@ -34,7 +36,7 @@ function DownloadTickets({ booking }: { booking: Booking }) {
   const notReady = pdf.error !== null && pdf.isError;
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex flex-col items-end">
       <Button
         variant="outline"
         className="rounded-xl"
@@ -44,11 +46,14 @@ function DownloadTickets({ booking }: { booking: Booking }) {
         <Download className="size-4" aria-hidden />
         {pdf.isPending ? 'Đang lấy vé…' : 'Tải vé PDF'}
       </Button>
-      {notReady && (
-        <p role="status" className="max-w-56 text-right text-xs text-muted-foreground">
-          Vé đang được chuẩn bị, vui lòng thử lại sau một lát.
-        </p>
-      )}
+      {/* Always in the page, empty until needed: a live region added with its text is often
+          not read out. */}
+      <p
+        role="status"
+        className={cn('max-w-56 text-right text-xs text-muted-foreground', notReady && 'mt-1')}
+      >
+        {notReady ? 'Vé đang được chuẩn bị, vui lòng thử lại sau một lát.' : null}
+      </p>
     </div>
   );
 }
@@ -102,7 +107,8 @@ const TABS: { value: BookingTab; label: string }[] = [
 ];
 
 export function MyBookingsPage() {
-  const [params, setParams] = useSearchParams();
+  usePageTitle('Vé của tôi');
+  const [params] = useSearchParams();
   const tab = params.get('tab') === BookingTab.HISTORY ? BookingTab.HISTORY : BookingTab.UPCOMING;
   const { data, isPending, error, refetch } = useMyBookings({ tab });
 
@@ -122,20 +128,29 @@ export function MyBookingsPage() {
         </Button>
       </header>
 
-      <div role="tablist" aria-label="Nhóm đơn" className="flex gap-2">
+      {/* Two views of the list, each its own URL: plain links marked with aria-current, not an
+          ARIA tablist (which would also need arrow keys and a tabpanel). */}
+      <nav aria-label="Nhóm đơn" className="flex gap-2">
         {TABS.map((item) => (
           <Button
             key={item.value}
-            role="tab"
-            aria-selected={tab === item.value}
+            asChild
             variant={tab === item.value ? 'default' : 'outline'}
             className="rounded-full"
-            onClick={() => setParams(item.value === BookingTab.UPCOMING ? {} : { tab: item.value })}
           >
-            {item.label}
+            <Link
+              to={
+                item.value === BookingTab.UPCOMING
+                  ? '/me/bookings'
+                  : `/me/bookings?tab=${item.value}`
+              }
+              aria-current={tab === item.value ? 'page' : undefined}
+            >
+              {item.label}
+            </Link>
           </Button>
         ))}
-      </div>
+      </nav>
 
       {isPending && (
         <div
