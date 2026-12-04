@@ -1,7 +1,9 @@
-import { PaymentProvider, Permission, Role, rolesWith } from '@ticketify/shared';
+import { PaymentProvider, Permission, Role, rolesWith, STAFF_AREA_ROLES } from '@ticketify/shared';
 import { createBrowserRouter, Navigate } from 'react-router';
 import { AdminLayout } from '@/components/admin/admin-layout';
 import { AppLayout } from '@/components/layout/app-layout';
+import { StaffHome } from '@/components/staff/staff-home';
+import { StaffLayout } from '@/components/staff/staff-layout';
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards';
 import { AdminBookingsPage } from '@/pages/admin/admin-bookings-page';
 import { AdminCombosPage } from '@/pages/admin/admin-combos-page';
@@ -69,11 +71,23 @@ export const router = createBrowserRouter([
           },
         ],
       },
-      {
-        element: <RequireAuth roles={rolesWith(Permission.CHECK_IN)} />,
-        children: [{ path: 'staff', element: <StaffCheckInPage /> }],
-      },
       { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+  {
+    // Counter and door screens have their own frame (docs/STAFF_PLAN.md), like the admin area.
+    element: <RequireAuth roles={[...STAFF_AREA_ROLES]} />,
+    children: [
+      {
+        element: <StaffLayout />,
+        children: [
+          { path: 'staff', element: <StaffHome /> },
+          {
+            element: <RequireAuth roles={rolesWith(Permission.CHECK_IN)} />,
+            children: [{ path: 'staff/check-in', element: <StaffCheckInPage /> }],
+          },
+        ],
+      },
     ],
   },
   {

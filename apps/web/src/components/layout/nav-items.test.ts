@@ -16,14 +16,14 @@ describe('navItemsFor', () => {
   it('adds links by role', () => {
     expect(labels(undefined)).toEqual(['Trang chủ', 'Đang chiếu', 'Sắp chiếu']);
     expect(labels(Role.USER)).toEqual(['Trang chủ', 'Đang chiếu', 'Sắp chiếu', 'Vé của tôi']);
-    expect(labels(Role.STAFF)).toContain('Soát vé');
+    expect(labels(Role.STAFF)).toContain('Nhân viên');
     expect(labels(Role.STAFF)).not.toContain('Quản trị');
     expect(labels(Role.ADMIN)).toEqual([
       'Trang chủ',
       'Đang chiếu',
       'Sắp chiếu',
       'Vé của tôi',
-      'Soát vé',
+      'Nhân viên',
       'Quản trị',
     ]);
   });
@@ -35,7 +35,7 @@ describe('navItemsFor', () => {
     expect(activeAt('/movies')).toEqual([]);
     expect(activeAt('/me/bookings')).toEqual(['Vé của tôi']);
     expect(activeAt('/admin/rooms/1')).toEqual(['Quản trị']);
-    expect(activeAt('/staff')).toEqual(['Soát vé']);
+    expect(activeAt('/staff')).toEqual(['Nhân viên']);
     // A path that only shares a prefix is not the same section.
     expect(activeAt('/staffing')).toEqual([]);
   });
