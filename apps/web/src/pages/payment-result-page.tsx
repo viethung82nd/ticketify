@@ -14,6 +14,7 @@ import { BookingStepper } from '@/components/booking/booking-stepper';
 import { Button } from '@/components/ui/button';
 import { bookingKeys, getBooking } from '@/features/bookings/bookings-api';
 import { checkMomoReturn, checkVnpayReturn, paymentKeys } from '@/features/payments/payments-api';
+import { usePageTitle } from '@/lib/page-title';
 
 /** How often the booking is read again while the payment waits for the IPN. */
 const POLL_INTERVAL_MS = 3_000;
@@ -242,6 +243,7 @@ export function PaymentResultPage({
 }: {
   provider?: PaymentProvider;
 }) {
+  usePageTitle('Kết quả thanh toán');
   const gateway = GATEWAY_NAMES[provider];
   const search = useLocation().search.replace(/^\?/, '');
   const { data, isPending, error, refetch } = useQuery({

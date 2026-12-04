@@ -33,6 +33,7 @@ import {
 } from '@/features/seats/seat-selection';
 import { type LiveState, useSeatMap } from '@/features/seats/use-seat-map';
 import { cinemaDate, cinemaTime, longDayLabel } from '@/lib/cinema-time';
+import { usePageTitle } from '@/lib/page-title';
 import { cn } from '@/lib/utils';
 
 /**
@@ -47,6 +48,8 @@ interface Notice {
   text: string;
   /** Existing PENDING booking to open (BOOKING_ALREADY_PENDING). */
   bookingId?: string;
+  /** When it was raised: the alert is drawn anew each time, so the same text is read again. */
+  at: number;
 }
 
 const vnd = (amount: number) => `${formatVnd(amount)} ₫`;
@@ -153,11 +156,8 @@ export function BookingPage() {
     if (theirs.length === 0) return;
     setSelected((current) => {
       const { selected: next, dropped } = dropTaken(seatsRef.current, current, theirs);
-      if (dropped.length > 0) {
-        const text = takenMessage(dropped);
-        setNotice({ text });
-        setAnnouncement(text);
-      }
+      // The notice is role="alert": it is read out on its own, so the seat announcer stays quiet.
+      if (dropped.length > 0) setNotice({ text: takenMessage(dropped), at: Date.now() });
       return next;
     });
   }, []);
@@ -165,6 +165,7 @@ export function BookingPage() {
   const { query, live, reload } = useSeatMap(showtimeId, onSeatsTaken);
   const combos = useCombos();
   const map = query.data;
+  usePageTitle(map ? `Chọn ghế – ${map.showtime.movie.title}` : undefined);
   const seats = useMemo(() => map?.seats ?? [], [map]);
   useEffect(() => {
     seatsRef.current = seats;
@@ -237,8 +238,7 @@ export function BookingPage() {
           dropped.length > 0
             ? takenMessage(dropped)
             : 'Ghế bạn chọn đang được người khác đặt cùng lúc. Vui lòng bấm “Tiếp tục” lại sau giây lát.';
-        setNotice({ text });
-        setAnnouncement(text);
+        setNotice({ text, at: Date.now() });
         return;
       }
       if (
@@ -257,8 +257,7 @@ export function BookingPage() {
         await reload();
       }
       const text = holdErrorMessage(error);
-      setNotice({ text, bookingId: pendingBookingOf(error)?.existingBookingId });
-      setAnnouncement(text);
+      setNotice({ text, bookingId: pendingBookingOf(error)?.existingBookingId, at: Date.now() });
     },
     onSettled: () => {
       submitting.current = null;
@@ -513,6 +512,7 @@ export function BookingPage() {
 
           {notice && (
             <div
+              key={notice.at}
               role="alert"
               className="flex gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
             >

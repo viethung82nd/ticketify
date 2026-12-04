@@ -50,10 +50,8 @@ function ShowtimeCard({ showtime }: { showtime: ShowtimeListItem }) {
   return (
     <li data-showtime={showtime.id}>
       {soldOut ? (
-        <div
-          aria-label={label}
-          className={cn(card, 'border-white/5 bg-white/[0.03] text-muted-foreground')}
-        >
+        // No name on a plain div (it would be ignored): its visible text says it all.
+        <div className={cn(card, 'border-white/5 bg-white/[0.03] text-muted-foreground')}>
           {body}
         </div>
       ) : (
@@ -82,6 +80,16 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
   const scheduled = new Set(dates.data?.dates ?? []);
   const chips = nextDays(today, CHIP_DAYS);
   if (!chips.includes(selected)) chips.push(selected);
+
+  /**
+   * One short line for a screen reader when the day's list arrives, instead of a live region
+   * around the whole list (which reads every card). Errors have their own alert.
+   */
+  const summary = showtimes.isSuccess
+    ? showtimes.data.length === 0
+      ? `Không có suất chiếu vào ${longDayLabel(selected)}.`
+      : `${showtimes.data.length} suất chiếu ${longDayLabel(selected)}.`
+    : '';
 
   let body;
   if (showtimes.isPending) {
@@ -137,9 +145,10 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
         withShowtimes={dates.isSuccess ? scheduled : undefined}
         onSelect={setSelected}
       />
-      <div aria-busy={showtimes.isFetching} aria-live="polite">
-        {body}
-      </div>
+      <div aria-busy={showtimes.isFetching}>{body}</div>
+      <p role="status" className="sr-only">
+        {summary}
+      </p>
       <p className="flex items-center gap-2 text-xs text-muted-foreground">
         <Clock className="size-3.5" aria-hidden />
         Giờ chiếu theo giờ Việt Nam (GMT+7). Chọn một suất để chọn ghế (cần đăng nhập).

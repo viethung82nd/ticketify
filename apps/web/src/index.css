@@ -149,6 +149,12 @@
   html {
     @apply font-sans;
   }
+  /* A page heading focused after a route change (app-layout useRouteFocus) or a panel swap: a
+     starting point for the reader, not a control, so no focus ring. */
+  [data-route-focus]:focus,
+  [data-focus-target]:focus {
+    outline: none;
+  }
 }
 
 /*

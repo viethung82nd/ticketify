@@ -14,6 +14,9 @@ import { SEAT_TYPE_NAMES } from '@/features/seats/seat-selection';
 import { TicketQrList } from '@/features/tickets/ticket-qr-list';
 import { useTicketPdf } from '@/features/tickets/tickets-api';
 import { cinemaDate, cinemaTime, longDayLabel } from '@/lib/cinema-time';
+import { useFocusOnMount } from '@/lib/focus';
+import { usePageTitle } from '@/lib/page-title';
+import { cn } from '@/lib/utils';
 import type { BookingPageState } from './booking-page';
 
 const vnd = (amount: number) => `${formatVnd(amount)} ₫`;
@@ -69,16 +72,29 @@ function Countdown({
   );
 }
 
-function ExpiredScreen({ booking }: { booking: Booking }) {
+/**
+ * `takeFocus`: the booking expired while the page was open, so the clock and the payment buttons
+ * the user may have been on are gone. Focus moves to the heading, which a screen reader reads,
+ * instead of an alert reading the same words a second time.
+ */
+function ExpiredScreen({ booking, takeFocus }: { booking: Booking; takeFocus: boolean }) {
+  const heading = useFocusOnMount<HTMLHeadingElement>(takeFocus);
   return (
     <div
-      role="alert"
+      role={takeFocus ? undefined : 'alert'}
       data-testid="booking-expired"
       className="flex flex-col items-center gap-4 rounded-xl border border-white/8 bg-surface px-6 py-12 text-center"
     >
       <TimerOff className="size-8 text-muted-foreground" strokeWidth={1.5} aria-hidden />
       <div className="space-y-1">
-        <h2 className="text-xl font-medium text-cream">Đơn đã hết hạn</h2>
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          data-focus-target
+          className="text-xl font-medium text-cream"
+        >
+          Đơn đã hết hạn
+        </h2>
         <p className="max-w-md text-sm text-muted-foreground">
           Thời gian giữ ghế của đơn {booking.code} đã kết thúc. Ghế sẽ được trả lại cho suất chiếu.
         </p>
@@ -87,6 +103,26 @@ function ExpiredScreen({ booking }: { booking: Booking }) {
         <Link to={`/showtimes/${booking.showtimeId}/book`}>Chọn lại ghế</Link>
       </Button>
     </div>
+  );
+}
+
+/**
+ * The booking's status once it is no longer waiting for payment. `takeFocus`: it just replaced the
+ * clock and the payment panel (the transfer was confirmed while the page was open).
+ */
+function StatusLine({ booking, takeFocus }: { booking: Booking; takeFocus: boolean }) {
+  const line = useFocusOnMount<HTMLParagraphElement>(takeFocus);
+  return (
+    <p
+      ref={line}
+      tabIndex={takeFocus ? -1 : undefined}
+      data-focus-target
+      role="status"
+      className="flex items-center gap-2 rounded-xl border border-white/8 bg-surface px-5 py-4 font-medium text-cream"
+    >
+      <CircleCheck className="size-5 text-brand" aria-hidden />
+      Trạng thái: {STATUS_LABELS[booking.status]}
+    </p>
   );
 }
 
@@ -100,7 +136,7 @@ function TicketPdfButton({ bookingId }: { bookingId: string }) {
   const notReady = errorCodeOf(pdf.error) === 'TICKET_PDF_NOT_READY';
 
   return (
-    <div className="space-y-1.5">
+    <div>
       <Button
         className="h-11 w-full sm:w-auto sm:px-6"
         disabled={pdf.isPending}
@@ -109,13 +145,15 @@ function TicketPdfButton({ bookingId }: { bookingId: string }) {
         <Download className="size-4" aria-hidden />
         {pdf.isPending ? 'Đang lấy vé…' : 'Tải vé PDF'}
       </Button>
-      {pdf.isError && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {notReady
+      {/* Always in the page, empty until needed: a live region added together with its text
+          is often not read out. */}
+      <p role="status" className={cn('text-sm text-muted-foreground', pdf.isError && 'mt-1.5')}>
+        {pdf.isError
+          ? notReady
             ? 'Vé đang được chuẩn bị, vui lòng thử lại sau một lát.'
-            : 'Chưa tải được vé. Vui lòng thử lại.'}
-        </p>
-      )}
+            : 'Chưa tải được vé. Vui lòng thử lại.'
+          : null}
+      </p>
     </div>
   );
 }
@@ -136,6 +174,31 @@ export function BookingDetailPage() {
     setClockElapsed(true);
     void refetch();
   }, [refetch]);
+  usePageTitle(
+    data
+      ? `Đơn ${data.booking.code}`
+      : errorCodeOf(error) === 'BOOKING_NOT_FOUND'
+        ? 'Không tìm thấy đơn'
+        : undefined,
+  );
+
+  const status = data?.booking.status;
+  const pending = status === BookingStatus.PENDING;
+  const expired =
+    status === BookingStatus.EXPIRED || (pending && (data?.booking.expired || clockElapsed));
+  const showClock = pending && !expired;
+  /**
+   * What the page shows for the booking. When it changes while the page is open (the hold ran out,
+   * or the transfer was confirmed), the block that replaces the clock and the payment buttons
+   * takes focus; on the first render it does not.
+   */
+  const phase = data ? (expired ? 'expired' : showClock ? 'pending' : 'settled') : null;
+  const [shownPhase, setShownPhase] = useState(phase);
+  const [phaseChanged, setPhaseChanged] = useState(false);
+  if (phase !== shownPhase) {
+    setShownPhase(phase);
+    setPhaseChanged(shownPhase !== null);
+  }
 
   if (isPending) {
     return (
@@ -163,10 +226,6 @@ export function BookingDetailPage() {
   }
 
   const { booking, serverOffsetMs } = data;
-  const pending = booking.status === BookingStatus.PENDING;
-  const expired =
-    booking.status === BookingStatus.EXPIRED || (pending && (booking.expired || clockElapsed));
-  const showClock = pending && !expired;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
@@ -190,7 +249,7 @@ export function BookingDetailPage() {
       )}
 
       {expired ? (
-        <ExpiredScreen booking={booking} />
+        <ExpiredScreen booking={booking} takeFocus={phaseChanged} />
       ) : showClock ? (
         <>
           <Countdown booking={booking} serverOffsetMs={serverOffsetMs ?? 0} onElapsed={onElapsed} />
@@ -202,13 +261,7 @@ export function BookingDetailPage() {
           )}
         </>
       ) : (
-        <p
-          role="status"
-          className="flex items-center gap-2 rounded-xl border border-white/8 bg-surface px-5 py-4 font-medium text-cream"
-        >
-          <CircleCheck className="size-5 text-brand" aria-hidden />
-          Trạng thái: {STATUS_LABELS[booking.status]}
-        </p>
+        <StatusLine booking={booking} takeFocus={phaseChanged} />
       )}
 
       {booking.status === BookingStatus.CONFIRMED && <TicketPdfButton bookingId={booking.id} />}

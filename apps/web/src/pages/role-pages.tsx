@@ -2,6 +2,7 @@ import { ShieldAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { usePageTitle } from '@/lib/page-title';
 
 function Panel({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
@@ -18,6 +19,7 @@ function Panel({ icon, title, children }: { icon: ReactNode; title: string; chil
 }
 
 export function ForbiddenPage() {
+  usePageTitle('Không có quyền truy cập');
   return (
     <Panel
       icon={<ShieldAlert className="size-7 text-destructive" aria-hidden />}

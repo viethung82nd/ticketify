@@ -1,7 +1,7 @@
 import { PaymentErrorCode, PaymentProvider } from '@ticketify/shared';
 import { useMutation } from '@tanstack/react-query';
 import { CreditCard, Landmark, Loader2, Wallet } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { apiErrorOf } from '@/lib/api-error';
 import { leaveTo } from '@/lib/navigation';
@@ -78,6 +78,8 @@ export function PaymentOptions({
     mutationFn: () => createSepayPayment(bookingId),
     onError,
   });
+  /** Set by "Chọn phương thức khác": the transfer button takes focus back when it is drawn again. */
+  const backFromTransfer = useRef(false);
   // Still busy after success: the browser is on its way to the gateway.
   const busy = pay.isPending || pay.isSuccess || transfer.isPending;
   const chosen = transfer.isPending ? PaymentProvider.SEPAY : pay.variables?.provider;
@@ -88,7 +90,10 @@ export function PaymentOptions({
         payment={transfer.data}
         bookingId={bookingId}
         serverOffsetMs={serverOffsetMs}
-        onBack={() => transfer.reset()}
+        onBack={() => {
+          backFromTransfer.current = true;
+          transfer.reset();
+        }}
       />
     );
   }
@@ -127,6 +132,12 @@ export function PaymentOptions({
           );
         })}
         <Button
+          ref={(button) => {
+            if (button && backFromTransfer.current) {
+              backFromTransfer.current = false;
+              button.focus();
+            }
+          }}
           type="button"
           variant="outline"
           onClick={() => {
