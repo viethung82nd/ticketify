@@ -28,6 +28,12 @@ erDiagram
     users ||--o{ staff_room_scopes : "may act in"
     rooms ||--o{ staff_room_scopes : ""
     rooms ||--o{ showtimes : "hosts"
+    rooms ||--o{ seat_incidents : "broken seats"
+    seats ||--o{ seat_incidents : ""
+    showtimes |o--o{ seat_incidents : "one showtime or the whole room"
+    users ||--o{ concession_orders : "sold at the counter"
+    concession_orders ||--o{ concession_order_items : "snapshot"
+    combos ||--o{ concession_order_items : ""
 
     showtimes ||--o{ showtime_seats : "has"
     seats ||--o{ showtime_seats : "per showtime"
@@ -78,6 +84,39 @@ erDiagram
         uuid user_id PK,FK
         uuid room_id PK,FK
         timestamptz created_at
+    }
+
+    seat_incidents {
+        uuid id PK
+        uuid room_id FK
+        uuid seat_id FK
+        uuid showtime_id FK "nullable = whole room"
+        text reason "CHECK 1..500 chars"
+        uuid opened_by_id FK
+        uuid resolved_by_id FK "nullable"
+        timestamptz resolved_at "nullable; partial UK(seat, showtime) while open"
+        timestamptz created_at
+    }
+
+    concession_orders {
+        uuid id PK
+        text code UK
+        uuid staff_id FK "UK(staff_id, idempotency_key)"
+        text idempotency_key
+        text request_hash
+        payment_provider method "CASH | CARD_POS (CHECK)"
+        int total
+        int cash_received "CASH only, >= total (CHECK)"
+        timestamptz created_at
+    }
+
+    concession_order_items {
+        uuid id PK
+        uuid order_id FK
+        uuid combo_id FK
+        text combo_name
+        int unit_price
+        int quantity "CHECK > 0"
     }
 
     loyalty_point_ledger {
@@ -259,7 +298,7 @@ erDiagram
     showtime_seats {
         uuid showtime_id PK,FK
         uuid seat_id PK,FK
-        showtime_seat_status status "AVAILABLE | HELD | SOLD (CHECKs)"
+        showtime_seat_status status "AVAILABLE | HELD | SOLD | BLOCKED (CHECKs)"
         uuid booking_id FK "nullable; NULL iff AVAILABLE"
         timestamptz held_until "required when HELD"
         int price "locked at showtime creation"
@@ -274,6 +313,7 @@ erDiagram
         uuid showtime_id FK
         booking_status status "PENDING | CONFIRMED | NEEDS_REVIEW | EXPIRED"
         sales_channel channel "WEB | POS | KIOSK, default WEB"
+        text customer_phone "nullable; walk-in customer at the counter"
         int subtotal
         int discount
         int total
@@ -295,6 +335,8 @@ erDiagram
         uuid showtime_id FK
         uuid seat_id FK
         int price
+        audience audience "ADULT | STUDENT | CHILD_SENIOR, default ADULT"
+        int audience_discount "CHECK 0..price"
     }
 
     booking_combos {
@@ -322,7 +364,7 @@ erDiagram
     payments {
         uuid id PK
         uuid booking_id FK "UK(booking_id) WHERE status = SUCCESS"
-        payment_provider provider "VNPAY | MOMO | SEPAY, default VNPAY"
+        payment_provider provider "VNPAY | MOMO | SEPAY | CASH | CARD_POS, default VNPAY"
         text txn_ref UK "vnp_TxnRef (VNPay) | orderId (MoMo) | payment code (SePay)"
         int amount
         payment_status status "PENDING | SUCCESS | FAILED | EXPIRED | REFUND_REQUIRED | REFUNDED"
@@ -461,3 +503,4 @@ erDiagram
 - `outbox_events` and `notifications` are written by the API and consumed by the worker (phase 4).
 - `audit_logs` is append-only: one row per admin action taken by hand (ROADMAP 3.8). `bookings.review_resolved_at` is the current state, the log is the history; marking a NEEDS_REVIEW booking handled changes neither the booking status nor the payment, because refunds are manual.
 - `vouchers` has no usage counter: uses are counted from `voucher_usages` (`RESERVED` + `CONSUMED`) under `SELECT … FOR UPDATE` on the voucher (PLAN section 6). A voucher that any booking used cannot be deleted (`ON DELETE RESTRICT`); switch it off instead.
+- Counter sales (UC-S01–S06, docs/STAFF_PLAN.md): a counter booking is an ordinary booking with `channel = POS`, owned by the member of staff who sold it and paid by a `CASH` or `CARD_POS` payment. Snacks sold without a ticket are `concession_orders`; they take product stock directly. A `BLOCKED` seat belongs to no booking and has an open `seat_incidents` row.

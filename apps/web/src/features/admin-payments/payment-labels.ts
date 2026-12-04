@@ -13,6 +13,8 @@ export const PROVIDER_LABELS: Record<PaymentProvider, string> = {
   [PaymentProvider.VNPAY]: 'VNPay',
   [PaymentProvider.MOMO]: 'MoMo',
   [PaymentProvider.SEPAY]: 'Chuyển khoản (SePay)',
+  [PaymentProvider.CASH]: 'Tiền mặt tại quầy',
+  [PaymentProvider.CARD_POS]: 'Thẻ/CK tại quầy',
 };
 
 export const LINE_LABELS: Record<ReconciliationLineStatus, { label: string; className: string }> = {

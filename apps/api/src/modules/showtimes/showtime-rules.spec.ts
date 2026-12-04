@@ -89,6 +89,12 @@ describe('publicSeatStatus (lazy expiry, read-only)', () => {
     isActive,
   });
 
+  it('a seat BLOCKED by staff is UNAVAILABLE', () => {
+    expect(publicSeatStatus(seat(ShowtimeSeatStatus.BLOCKED, null), NOW)).toBe(
+      PublicSeatStatus.UNAVAILABLE,
+    );
+  });
+
   it('a seat without a ShowtimeSeat row (off when the showtime was created) is UNAVAILABLE', () => {
     expect(publicSeatStatus({ showtimeSeat: null, isActive: false }, NOW)).toBe(
       PublicSeatStatus.UNAVAILABLE,

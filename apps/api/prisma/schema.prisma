@@ -99,11 +99,14 @@ enum ShowtimeStatus {
   @@map("showtime_status")
 }
 
-/// AVAILABLE ──hold──► HELD ──confirm──► SOLD; HELD ──release──► AVAILABLE
+/// AVAILABLE ──hold──► HELD ──confirm──► SOLD; HELD ──release──► AVAILABLE;
+/// AVAILABLE ──staff incident──► BLOCKED ──reopen──► AVAILABLE (UC-S06)
 enum ShowtimeSeatStatus {
   AVAILABLE
   HELD
   SOLD
+  /// Broken seat taken out of sale by staff (seat_incidents). CHECK: no booking_id.
+  BLOCKED
 
   @@map("showtime_seat_status")
 }
@@ -138,8 +141,21 @@ enum PaymentProvider {
   MOMO
   /// SePay bank transfer: VietQR shown by Ticketify, money reported by SePay's webhook.
   SEPAY
+  /// Cash taken at the counter (UC-S01/S02). Settled at once by the member of staff.
+  CASH
+  /// Card or bank transfer taken on the counter's own terminal (UC-S01/S02).
+  CARD_POS
 
   @@map("payment_provider")
+}
+
+/// Who a counter ticket was sold to (UC-S04); online tickets are ADULT.
+enum Audience {
+  ADULT
+  STUDENT
+  CHILD_SENIOR
+
+  @@map("audience")
 }
 
 /// ISSUED ──► CHECKED_IN; ISSUED ──► VOID (manual handling)
@@ -220,6 +236,10 @@ model User {
   reviews Review[]
 
   roomScopes StaffRoomScope[]
+
+  seatIncidentsOpened   SeatIncident[]    @relation("SeatIncidentOpenedBy")
+  seatIncidentsResolved SeatIncident[]    @relation("SeatIncidentResolvedBy")
+  concessionOrders      ConcessionOrder[]
 
   @@map("users")
 }
@@ -375,7 +395,8 @@ model Room {
   seats     Seat[]
   showtimes Showtime[]
 
-  staffScopes StaffRoomScope[]
+  staffScopes   StaffRoomScope[]
+  seatIncidents SeatIncident[]
 
   @@map("rooms")
 }
@@ -396,6 +417,7 @@ model Seat {
 
   room          Room           @relation(fields: [roomId], references: [id], onDelete: Cascade)
   showtimeSeats ShowtimeSeat[]
+  incidents     SeatIncident[]
 
   @@unique([roomId, row, number])
   @@map("seats")
@@ -418,6 +440,7 @@ model Showtime {
   room          Room           @relation(fields: [roomId], references: [id])
   showtimeSeats ShowtimeSeat[]
   bookings      Booking[]
+  seatIncidents SeatIncident[]
 
   @@index([movieId, startsAt])
   @@index([startsAt])
@@ -492,9 +515,10 @@ model Combo {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  bookingCombos BookingCombo[]
+  bookingCombos   BookingCombo[]
+  concessionItems ConcessionOrderItem[]
   /// What the combo is made of (UC-A04). None = no stock limit.
-  items         ComboItem[]
+  items           ComboItem[]
 
   @@map("combos")
 }
@@ -595,6 +619,8 @@ model Booking {
   showtimeId       String        @map("showtime_id") @db.Uuid
   status           BookingStatus @default(PENDING)
   channel          SalesChannel  @default(WEB)
+  /// Phone of a walk-in customer at the counter (UC-S01), for looking the booking up later.
+  customerPhone    String?       @map("customer_phone")
   subtotal         Int
   discount         Int           @default(0)
   total            Int
@@ -637,11 +663,14 @@ model Booking {
 
 /// Seat history of a booking — kept even after the seat is released.
 model BookingSeat {
-  id         String @id @default(uuid(7)) @db.Uuid
-  bookingId  String @map("booking_id") @db.Uuid
-  showtimeId String @map("showtime_id") @db.Uuid
-  seatId     String @map("seat_id") @db.Uuid
-  price      Int
+  id               String   @id @default(uuid(7)) @db.Uuid
+  bookingId        String   @map("booking_id") @db.Uuid
+  showtimeId       String   @map("showtime_id") @db.Uuid
+  seatId           String   @map("seat_id") @db.Uuid
+  price            Int
+  /// UC-S04: who the ticket was sold to; staff checked their papers. CHECK discount within price.
+  audience         Audience @default(ADULT)
+  audienceDiscount Int      @default(0) @map("audience_discount")
 
   booking      Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   showtimeSeat ShowtimeSeat @relation(fields: [showtimeId, seatId], references: [showtimeId, seatId])
@@ -1003,4 +1032,72 @@ model Review {
   @@index([movieId, status, createdAt])
   @@index([status, createdAt])
   @@map("reviews")
+}
+
+// ───────────────────────────── Counter staff (UC-S01–S06) ─────────────────────────────
+
+/// A broken seat taken out of sale by staff (UC-S06). With a showtime: that showtime only. Without:
+/// every showtime of the room not yet ended, and the seat is switched off (seats.is_active) for new
+/// ones. Open while resolved_at is NULL; partial unique index: one open incident per seat and
+/// showtime (raw SQL). CHECK resolved_at and resolved_by_id set together.
+model SeatIncident {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  roomId       String    @map("room_id") @db.Uuid
+  seatId       String    @map("seat_id") @db.Uuid
+  showtimeId   String?   @map("showtime_id") @db.Uuid
+  reason       String
+  openedById   String    @map("opened_by_id") @db.Uuid
+  resolvedById String?   @map("resolved_by_id") @db.Uuid
+  resolvedAt   DateTime? @map("resolved_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  room       Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  seat       Seat      @relation(fields: [seatId], references: [id], onDelete: Cascade)
+  showtime   Showtime? @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
+  openedBy   User      @relation("SeatIncidentOpenedBy", fields: [openedById], references: [id])
+  resolvedBy User?     @relation("SeatIncidentResolvedBy", fields: [resolvedById], references: [id])
+
+  @@index([roomId, resolvedAt])
+  @@index([seatId])
+  @@index([showtimeId])
+  @@map("seat_incidents")
+}
+
+/// Snacks sold at the counter without a ticket (UC-S02), paid on the spot. CHECKs (raw SQL):
+/// method CASH or CARD_POS, total >= 0, cash_received >= total and only for CASH.
+model ConcessionOrder {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  /// Short code printed on the receipt.
+  code           String          @unique
+  staffId        String          @map("staff_id") @db.Uuid
+  idempotencyKey String          @map("idempotency_key")
+  requestHash    String          @map("request_hash")
+  method         PaymentProvider
+  total          Int
+  cashReceived   Int?            @map("cash_received")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  staff User                  @relation(fields: [staffId], references: [id])
+  items ConcessionOrderItem[]
+
+  @@unique([staffId, idempotencyKey])
+  @@index([createdAt])
+  @@map("concession_orders")
+}
+
+/// Snapshot of one combo line of a counter snack order. CHECK quantity > 0, unit_price >= 0.
+model ConcessionOrderItem {
+  id        String @id @default(uuid(7)) @db.Uuid
+  orderId   String @map("order_id") @db.Uuid
+  comboId   String @map("combo_id") @db.Uuid
+  comboName String @map("combo_name")
+  unitPrice Int    @map("unit_price")
+  quantity  Int
+
+  order ConcessionOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  combo Combo           @relation(fields: [comboId], references: [id])
+
+  @@index([orderId])
+  @@index([comboId])
+  @@map("concession_order_items")
 }

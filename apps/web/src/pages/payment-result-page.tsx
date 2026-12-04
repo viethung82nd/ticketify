@@ -31,6 +31,8 @@ const GATEWAY_NAMES: Record<PaymentProvider, string> = {
   [PaymentProvider.VNPAY]: 'VNPay',
   [PaymentProvider.MOMO]: 'MoMo',
   [PaymentProvider.SEPAY]: 'SePay',
+  [PaymentProvider.CASH]: 'tiền mặt',
+  [PaymentProvider.CARD_POS]: 'thẻ tại quầy',
 };
 
 /**

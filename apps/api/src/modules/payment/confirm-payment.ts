@@ -46,6 +46,9 @@ const REOPENED_BY_A_PAYMENT: Readonly<Record<PaymentProvider, ReadonlySet<Paymen
   [PaymentProvider.MOMO]: new Set([PaymentStatus.FAILED]),
   // SePay never records a failure (no such message): nothing to reopen.
   [PaymentProvider.SEPAY]: new Set(),
+  // Counter payments are settled once, by the member of staff who took the money (UC-S01).
+  [PaymentProvider.CASH]: new Set(),
+  [PaymentProvider.CARD_POS]: new Set(),
 };
 
 /** A VNPay IPN or querydr answer (ROADMAP 3.4, 3.7): `confirmPayment`. */

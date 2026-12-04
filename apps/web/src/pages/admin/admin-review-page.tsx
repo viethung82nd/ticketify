@@ -39,6 +39,8 @@ const GATEWAY_NAMES: Record<PaymentProvider, string> = {
   [PaymentProvider.VNPAY]: 'VNPay',
   [PaymentProvider.MOMO]: 'MoMo',
   [PaymentProvider.SEPAY]: 'SePay (chuyển khoản)',
+  [PaymentProvider.CASH]: 'Quầy (tiền mặt)',
+  [PaymentProvider.CARD_POS]: 'Quầy (máy POS)',
 };
 
 /** What each gateway calls our reference of the attempt. */
@@ -46,6 +48,8 @@ const REFERENCE_NAMES: Record<PaymentProvider, string> = {
   [PaymentProvider.VNPAY]: 'txnRef',
   [PaymentProvider.MOMO]: 'orderId',
   [PaymentProvider.SEPAY]: 'nội dung CK',
+  [PaymentProvider.CASH]: 'mã quầy',
+  [PaymentProvider.CARD_POS]: 'mã quầy',
 };
 
 /** The gateway's transaction id to refund with (`transId` for MoMo, `vnp_TransactionNo` for VNPay). */

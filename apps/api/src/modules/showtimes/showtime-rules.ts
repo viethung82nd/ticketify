@@ -44,11 +44,13 @@ export interface SeatState {
  *
  * No ShowtimeSeat row → UNAVAILABLE. A seat switched off after the showtime was created is
  * UNAVAILABLE too; the layout is frozen while a showtime is upcoming, so that can only happen
- * once the showtime has ended.
+ * once the showtime has ended. A seat BLOCKED by staff (UC-S06) is UNAVAILABLE to customers.
  */
 export function publicSeatStatus(seat: SeatState, now: Date): PublicSeatStatus {
   const row = seat.showtimeSeat;
-  if (row === null || !seat.isActive) return PublicSeatStatus.UNAVAILABLE;
+  if (row === null || !seat.isActive || row.status === ShowtimeSeatStatus.BLOCKED) {
+    return PublicSeatStatus.UNAVAILABLE;
+  }
   if (
     row.status === ShowtimeSeatStatus.HELD &&
     row.heldUntil !== null &&
