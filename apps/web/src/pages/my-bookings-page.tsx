@@ -1,6 +1,6 @@
-import { type Booking, BookingStatus, formatVnd } from '@ticketify/shared';
+import { type Booking, BookingStatus, BookingTab, formatVnd } from '@ticketify/shared';
 import { Download, Ticket } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { EmptyState, ErrorState } from '@/components/catalog/query-states';
 import { Button } from '@/components/ui/button';
 import { useMyBookings } from '@/features/bookings/bookings-api';
@@ -96,8 +96,15 @@ function BookingRow({ booking }: { booking: Booking }) {
  * The download asks the API for a fresh presigned link each time and opens it, so nothing
  * long-lived is kept in the page and the file comes straight from storage.
  */
+const TABS: { value: BookingTab; label: string }[] = [
+  { value: BookingTab.UPCOMING, label: 'Sắp tới' },
+  { value: BookingTab.HISTORY, label: 'Lịch sử' },
+];
+
 export function MyBookingsPage() {
-  const { data, isPending, error, refetch } = useMyBookings();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === BookingTab.HISTORY ? BookingTab.HISTORY : BookingTab.UPCOMING;
+  const { data, isPending, error, refetch } = useMyBookings({ tab });
 
   return (
     <section className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6">
@@ -106,10 +113,26 @@ export function MyBookingsPage() {
         <div>
           <h1 className="text-2xl font-bold text-cream">Vé của tôi</h1>
           <p className="text-sm text-muted-foreground">
-            Mọi đơn bạn đã đặt, mới nhất trước. Vé của đơn đã xác nhận tải được dưới dạng PDF.
+            “Sắp tới”: suất chưa chiếu xong và đơn đang chờ thanh toán. Mở một đơn đã xác nhận để
+            xem mã QR vào rạp, hoặc tải vé PDF.
           </p>
         </div>
       </header>
+
+      <div role="tablist" aria-label="Nhóm đơn" className="flex gap-2">
+        {TABS.map((item) => (
+          <Button
+            key={item.value}
+            role="tab"
+            aria-selected={tab === item.value}
+            variant={tab === item.value ? 'default' : 'outline'}
+            className="rounded-full"
+            onClick={() => setParams(item.value === BookingTab.UPCOMING ? {} : { tab: item.value })}
+          >
+            {item.label}
+          </Button>
+        ))}
+      </div>
 
       {isPending && (
         <div
@@ -120,7 +143,9 @@ export function MyBookingsPage() {
       )}
       {!isPending && !data && <ErrorState error={error} onRetry={() => void refetch()} />}
       {data && data.items.length === 0 && (
-        <EmptyState title="Bạn chưa có đơn nào">
+        <EmptyState
+          title={tab === BookingTab.UPCOMING ? 'Bạn chưa có suất nào sắp tới' : 'Chưa có đơn cũ'}
+        >
           <p>Chọn một suất chiếu và đặt vé, đơn của bạn sẽ xuất hiện ở đây.</p>
           <Button asChild className="mt-3 rounded-xl">
             <Link to="/movies">Xem phim đang chiếu</Link>

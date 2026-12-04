@@ -8,6 +8,7 @@ import {
 import { AppConfig } from '../../config/app-config.service';
 import { ClockService } from '../../infra/clock/clock.service';
 import { PrismaService } from '../../infra/prisma/prisma.service';
+import { TicketEvents } from '../realtime/ticket-events';
 import { CheckInCodeLimiter } from './check-in-code-limiter';
 import { readTicketToken } from './ticket-token';
 
@@ -34,6 +35,8 @@ interface TicketRow {
   room_name: string;
   starts_at: Date;
   booking_code: string;
+  booking_id: string;
+  user_id: string;
 }
 
 const viewOf = (row: TicketRow, checkedInAt: Date | null, status: TicketStatus): CheckedTicket => ({
@@ -74,6 +77,7 @@ export class CheckInService {
     private readonly clock: ClockService,
     private readonly config: AppConfig,
     private readonly codeLimiter: CheckInCodeLimiter,
+    private readonly ticketEvents: TicketEvents,
   ) {}
 
   async check(input: CheckInInput): Promise<CheckInResponse> {
@@ -119,6 +123,12 @@ export class CheckInService {
       RETURNING checked_in_at`;
     if (checked) {
       this.logger.log(`Check-in ${code} (booking ${ticket.booking_code}) by ${input.staffId}`);
+      // UC-C03: the customer's open pages drop this QR now (best-effort, after the commit).
+      this.ticketEvents.checkedIn(ticket.user_id, {
+        bookingId: ticket.booking_id,
+        ticketCode: code,
+        checkedInAt: checked.checked_in_at.toISOString(),
+      });
       return {
         result: CheckInResult.OK,
         ticket: viewOf(ticket, checked.checked_in_at, TicketStatus.CHECKED_IN),
@@ -148,7 +158,8 @@ export class CheckInService {
     const [row] = await this.prisma.$queryRaw<TicketRow[]>`
       SELECT t.code, t.status::text AS status, t.checked_in_at, t.showtime_id,
              s.row AS seat_row, s.number AS seat_number,
-             m.title AS movie_title, r.name AS room_name, st.starts_at, b.code AS booking_code
+             m.title AS movie_title, r.name AS room_name, st.starts_at, b.code AS booking_code,
+             b.id AS booking_id, b.user_id
       FROM tickets t
       JOIN seats s ON s.id = t.seat_id
       JOIN showtimes st ON st.id = t.showtime_id

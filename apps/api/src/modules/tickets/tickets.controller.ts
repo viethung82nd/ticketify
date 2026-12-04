@@ -11,6 +11,7 @@ import {
 import {
   BookingErrorCode,
   BookingStatus,
+  type MyTickets,
   type TicketPdfLink,
   TICKET_LIMITS,
   TicketErrorCode,
@@ -18,6 +19,7 @@ import {
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { apiException, validationFailed } from '../../common/errors/api-error';
 import { PrismaService } from '../../infra/prisma/prisma.service';
+import { MyTicketsService } from './my-tickets.service';
 import { TicketPdfStorage } from './ticket-pdf.storage';
 
 function bookingId(): ParseUUIDPipe {
@@ -58,7 +60,22 @@ export class TicketsController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pdfs: TicketPdfStorage,
+    private readonly myTickets: MyTicketsService,
   ) {}
+
+  @Get(':id/tickets')
+  @ApiOkResponse({
+    description:
+      'The tickets of one of your bookings, by seat, each with its QR (signed token and PNG data ' +
+      'URL) or null and the reason: booking not CONFIRMED, ticket CHECKED_IN or VOID, showtime over',
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED: id is not a UUID' })
+  @ApiNotFoundResponse({
+    description: "BOOKING_NOT_FOUND: no such booking, or another user's (never 403)",
+  })
+  tickets(@CurrentUser() user: AuthUser, @Param('id', bookingId()) id: string): Promise<MyTickets> {
+    return this.myTickets.ofUser(user.id, id);
+  }
 
   @Get(':id/ticket-pdf')
   @ApiOkResponse({

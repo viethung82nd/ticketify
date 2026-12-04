@@ -1,11 +1,17 @@
-import { type Notification, NotificationType, notificationSchema } from '@ticketify/shared';
+import {
+  type Notification,
+  NotificationType,
+  notificationSchema,
+  ticketCheckedInEventSchema,
+} from '@ticketify/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { toast, type ToastTone } from '@/components/ui/toast-store';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { refreshSession } from '@/features/auth/session';
 import { createRealtimeSocket, handshakeRefusalOf } from '@/features/realtime/realtime-socket';
-import { bookingKeys } from '@/features/bookings/bookings-api';
+import { bookingKeys, myBookingKeys } from '@/features/bookings/bookings-api';
+import { myTicketKeys } from '@/features/tickets/tickets-api';
 import { notificationKeys } from './notifications-api';
 
 /** Which notifications are worth interrupting the reader for, and in what tone. */
@@ -72,6 +78,15 @@ export function useNotificationStream(): void {
         description: notification.body,
         to: bookingId ? `/bookings/${bookingId}` : undefined,
       });
+    });
+
+    // UC-C03: a ticket was scanned at the door; its QR goes away now, not at the next refetch.
+    socket.on('ticket:checked_in', (payload: unknown) => {
+      const parsed = ticketCheckedInEventSchema.safeParse(payload);
+      void queryClient.invalidateQueries({
+        queryKey: parsed.success ? myTicketKeys.ofBooking(parsed.data.bookingId) : myTicketKeys.all,
+      });
+      void queryClient.invalidateQueries({ queryKey: myBookingKeys.all });
     });
 
     socket.on('connect_error', (error) => {

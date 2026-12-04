@@ -94,3 +94,40 @@ export const TicketErrorCode = {
   TOO_MANY_ATTEMPTS: 'TOO_MANY_ATTEMPTS',
 } as const;
 export type TicketErrorCode = (typeof TicketErrorCode)[keyof typeof TicketErrorCode];
+
+// ─── The customer's own tickets (UC-C03) ───
+
+/** Why a ticket shows no QR. */
+export const QrUnavailableReason = {
+  /** The booking is not CONFIRMED (waiting for payment, expired, under review). */
+  NOT_CONFIRMED: 'NOT_CONFIRMED',
+  /** Already scanned at the door: the QR would only say "already used". */
+  CHECKED_IN: 'CHECKED_IN',
+  VOID: 'VOID',
+  /** The showtime is over. */
+  SHOWTIME_ENDED: 'SHOWTIME_ENDED',
+} as const;
+export type QrUnavailableReason = (typeof QrUnavailableReason)[keyof typeof QrUnavailableReason];
+
+/**
+ * One ticket of the customer's booking. `qrPayload` is the signed token the door scans (the same
+ * one the PDF prints) and `qrImage` a PNG data URL of it; both are `null` with a reason when the
+ * ticket cannot be used now.
+ */
+export const myTicketSchema = z.object({
+  code: z.string(),
+  seatLabel: z.string(),
+  status: z.string(),
+  checkedInAt: z.string().nullable(),
+  qrPayload: z.string().nullable(),
+  qrImage: z.string().nullable(),
+  qrUnavailableReason: z.enum(Object.values(QrUnavailableReason)).nullable(),
+});
+export type MyTicket = z.infer<typeof myTicketSchema>;
+
+/** `GET /bookings/:id/tickets`. */
+export const myTicketsSchema = z.object({
+  bookingId: z.uuid(),
+  tickets: z.array(myTicketSchema),
+});
+export type MyTickets = z.infer<typeof myTicketsSchema>;

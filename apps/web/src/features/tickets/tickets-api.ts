@@ -2,10 +2,12 @@ import {
   type CheckInRequest,
   type CheckInResponse,
   checkInResponseSchema,
+  type MyTickets,
+  myTicketsSchema,
   type TicketPdfLink,
   ticketPdfLinkSchema,
 } from '@ticketify/shared';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 
 /** `POST /tickets/check-in` (staff). Every verdict is a 200; only a bad request throws. */
@@ -32,4 +34,26 @@ export const useTicketPdf = () =>
     onSuccess: (link) => {
       window.open(link.url, '_blank', 'noopener,noreferrer');
     },
+  });
+
+/** `GET /bookings/:id/tickets` (UC-C03): the tickets of one of your bookings, each with its QR. */
+export async function getMyTickets(bookingId: string): Promise<MyTickets> {
+  const res = await apiClient.get<unknown>(`/bookings/${bookingId}/tickets`);
+  return myTicketsSchema.parse(res.data);
+}
+
+export const myTicketKeys = {
+  all: ['me', 'tickets'] as const,
+  ofBooking: (bookingId: string) => ['me', 'tickets', bookingId] as const,
+};
+
+/**
+ * A scan at the door arrives as `ticket:checked_in` (useNotificationStream), which invalidates
+ * this; the QR is also dropped on its own once the showtime ends (refetch on focus).
+ */
+export const useMyTickets = (bookingId: string, enabled = true) =>
+  useQuery({
+    queryKey: myTicketKeys.ofBooking(bookingId),
+    queryFn: () => getMyTickets(bookingId),
+    enabled,
   });

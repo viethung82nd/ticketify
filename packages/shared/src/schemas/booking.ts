@@ -201,3 +201,13 @@ export const BookingErrorCode = {
   TOO_MANY_ATTEMPTS: 'TOO_MANY_ATTEMPTS',
 } as const;
 export type BookingErrorCode = (typeof BookingErrorCode)[keyof typeof BookingErrorCode];
+
+/**
+ * Tabs of "Vé của tôi" (UC-C03). `UPCOMING`: CONFIRMED with the showtime not over yet, or PENDING
+ * still payable; newest showtime last (the next one first). `HISTORY`: everything else.
+ */
+export const BookingTab = {
+  UPCOMING: 'upcoming',
+  HISTORY: 'history',
+} as const;
+export type BookingTab = (typeof BookingTab)[keyof typeof BookingTab];

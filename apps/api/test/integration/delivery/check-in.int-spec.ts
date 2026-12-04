@@ -1,12 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { type CheckInResponse, CheckInResult, Role } from '@ticketify/shared';
+import {
+  type Booking,
+  type CheckInResponse,
+  CheckInResult,
+  type MyTickets,
+  type Page,
+  Role,
+} from '@ticketify/shared';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { ClockService } from '../../../src/infra/clock/clock.service';
 import { FakeClock } from '../../../src/infra/clock/testing/fake-clock';
 import { AccessTokenIssuer } from '../../../src/modules/auth/tokens/access-token.issuer';
+import { TicketEvents } from '../../../src/modules/realtime/ticket-events';
 import { ticketToken } from '../../../src/modules/tickets/ticket-token';
 import { appTestEnv } from '../../support/app-env';
 import { accessTokenFor, userIdWithRole } from '../../support/auth';
@@ -398,6 +406,119 @@ describe('Check-in — POST /tickets/check-in (real Postgres + Redis)', () => {
       }
 
       expect((await miss()).status).toBe(200);
+    });
+  });
+
+  // ─── The customer's side (UC-C03) ───
+
+  describe("the customer's tickets: GET /bookings/:id/tickets, tabs, and the check-in event", () => {
+    const ownerToken = (userId: string) =>
+      app.get(AccessTokenIssuer).issue({ id: userId, role: Role.USER }).token;
+    const ticketsOf = (token: string, bookingId: string) =>
+      request(app.getHttpServer())
+        .get(`/bookings/${bookingId}/tickets`)
+        .set('Authorization', `Bearer ${token}`);
+
+    it('the owner gets one QR per ticket, by seat: the same signed token the door scans', async () => {
+      const scene = await sold(2);
+      const res = await ticketsOf(ownerToken(scene.booking.userId), scene.booking.id);
+      expect(res.status).toBe(200);
+      const body = bodyOf<MyTickets>(res);
+      expect(body.bookingId).toBe(scene.booking.id);
+      expect(body.tickets).toHaveLength(2);
+      for (const ticket of body.tickets) {
+        expect(ticket.qrPayload).toBe(ticketToken(ticket.code, QR_SECRET));
+        expect(ticket.qrImage).toMatch(/^data:image\/png;base64,/);
+        expect(ticket.qrUnavailableReason).toBeNull();
+      }
+      expect(body.tickets.map((t) => t.seatLabel)).toEqual(
+        [...body.tickets.map((t) => t.seatLabel)].sort(),
+      );
+    });
+
+    it("someone else's booking, or no booking at all, is 404 BOOKING_NOT_FOUND", async () => {
+      const scene = await sold(1);
+      const stranger = await fixtures.user();
+      for (const id of [scene.booking.id, randomUUID()]) {
+        const res = await ticketsOf(ownerToken(stranger.id), id);
+        expect(res.status).toBe(404);
+        expect(errorOf(res).code).toBe('BOOKING_NOT_FOUND');
+      }
+    });
+
+    it('a checked-in ticket loses its QR, and the owner is told over realtime at once', async () => {
+      const scene = await sold(2);
+      const events = app.get(TicketEvents);
+      const spy = jest.spyOn(events, 'checkedIn');
+      try {
+        const [first] = scene.tickets;
+        const res = await scan(staffToken, { token: ticketToken(first!.code, QR_SECRET) });
+        expect(bodyOf<CheckInResponse>(res).result).toBe(CheckInResult.OK);
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(spy).toHaveBeenCalledWith(scene.booking.userId, {
+          bookingId: scene.booking.id,
+          ticketCode: first!.code,
+          checkedInAt: clock.now().toISOString(),
+        });
+        // A second scan is refused and sends nothing.
+        await scan(staffToken, { token: ticketToken(first!.code, QR_SECRET) });
+        expect(spy).toHaveBeenCalledTimes(1);
+      } finally {
+        spy.mockRestore();
+      }
+      const body = bodyOf<MyTickets>(
+        await ticketsOf(ownerToken(scene.booking.userId), scene.booking.id),
+      );
+      const byCode = new Map(body.tickets.map((t) => [t.code, t]));
+      expect(byCode.get(scene.tickets[0]!.code)).toMatchObject({
+        status: 'CHECKED_IN',
+        qrPayload: null,
+        qrImage: null,
+        qrUnavailableReason: 'CHECKED_IN',
+      });
+      expect(byCode.get(scene.tickets[1]!.code)?.qrUnavailableReason).toBeNull();
+    });
+
+    it('no QR for a VOID ticket, once the showtime is over, or for a booking not CONFIRMED', async () => {
+      const voided = await sold(1, 'VOID');
+      const reasonOf = async (userId: string, bookingId: string) =>
+        bodyOf<MyTickets>(await ticketsOf(ownerToken(userId), bookingId)).tickets.map(
+          (t) => t.qrUnavailableReason,
+        );
+      expect(await reasonOf(voided.booking.userId, voided.booking.id)).toEqual(['VOID']);
+
+      const review = await sold(1);
+      await db.prisma.booking.update({
+        where: { id: review.booking.id },
+        data: { status: 'NEEDS_REVIEW' },
+      });
+      expect(await reasonOf(review.booking.userId, review.booking.id)).toEqual(['NOT_CONFIRMED']);
+
+      const over = await sold(1);
+      clock.set('2026-11-05T14:30:00.000Z');
+      expect(await reasonOf(over.booking.userId, over.booking.id)).toEqual(['SHOWTIME_ENDED']);
+    });
+
+    it('?tab=upcoming lists what is still to come; ?tab=history the rest', async () => {
+      const scene = await sold(1);
+      // A fresh token per call: the clock jumps past the access token lifetime.
+      const token = () => ownerToken(scene.booking.userId);
+      const tab = async (name: string) => {
+        const res = await request(app.getHttpServer())
+          .get(`/me/bookings?tab=${name}`)
+          .set('Authorization', `Bearer ${token()}`);
+        expect(res.status).toBe(200);
+        return bodyOf<Page<Booking>>(res).items.map((b) => b.id);
+      };
+      expect(await tab('upcoming')).toEqual([scene.booking.id]);
+      expect(await tab('history')).toEqual([]);
+      clock.set('2026-11-05T14:30:00.000Z');
+      expect(await tab('upcoming')).toEqual([]);
+      expect(await tab('history')).toEqual([scene.booking.id]);
+      const bad = await request(app.getHttpServer())
+        .get('/me/bookings?tab=later')
+        .set('Authorization', `Bearer ${token()}`);
+      expect(bad.status).toBe(400);
     });
   });
 });
