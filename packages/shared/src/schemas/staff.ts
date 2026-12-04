@@ -126,6 +126,10 @@ export const StaffErrorCode = {
   POS_BOOKING_NOT_FOUND: 'POS_BOOKING_NOT_FOUND',
   /** 404: no booking with this id in the staff's rooms, or it is not CONFIRMED (print). */
   BOOKING_NOT_PRINTABLE: 'BOOKING_NOT_PRINTABLE',
+  /** 409 (UC-S06): some seats are HELD or SOLD; `details.seatLabels`. Nothing was blocked. */
+  SEAT_NOT_BLOCKABLE: 'SEAT_NOT_BLOCKABLE',
+  /** 404: no open incident with this id in the staff's rooms. */
+  SEAT_INCIDENT_NOT_FOUND: 'SEAT_INCIDENT_NOT_FOUND',
   /** 409: the booking can no longer be paid (expired, or its seats were lost). */
   POS_BOOKING_NOT_PAYABLE: 'POS_BOOKING_NOT_PAYABLE',
 } as const;
@@ -182,3 +186,35 @@ export const ticketPrintSchema = z.object({
   printedAt: z.string(),
 });
 export type TicketPrint = z.infer<typeof ticketPrintSchema>;
+
+// ─── Broken seats (UC-S06) ───
+
+/**
+ * `POST /staff/incidents`: take seats out of sale with a reason. With `showtimeId` only for that
+ * showtime; without, for the whole room: every showtime not yet over, and the ones created while
+ * the incident stays open. All the seats or none: a HELD or SOLD seat refuses the lot (409).
+ */
+export const seatIncidentRequestSchema = z.object({
+  roomId: z.uuid(),
+  seatIds: z.array(z.uuid()).min(1).max(50),
+  showtimeId: z.uuid().optional(),
+  reason: z.string().trim().min(1).max(500),
+});
+export type SeatIncidentRequest = z.infer<typeof seatIncidentRequestSchema>;
+
+/** An open incident, as listed at the door. */
+export const seatIncidentSchema = z.object({
+  id: z.uuid(),
+  roomId: z.uuid(),
+  roomName: z.string(),
+  seatId: z.uuid(),
+  seatLabel: z.string(),
+  /** Null: the whole room. */
+  showtimeId: z.uuid().nullable(),
+  showtimeStartsAt: z.string().nullable(),
+  movieTitle: z.string().nullable(),
+  reason: z.string(),
+  openedByName: z.string(),
+  createdAt: z.string(),
+});
+export type SeatIncident = z.infer<typeof seatIncidentSchema>;
