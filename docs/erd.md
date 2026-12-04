@@ -48,6 +48,9 @@ erDiagram
     vouchers ||--o{ voucher_usages : "used by"
     bookings ||--o| voucher_usages : "applies"
     users ||--o{ voucher_usages : "uses"
+    users ||--o{ loyalty_point_ledger : "points"
+    bookings |o--o{ loyalty_point_ledger : "earned by"
+    users ||--o{ email_otps : "email change"
 
     users {
         uuid id PK
@@ -56,8 +59,33 @@ erDiagram
         text full_name
         text phone "nullable"
         role role "USER | ADMIN | STAFF | CINEMA_MANAGER | POS_STAFF | TICKET_CHECKER"
+        date date_of_birth "nullable"
+        member_tier tier "MEMBER | VIP | VVIP, never down"
+        int lifetime_spend "CHECK >= 0"
+        int points_balance "CHECK >= 0"
         timestamptz created_at
         timestamptz updated_at
+    }
+
+    loyalty_point_ledger {
+        uuid id PK
+        uuid user_id FK
+        int delta "CHECK <> 0"
+        loyalty_reason reason "EARN | REDEEM | REFUND | EXPIRE | ADJUST"
+        uuid booking_id FK "nullable; one EARN per booking (partial UK)"
+        timestamptz expires_at "nullable"
+        timestamptz created_at
+    }
+
+    email_otps {
+        uuid id PK
+        uuid user_id FK
+        text new_email
+        text code_hash "sha256(id:code)"
+        int attempts "CHECK >= 0"
+        timestamptz expires_at
+        timestamptz consumed_at "nullable"
+        timestamptz created_at
     }
 
     refresh_tokens {

@@ -24,6 +24,7 @@ import { LoginPage } from '@/pages/login-page';
 import { MovieDetailPage } from '@/pages/movie-detail-page';
 import { MoviesPage } from '@/pages/movies-page';
 import { MyBookingsPage } from '@/pages/my-bookings-page';
+import { ProfilePage } from '@/pages/profile-page';
 import { NotFoundPage } from '@/pages/not-found-page';
 import { PaymentResultPage } from '@/pages/payment-result-page';
 import { RegisterPage } from '@/pages/register-page';
@@ -76,6 +77,7 @@ export const router = createBrowserRouter([
           { path: 'showtimes/:id/book', element: <BookingPage /> },
           { path: 'bookings/:id', element: <BookingDetailPage /> },
           { path: 'me/bookings', element: <MyBookingsPage /> },
+          { path: 'me/profile', element: <ProfilePage /> },
           // vnp_ReturnUrl. Behind login: a guest is sent to /login with the query kept in `from`.
           { path: 'payment/result', element: <PaymentResultPage /> },
           // MoMo redirectUrl (MOMO_REDIRECT_URL), same rules.
