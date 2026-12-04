@@ -39,7 +39,7 @@ export interface LockedSeatRow {
 }
 
 /**
- * Seats that cannot be held: SOLD, or HELD by a hold that has not expired. A HELD seat whose
+ * Seats that cannot be held: SOLD, BLOCKED (UC-S06), or HELD by a hold that has not expired. A HELD seat whose
  * `heldUntil <= now` counts as free (lazy expiry, PLAN §4): no job has to release it first.
  */
 export function unavailableSeatIds(rows: readonly LockedSeatRow[], now: Date): string[] {
@@ -47,6 +47,7 @@ export function unavailableSeatIds(rows: readonly LockedSeatRow[], now: Date): s
     .filter(
       (row) =>
         row.status === ShowtimeSeatStatus.SOLD ||
+        row.status === ShowtimeSeatStatus.BLOCKED ||
         (row.status === ShowtimeSeatStatus.HELD &&
           (row.heldUntil === null || row.heldUntil.getTime() > now.getTime())),
     )

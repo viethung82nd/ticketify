@@ -19,20 +19,32 @@ export const AuditAction = {
   USER_ROOMS_SET: 'user.rooms_set',
   USER_LOCKED: 'user.locked',
   USER_UNLOCKED: 'user.unlocked',
+  /** UC-S03: staff printed the tickets of a booking again. */
+  TICKETS_REPRINTED: 'tickets.reprinted',
+  /** UC-S01: staff sold seats leaving a single empty seat between them, with a reason. */
+  ORPHAN_SEAT_OVERRIDE: 'booking.orphan_seat_override',
+  /** UC-S06: staff took a broken seat out of sale, or put it back. */
+  SEAT_BLOCKED: 'seat.blocked',
+  SEAT_UNBLOCKED: 'seat.unblocked',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 
 /** The kind of row an action was about; `entityId` is that row's id. */
-export const AuditEntity = { BOOKING: 'booking', PAYMENT: 'payment', USER: 'user' } as const;
+export const AuditEntity = {
+  BOOKING: 'booking',
+  PAYMENT: 'payment',
+  USER: 'user',
+  SEAT_INCIDENT: 'seat_incident',
+} as const;
 export type AuditEntity = (typeof AuditEntity)[keyof typeof AuditEntity];
 
 export interface AuditLogInput {
   action: AuditAction;
   entityType: AuditEntity;
   entityId: string;
-  /** The admin who acted. */
+  /** The admin or member of staff who acted. */
   actorId: string;
-  /** What the admin wrote. Required for every action logged so far. */
+  /** What they wrote. Required for every action logged so far. */
   note: string;
   /** The fields the action changed, as they were and as they became. */
   before: Prisma.InputJsonObject;

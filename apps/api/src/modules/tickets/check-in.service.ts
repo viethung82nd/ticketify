@@ -1,12 +1,10 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { apiException } from '../../common/errors/api-error';
+import { Injectable, Logger } from '@nestjs/common';
+import { assertRoomInScope } from '../../common/room-scope';
 import {
-  AdminUserErrorCode,
   type CheckedTicket,
   CheckInResult,
   type CheckInResponse,
   type Role,
-  SCOPED_ROLES,
   TicketStatus,
 } from '@ticketify/shared';
 import { AppConfig } from '../../config/app-config.service';
@@ -111,18 +109,12 @@ export class CheckInService {
     const ticket = await this.read(code);
     if (!ticket) return { result: CheckInResult.NOT_FOUND };
 
-    if (input.staffRole && SCOPED_ROLES.includes(input.staffRole)) {
-      const scope = await this.prisma.staffRoomScope.findUnique({
-        where: { userId_roomId: { userId: input.staffId, roomId: ticket.room_id } },
-        select: { roomId: true },
-      });
-      if (!scope) {
-        throw apiException(
-          HttpStatus.FORBIDDEN,
-          AdminUserErrorCode.ROOM_OUT_OF_SCOPE,
-          'This showtime is in a room outside your scope',
-        );
-      }
+    if (input.staffRole) {
+      await assertRoomInScope(
+        this.prisma,
+        { id: input.staffId, role: input.staffRole },
+        ticket.room_id,
+      );
     }
 
     if (input.showtimeId && ticket.showtime_id !== input.showtimeId) {

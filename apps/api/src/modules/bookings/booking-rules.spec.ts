@@ -68,9 +68,10 @@ describe('unavailableSeatIds (lazy expiry)', () => {
       row(3, ShowtimeSeatStatus.HELD, '2026-11-01T10:00:00.000Z'),
       row(4, ShowtimeSeatStatus.HELD, '2026-11-01T10:00:00.001Z'),
       row(5, ShowtimeSeatStatus.SOLD),
+      row(6, ShowtimeSeatStatus.BLOCKED),
     ];
 
-    expect(unavailableSeatIds(rows, NOW)).toEqual([SEAT(4), SEAT(5)]);
+    expect(unavailableSeatIds(rows, NOW)).toEqual([SEAT(4), SEAT(5), SEAT(6)]);
   });
 });
 

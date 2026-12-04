@@ -38,4 +38,6 @@ export const PROVIDER_LABELS: Readonly<Record<PaymentProvider, string>> = {
   [PaymentProvider.VNPAY]: 'VNPay',
   [PaymentProvider.MOMO]: 'MoMo',
   [PaymentProvider.SEPAY]: 'SePay',
+  [PaymentProvider.CASH]: 'Tiền mặt',
+  [PaymentProvider.CARD_POS]: 'Thẻ tại quầy',
 };
