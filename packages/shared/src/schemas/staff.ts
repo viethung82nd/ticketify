@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Audience, PaymentProvider, type Role } from '../enums.js';
 import { Permission, rolesWith } from './admin-users.js';
 import { bookingSchema } from './booking.js';
+import { myTicketSchema } from './ticket.js';
 
 /** Counter staff area (`/staff/*`, UC-S01–S06, docs/STAFF_PLAN.md). */
 
@@ -123,7 +124,61 @@ export const StaffErrorCode = {
   ORPHAN_SEAT: 'ORPHAN_SEAT',
   /** 404: no counter booking of this member of staff with this id. */
   POS_BOOKING_NOT_FOUND: 'POS_BOOKING_NOT_FOUND',
+  /** 404: no booking with this id in the staff's rooms, or it is not CONFIRMED (print). */
+  BOOKING_NOT_PRINTABLE: 'BOOKING_NOT_PRINTABLE',
   /** 409: the booking can no longer be paid (expired, or its seats were lost). */
   POS_BOOKING_NOT_PAYABLE: 'POS_BOOKING_NOT_PAYABLE',
 } as const;
 export type StaffErrorCode = (typeof StaffErrorCode)[keyof typeof StaffErrorCode];
+
+// ─── Snacks without a ticket (UC-S02) ───
+
+/** `POST /staff/pos/concessions`: combos sold on their own, paid on the spot. */
+export const concessionRequestSchema = z.object({
+  items: z
+    .array(z.object({ comboId: z.uuid(), quantity: z.number().int().min(1).max(20) }))
+    .min(1)
+    .max(10),
+  method: z.enum(PosPaymentMethod),
+  /** CASH only: at least the total. */
+  cashReceived: z.number().int().optional(),
+});
+export type ConcessionRequest = z.infer<typeof concessionRequestSchema>;
+
+/** A counter snack order, as printed on its receipt. */
+export const concessionOrderSchema = z.object({
+  id: z.uuid(),
+  code: z.string(),
+  items: z.array(
+    z.object({
+      comboId: z.uuid(),
+      name: z.string(),
+      unitPrice: z.number().int(),
+      quantity: z.number().int(),
+      amount: z.number().int(),
+    }),
+  ),
+  total: z.number().int(),
+  method: z.enum(PosPaymentMethod),
+  cashReceived: z.number().int().nullable(),
+  change: z.number().int().nullable(),
+  cashierName: z.string(),
+  createdAt: z.string(),
+});
+export type ConcessionOrder = z.infer<typeof concessionOrderSchema>;
+
+// ─── Look-up and printing (UC-S03) ───
+
+/** `GET /staff/lookup?q=`: a booking code, or a customer phone (account or counter). */
+export const STAFF_LOOKUP_LIMIT = 20;
+
+/** `GET /staff/bookings/:id/print`: everything a paper ticket and its receipt show. */
+export const ticketPrintSchema = z.object({
+  booking: bookingSchema,
+  tickets: z.array(myTicketSchema),
+  /** How the booking was paid: an online gateway or the counter. */
+  paidWith: z.enum(PaymentProvider).nullable(),
+  cashierName: z.string(),
+  printedAt: z.string(),
+});
+export type TicketPrint = z.infer<typeof ticketPrintSchema>;
