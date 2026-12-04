@@ -34,6 +34,25 @@ async function seedUsers(prisma: PrismaClient, env: SeedEnv): Promise<void> {
   }
 }
 
+/** Seed users of a room-scoped role (UC-A08) work in every seeded room. */
+async function seedStaffScopes(prisma: PrismaClient): Promise<void> {
+  const scoped = USERS.filter(
+    (user) => user.role === 'POS_STAFF' || user.role === 'TICKET_CHECKER',
+  );
+  const users = await prisma.user.findMany({
+    where: { email: { in: scoped.map((user) => user.email) } },
+    select: { id: true },
+  });
+  const rooms = await prisma.room.findMany({
+    where: { name: { in: ROOMS.map((room) => room.name) } },
+    select: { id: true },
+  });
+  await prisma.staffRoomScope.createMany({
+    data: users.flatMap((user) => rooms.map((room) => ({ userId: user.id, roomId: room.id }))),
+    skipDuplicates: true,
+  });
+}
+
 async function seedPrices(prisma: PrismaClient): Promise<void> {
   for (const seatType of Object.values(SeatType)) {
     for (const dayType of Object.values(DayType)) {
@@ -105,6 +124,7 @@ async function main(): Promise<void> {
     await seedUsers(prisma, env);
     await seedPrices(prisma);
     await seedRooms(prisma);
+    await seedStaffScopes(prisma);
     await seedCatalog(prisma);
     const images = await seedMovieImages(prisma, seedStorageOf(env));
     const showtimes = await seedShowtimes(prisma, {
