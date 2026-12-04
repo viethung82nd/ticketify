@@ -23,6 +23,7 @@
 | `products_stock_check` | `products` | `stock_quantity >= 0` (`*_combo_stock` migration, UC-A04; exercised in `booking/combo-stock.int-spec.ts`) |
 | `combo_items_quantity_check` | `combo_items` | `quantity > 0` |
 | `booking_stock_reservations_quantity_check` | `booking_stock_reservations` | `quantity > 0` |
+| `users_lock_check` | `users` | `(locked_at IS NULL) = (locked_reason IS NULL)` (`*_users_rbac` migration, UC-A08; exercised in `users/admin-users.int-spec.ts`) |
 | `reviews_rating_check` | `reviews` | `rating BETWEEN 1 AND 5` (`*_movie_reviews` migration, UC-C06; exercised in `catalog/reviews.int-spec.ts`) |
 | `reviews_content_check` | `reviews` | `content IS NULL OR char_length(content) <= 2000` |
 | `movies_rating_check` | `movies` | `review_count >= 0 AND rating_total BETWEEN review_count AND 5 * review_count` |

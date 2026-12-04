@@ -14,11 +14,16 @@ export const AuditAction = {
   BOOKING_REVIEW_RESOLVED: 'booking.review_resolved',
   /** An admin marked a REFUND_REQUIRED payment refunded, after refunding it outside (D2, UC-A09). */
   PAYMENT_REFUNDED: 'payment.refunded',
+  /** UC-A08: an admin changed a user's role, room scope or lock. */
+  USER_ROLE_CHANGED: 'user.role_changed',
+  USER_ROOMS_SET: 'user.rooms_set',
+  USER_LOCKED: 'user.locked',
+  USER_UNLOCKED: 'user.unlocked',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 
 /** The kind of row an action was about; `entityId` is that row's id. */
-export const AuditEntity = { BOOKING: 'booking', PAYMENT: 'payment' } as const;
+export const AuditEntity = { BOOKING: 'booking', PAYMENT: 'payment', USER: 'user' } as const;
 export type AuditEntity = (typeof AuditEntity)[keyof typeof AuditEntity];
 
 export interface AuditLogInput {
