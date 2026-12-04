@@ -5,6 +5,7 @@ import {
   type BookingStatus,
   cinemaDayRange,
   type Page,
+  type PaymentStatus,
   seatLabel,
 } from '@ticketify/shared';
 import { validationFailed } from '../../common/errors/api-error';
@@ -35,6 +36,7 @@ type Row = Prisma.BookingGetPayload<{ include: typeof ROW_INCLUDE }>;
 
 export interface AdminBookingsQuery {
   status?: BookingStatus;
+  paymentStatus?: PaymentStatus;
   q?: string;
   from?: string;
   to?: string;
@@ -65,6 +67,7 @@ export class AdminBookingsService {
 
     const where: Prisma.BookingWhereInput = {
       ...(query.status ? { status: query.status } : {}),
+      ...(query.paymentStatus ? { payments: { some: { status: query.paymentStatus } } } : {}),
       ...(query.from || query.to
         ? {
             createdAt: {
@@ -91,13 +94,18 @@ export class AdminBookingsService {
   }
 
   /**
-   * The booking code exactly (codes are upper case, `bookingCode()`) or part of the email (emails
-   * are stored lower case). Prisma does **not** escape LIKE wildcards in `contains` (measured: `%`
+   * The booking code exactly (codes are upper case, `bookingCode()`), a payment's `txnRef` or
+   * gateway transaction id exactly (UC-A09), or part of the email (stored lower case) or phone. Prisma does **not** escape LIKE wildcards in `contains` (measured: `%`
    * matched every booking), so `\`, `%` and `_` are escaped here and match themselves.
    */
   private search(q: string): Prisma.BookingWhereInput[] {
     const literal = q.toLowerCase().replace(/[\\%_]/g, (char) => `\\${char}`);
-    return [{ code: q.toUpperCase() }, { user: { email: { contains: literal } } }];
+    return [
+      { code: q.toUpperCase() },
+      { payments: { some: { OR: [{ txnRef: q }, { providerTransactionId: q }] } } },
+      { user: { email: { contains: literal } } },
+      { user: { phone: { contains: literal } } },
+    ];
   }
 
   private view(row: Row): AdminBooking {

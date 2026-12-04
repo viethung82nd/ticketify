@@ -12,11 +12,13 @@ export const AuditAction = {
    * system (PLAN §5 "Xử lý NEEDS_REVIEW"). The booking keeps its status; no money moves.
    */
   BOOKING_REVIEW_RESOLVED: 'booking.review_resolved',
+  /** An admin marked a REFUND_REQUIRED payment refunded, after refunding it outside (D2, UC-A09). */
+  PAYMENT_REFUNDED: 'payment.refunded',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 
 /** The kind of row an action was about; `entityId` is that row's id. */
-export const AuditEntity = { BOOKING: 'booking' } as const;
+export const AuditEntity = { BOOKING: 'booking', PAYMENT: 'payment' } as const;
 export type AuditEntity = (typeof AuditEntity)[keyof typeof AuditEntity];
 
 export interface AuditLogInput {
