@@ -72,13 +72,24 @@ export const checkedTicketSchema = z.object({
   bookingCode: z.string(),
   /** ISO instant of the check-in: now for `OK`, the earlier one for `ALREADY_USED`. */
   checkedInAt: z.string().nullable(),
+  /** Who checked it in (S11): settles "I never went in" at the door. Null until checked in. */
+  checkedInByName: z.string().nullable(),
 });
 export type CheckedTicket = z.infer<typeof checkedTicketSchema>;
 
-/** `ticket` is absent only for `NOT_FOUND`, where there is nothing to describe. */
-export const checkInResponseSchema = z.object({
+const checkInVerdictSchema = z.object({
   result: z.enum(Object.values(CheckInResult)),
   ticket: checkedTicketSchema.optional(),
+});
+
+/**
+ * `ticket` is absent only for `NOT_FOUND`, where there is nothing to describe.
+ *
+ * A booking code typed by hand (UC-S05) checks in every ticket of the booking: `batch` holds one
+ * verdict per ticket, and `result`/`ticket` sum it up (`OK` when at least one went in).
+ */
+export const checkInResponseSchema = checkInVerdictSchema.extend({
+  batch: z.array(checkInVerdictSchema).optional(),
 });
 export type CheckInResponse = z.infer<typeof checkInResponseSchema>;
 
@@ -131,3 +142,11 @@ export const myTicketsSchema = z.object({
   tickets: z.array(myTicketSchema),
 });
 export type MyTickets = z.infer<typeof myTicketsSchema>;
+
+/** `GET /staff/showtimes/:id/check-in`: how many of a showtime's tickets have gone in. */
+export const checkInProgressSchema = z.object({
+  /** Valid tickets (issued or checked in): voided ones do not count. */
+  tickets: z.number().int(),
+  checkedIn: z.number().int(),
+});
+export type CheckInProgress = z.infer<typeof checkInProgressSchema>;

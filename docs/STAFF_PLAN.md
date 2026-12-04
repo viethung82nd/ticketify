@@ -25,6 +25,6 @@ Lập ngày 05/12/2026. Chủ dự án giao Claude tự quyết; các quyết đ
 - [x] M1 `StaffLayout`, route guard, `GET /staff/scope`, `GET /staff/showtimes`
 - [x] M2 POS vé và giảm giá đối tượng (UC-S01, S04)
 - [x] M3 POS bắp nước, tra cứu và in vé (UC-S02, S03)
-- [ ] M4 Check-in QR (UC-S05)
+- [x] M4 Check-in QR (UC-S05)
 - [ ] M5 Khóa ghế sự cố (UC-S06)
 - [ ] M6 Kiểm thử tích hợp, seed tài khoản nhân viên, tài liệu

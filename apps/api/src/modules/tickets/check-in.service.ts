@@ -42,9 +42,15 @@ interface TicketRow {
   booking_code: string;
   booking_id: string;
   user_id: string;
+  checked_in_by_name: string | null;
 }
 
-const viewOf = (row: TicketRow, checkedInAt: Date | null, status: TicketStatus): CheckedTicket => ({
+const viewOf = (
+  row: TicketRow,
+  checkedInAt: Date | null,
+  status: TicketStatus,
+  checkedInByName: string | null = row.checked_in_by_name,
+): CheckedTicket => ({
   code: row.code,
   seatLabel: `${row.seat_row}${row.seat_number}`,
   status,
@@ -54,6 +60,7 @@ const viewOf = (row: TicketRow, checkedInAt: Date | null, status: TicketStatus):
   showtimeId: row.showtime_id,
   bookingCode: row.booking_code,
   checkedInAt: checkedInAt?.toISOString() ?? null,
+  checkedInByName: checkedInAt ? checkedInByName : null,
 });
 
 /**
@@ -107,8 +114,33 @@ export class CheckInService {
     if (!code) return { result: CheckInResult.NOT_FOUND };
 
     const ticket = await this.read(code);
-    if (!ticket) return { result: CheckInResult.NOT_FOUND };
+    if (ticket) return this.checkTicket(ticket, input);
+    return input.code ? this.checkBooking(code, input) : { result: CheckInResult.NOT_FOUND };
+  }
 
+  /**
+   * A booking code typed by hand: every ticket of the booking, one after the other, each with the
+   * same single-statement decision as a scan. The summary is `OK` when anyone went in.
+   */
+  private async checkBooking(code: string, input: CheckInInput): Promise<CheckInResponse> {
+    const codes = await this.prisma.$queryRaw<{ code: string }[]>`
+      SELECT t.code FROM tickets t
+      JOIN bookings b ON b.id = t.booking_id
+      JOIN seats s ON s.id = t.seat_id
+      WHERE b.code = ${code}
+      ORDER BY s.row, s.number`;
+    const batch: CheckInResponse[] = [];
+    for (const row of codes) {
+      const ticket = await this.read(row.code);
+      if (ticket) batch.push(await this.checkTicket(ticket, input));
+    }
+    if (batch.length === 0) return { result: CheckInResult.NOT_FOUND };
+    const summary = batch.find((one) => one.result === CheckInResult.OK) ?? batch[0]!;
+    return { result: summary.result, ticket: summary.ticket, batch };
+  }
+
+  private async checkTicket(ticket: TicketRow, input: CheckInInput): Promise<CheckInResponse> {
+    const code = ticket.code;
     if (input.staffRole) {
       await assertRoomInScope(
         this.prisma,
@@ -128,12 +160,13 @@ export class CheckInService {
     }
 
     const now = this.clock.now();
-    const [checked] = await this.prisma.$queryRaw<{ checked_in_at: Date }[]>`
+    const [checked] = await this.prisma.$queryRaw<{ checked_in_at: Date; by_name: string }[]>`
       UPDATE tickets
       SET status = 'CHECKED_IN', checked_in_at = ${now}, checked_in_by_id = ${input.staffId}::uuid,
           updated_at = ${now}
       WHERE code = ${code} AND status = 'ISSUED'
-      RETURNING checked_in_at`;
+      RETURNING checked_in_at,
+                (SELECT full_name FROM users WHERE id = ${input.staffId}::uuid) AS by_name`;
     if (checked) {
       this.logger.log(`Check-in ${code} (booking ${ticket.booking_code}) by ${input.staffId}`);
       // UC-C03: the customer's open pages drop this QR now (best-effort, after the commit).
@@ -144,7 +177,7 @@ export class CheckInService {
       });
       return {
         result: CheckInResult.OK,
-        ticket: viewOf(ticket, checked.checked_in_at, TicketStatus.CHECKED_IN),
+        ticket: viewOf(ticket, checked.checked_in_at, TicketStatus.CHECKED_IN, checked.by_name),
       };
     }
 
@@ -172,8 +205,9 @@ export class CheckInService {
       SELECT t.code, t.status::text AS status, t.checked_in_at, t.showtime_id, st.room_id,
              s.row AS seat_row, s.number AS seat_number,
              m.title AS movie_title, r.name AS room_name, st.starts_at, b.code AS booking_code,
-             b.id AS booking_id, b.user_id
+             b.id AS booking_id, b.user_id, u.full_name AS checked_in_by_name
       FROM tickets t
+      LEFT JOIN users u ON u.id = t.checked_in_by_id
       JOIN seats s ON s.id = t.seat_id
       JOIN showtimes st ON st.id = t.showtime_id
       JOIN movies m ON m.id = st.movie_id

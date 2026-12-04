@@ -6,6 +6,8 @@ import {
   type ApiError,
   Audience,
   type Booking,
+  type CheckInProgress,
+  type CheckInResponse,
   type ConcessionOrder,
   type PosCheckoutResult,
   type TicketPrint,
@@ -370,6 +372,59 @@ describe('Staff area scope (real Postgres + Redis)', () => {
       expect(
         await db.prisma.auditLog.count({ where: { entityId: held.id, action: 'tickets.printed' } }),
       ).toBe(1);
+    });
+  });
+
+  describe('check-in at the door (UC-S05)', () => {
+    it('checks in a whole booking by its code, names who scanned, counts progress', async () => {
+      const room = await fixtures.room();
+      const seats = [await fixtures.seat(room.id, 1), await fixtures.seat(room.id, 2)];
+      const showtime = await showtimeIn(room.id, 16);
+      await db.prisma.showtimeSeat.createMany({
+        data: seats.map((seat) => ({ showtimeId: showtime.id, seatId: seat.id, price: 90_000 })),
+      });
+      const seller = await newUser(Role.POS_STAFF, [room.id]);
+      const booking = bodyOf<Booking>(
+        await call(seller, 'post', '/staff/pos/bookings', {
+          showtimeId: showtime.id,
+          seatIds: seats.map((seat) => seat.id),
+        }),
+      );
+      await call(seller, 'post', `/staff/pos/bookings/${booking.id}/checkout`, {
+        seats: seats.map((seat) => ({
+          seatId: seat.id,
+          audience: Audience.ADULT,
+          verified: false,
+        })),
+        method: 'CARD_POS',
+      });
+      const checker = await newUser(Role.TICKET_CHECKER, [room.id]);
+      const progress = `/staff/showtimes/${showtime.id}/check-in`;
+      expect(bodyOf<CheckInProgress>(await get(checker, progress))).toEqual({
+        tickets: 2,
+        checkedIn: 0,
+      });
+
+      const scan = (code: string) =>
+        call(checker, 'post', '/tickets/check-in', { code, showtimeId: showtime.id });
+      const first = bodyOf<CheckInResponse>(await scan(booking.code.toLowerCase()));
+      expect(first.result).toBe('OK');
+      expect(first.batch?.map((one) => one.result)).toEqual(['OK', 'OK']);
+      expect(first.ticket?.checkedInByName).toBe('Nhân viên');
+      expect(bodyOf<CheckInProgress>(await get(checker, progress))).toEqual({
+        tickets: 2,
+        checkedIn: 2,
+      });
+
+      const again = bodyOf<CheckInResponse>(await scan(booking.code));
+      expect(again.result).toBe('ALREADY_USED');
+      expect(again.batch?.map((one) => one.result)).toEqual(['ALREADY_USED', 'ALREADY_USED']);
+      expect(again.ticket).toMatchObject({ checkedInByName: 'Nhân viên' });
+      expect(again.ticket?.checkedInAt).toBe(first.ticket?.checkedInAt);
+
+      const elsewhere = await newUser(Role.TICKET_CHECKER, [(await fixtures.room()).id]);
+      expect((await get(elsewhere, progress)).status).toBe(403);
+      expect((await get(seller, progress)).status).toBe(403);
     });
   });
 });

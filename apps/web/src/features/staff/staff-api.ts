@@ -1,6 +1,8 @@
 import {
   type AdminShowtime,
   adminShowtimeSchema,
+  type CheckInProgress,
+  checkInProgressSchema,
   type StaffScope,
   staffScopeSchema,
 } from '@ticketify/shared';
@@ -31,4 +33,16 @@ export const useStaffShowtimes = (date: string) =>
         .parse((await apiClient.get<unknown>('/staff/showtimes', { params: { date } })).data),
     // Seat counts move with every sale: refresh while the screen is open.
     refetchInterval: 30_000,
+  });
+
+/** `GET /staff/showtimes/:id/check-in`: tickets gone in; polled so every door sees the others. */
+export const useCheckInProgress = (showtimeId: string | null) =>
+  useQuery({
+    queryKey: ['staff', 'check-in', showtimeId] as const,
+    queryFn: async (): Promise<CheckInProgress> =>
+      checkInProgressSchema.parse(
+        (await apiClient.get<unknown>(`/staff/showtimes/${showtimeId}/check-in`)).data,
+      ),
+    enabled: showtimeId !== null,
+    refetchInterval: 5_000,
   });
