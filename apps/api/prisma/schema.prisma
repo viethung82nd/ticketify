@@ -184,16 +184,19 @@ enum VoucherUsageStatus {
 // ───────────────────────────── Users & auth ─────────────────────────────
 
 model User {
-  id           String   @id @default(uuid(7)) @db.Uuid
+  id           String    @id @default(uuid(7)) @db.Uuid
   /// Stored lower-cased by the application.
-  email        String   @unique
+  email        String    @unique
   /// argon2id hash.
-  passwordHash String   @map("password_hash")
-  fullName     String   @map("full_name")
+  passwordHash String    @map("password_hash")
+  fullName     String    @map("full_name")
   phone        String?
-  role         Role     @default(USER)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  role         Role      @default(USER)
+  /// UC-A08: set = cannot sign in or refresh. CHECK users_lock_check (reason with every lock).
+  lockedAt     DateTime? @map("locked_at") @db.Timestamptz(3)
+  lockedReason String?   @map("locked_reason")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   refreshTokens    RefreshToken[]
   bookings         Booking[]
@@ -202,6 +205,8 @@ model User {
   auditLogs        AuditLog[]
   resolvedReviews  Booking[]      @relation("BookingReviewResolver")
   voucherUsages    VoucherUsage[]
+
+  roomScopes StaffRoomScope[]
 
   @@map("users")
 }
@@ -296,6 +301,8 @@ model Room {
 
   seats     Seat[]
   showtimes Showtime[]
+
+  staffScopes StaffRoomScope[]
 
   @@map("rooms")
 }
@@ -816,4 +823,18 @@ model SepayTransaction {
   @@index([paymentId])
   @@index([outcome, receivedAt])
   @@map("sepay_transactions")
+}
+
+/// Rooms a scoped staff member may act on (UC-A08, D1: one cinema, scope = rooms).
+model StaffRoomScope {
+  userId    String   @map("user_id") @db.Uuid
+  roomId    String   @map("room_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roomId])
+  @@index([roomId])
+  @@map("staff_room_scopes")
 }
