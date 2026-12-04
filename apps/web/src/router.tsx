@@ -1,4 +1,4 @@
-import { PaymentProvider, Role } from '@ticketify/shared';
+import { PaymentProvider, Permission, Role, rolesWith } from '@ticketify/shared';
 import { createBrowserRouter, Navigate } from 'react-router';
 import { AppLayout } from '@/components/layout/app-layout';
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards';
@@ -10,6 +10,7 @@ import { AdminMoviesPage } from '@/pages/admin/admin-movies-page';
 import { AdminPricingPage } from '@/pages/admin/admin-pricing-page';
 import { AdminRoomsPage } from '@/pages/admin/admin-rooms-page';
 import { AdminReviewPage } from '@/pages/admin/admin-review-page';
+import { AdminUsersPage } from '@/pages/admin/admin-users-page';
 import { AdminShowtimesPage } from '@/pages/admin/admin-showtimes-page';
 import { AdminVouchersPage } from '@/pages/admin/admin-vouchers-page';
 import { EditMoviePage, NewMoviePage } from '@/pages/admin/movie-form-page';
@@ -65,6 +66,7 @@ export const router = createBrowserRouter([
           { path: 'admin/combos', element: <AdminCombosPage /> },
           { path: 'admin/vouchers', element: <AdminVouchersPage /> },
           { path: 'admin/review', element: <AdminReviewPage /> },
+          { path: 'admin/users', element: <AdminUsersPage /> },
         ],
       },
       {
@@ -84,7 +86,7 @@ export const router = createBrowserRouter([
         ],
       },
       {
-        element: <RequireAuth roles={[Role.STAFF, Role.TICKET_CHECKER, Role.ADMIN]} />,
+        element: <RequireAuth roles={rolesWith(Permission.CHECK_IN)} />,
         children: [{ path: 'staff', element: <StaffCheckInPage /> }],
       },
       { path: '*', element: <NotFoundPage /> },
