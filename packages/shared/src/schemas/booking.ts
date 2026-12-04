@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BookingStatus, SeatType } from '../enums.js';
+import { Audience, BookingStatus, SeatType } from '../enums.js';
 import { pageSchema } from './movie.js';
 import { voucherCodeSchema } from './voucher.js';
 
@@ -87,6 +87,10 @@ export const bookingSeatSchema = z.object({
   type: z.enum(SeatType),
   /** VND, the showtime's locked price for this seat at hold time. */
   price: z.number().int(),
+  /** UC-S04: who a counter ticket was sold to; ADULT online. */
+  audience: z.enum(Audience),
+  /** VND off this seat for its audience (part of the booking's `discount`). */
+  audienceDiscount: z.number().int(),
 });
 export type BookingSeat = z.infer<typeof bookingSeatSchema>;
 
@@ -138,7 +142,10 @@ export const bookingSchema = z.object({
   combos: z.array(bookingComboSchema),
   /** Seats + combos. */
   subtotal: z.number().int(),
-  /** VND off the subtotal, computed by the API from the voucher at hold time; 0 without one. */
+  /**
+   * VND off the subtotal, computed by the API: the voucher at hold time, plus the counter's
+   * audience discounts (UC-S04) at checkout; 0 without either.
+   */
   discount: z.number().int(),
   /** subtotal − discount: what the customer pays. */
   total: z.number().int(),

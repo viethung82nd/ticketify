@@ -128,6 +128,8 @@ export class BookingViews {
           label: seatLabel({ row, number }),
           type,
           price: line.price,
+          audience: line.audience,
+          audienceDiscount: line.audienceDiscount,
         };
       })
       .sort((a, b) => a.row.localeCompare(b.row) || a.number - b.number);

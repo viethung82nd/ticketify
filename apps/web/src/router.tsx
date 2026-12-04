@@ -36,6 +36,7 @@ import { PaymentResultPage } from '@/pages/payment-result-page';
 import { RegisterPage } from '@/pages/register-page';
 import { ForbiddenPage } from '@/pages/role-pages';
 import { StaffCheckInPage } from '@/pages/staff-check-in-page';
+import { PosPage } from '@/pages/staff/pos-page';
 import { StatusPage } from '@/pages/status-page';
 
 export const router = createBrowserRouter([
@@ -82,6 +83,10 @@ export const router = createBrowserRouter([
         element: <StaffLayout />,
         children: [
           { path: 'staff', element: <StaffHome /> },
+          {
+            element: <RequireAuth roles={rolesWith(Permission.POS_SELL)} />,
+            children: [{ path: 'staff/pos', element: <PosPage /> }],
+          },
           {
             element: <RequireAuth roles={rolesWith(Permission.CHECK_IN)} />,
             children: [{ path: 'staff/check-in', element: <StaffCheckInPage /> }],

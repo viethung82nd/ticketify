@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { Audience, PaymentProvider, type Role } from '../enums.js';
 import { Permission, rolesWith } from './admin-users.js';
-import type { Role } from '../enums.js';
+import { bookingSchema } from './booking.js';
 
 /** Counter staff area (`/staff/*`, UC-S01–S06, docs/STAFF_PLAN.md). */
 
@@ -18,3 +19,111 @@ export const staffScopeSchema = z.object({
   rooms: z.array(z.object({ id: z.uuid(), name: z.string() })),
 });
 export type StaffScope = z.infer<typeof staffScopeSchema>;
+
+// ─── Point of sale (UC-S01, S04) ───
+
+export const POS_LIMITS = {
+  /** Seats per counter booking (online: BOOKING_LIMITS.seatsMax). */
+  seatsMax: 10,
+  /** Reason for selling around a single empty seat. */
+  overrideReasonMax: 200,
+  phoneMax: 20,
+} as const;
+
+/** UC-S04: percent off the seat price for each audience; staff check their papers at the counter. */
+export const AUDIENCE_DISCOUNT_PERCENT: Readonly<Record<Audience, number>> = {
+  [Audience.ADULT]: 0,
+  [Audience.STUDENT]: 20,
+  [Audience.CHILD_SENIOR]: 30,
+};
+
+/** VND off one seat for this audience, rounded down to a whole 1 000 đ (never more than the price). */
+export const audienceDiscount = (price: number, audience: Audience): number =>
+  Math.min(price, Math.floor((price * AUDIENCE_DISCOUNT_PERCENT[audience]) / 100 / 1000) * 1000);
+
+/** One seat of a row, as the orphan-seat rule sees it. */
+export interface RowSeat {
+  id: string;
+  row: string;
+  number: number;
+  /** Nobody holds it and it is on sale (AVAILABLE, or HELD past its hold). */
+  free: boolean;
+}
+
+/**
+ * Seats a sale would leave alone: free seats with no free neighbour in their row (a missing seat
+ * or the row's end counts as a wall), next to at least one seat of `selected`. A single empty seat
+ * that was already alone before the sale is not the sale's fault and is not reported.
+ */
+export function orphanSeats(seats: readonly RowSeat[], selected: readonly string[]): RowSeat[] {
+  const chosen = new Set(selected);
+  const at = new Map(seats.map((seat) => [`${seat.row}:${seat.number}`, seat]));
+  const neighbours = (seat: RowSeat) =>
+    [seat.number - 1, seat.number + 1].map((n) => at.get(`${seat.row}:${n}`));
+  const freeAfter = (seat: RowSeat | undefined) =>
+    seat !== undefined && seat.free && !chosen.has(seat.id);
+  return seats.filter(
+    (seat) =>
+      freeAfter(seat) &&
+      neighbours(seat).every((n) => !freeAfter(n)) &&
+      neighbours(seat).some((n) => n !== undefined && chosen.has(n.id)),
+  );
+}
+
+/** `POST /staff/pos/bookings`: hold seats (and combos) for a customer at the counter. */
+export const posHoldRequestSchema = z.object({
+  showtimeId: z.uuid(),
+  seatIds: z.array(z.uuid()).min(1).max(POS_LIMITS.seatsMax),
+  comboItems: z.array(z.object({ comboId: z.uuid(), quantity: z.number().int() })).optional(),
+  customerPhone: z.string().max(POS_LIMITS.phoneMax).optional(),
+});
+export type PosHoldRequest = z.infer<typeof posHoldRequestSchema>;
+
+/** Counter payment methods. */
+export const PosPaymentMethod = {
+  CASH: PaymentProvider.CASH,
+  CARD_POS: PaymentProvider.CARD_POS,
+} as const;
+export type PosPaymentMethod = (typeof PosPaymentMethod)[keyof typeof PosPaymentMethod];
+
+/** `POST /staff/pos/bookings/:id/checkout`: who each seat is for, and how the customer paid. */
+export const posCheckoutRequestSchema = z.object({
+  seats: z.array(
+    z.object({
+      seatId: z.uuid(),
+      audience: z.enum(Audience),
+      /** Required `true` for a discounted audience: staff saw a valid card or ID. */
+      verified: z.boolean(),
+    }),
+  ),
+  method: z.enum(PosPaymentMethod),
+  /** CASH only: what the customer handed over, at least the total. */
+  cashReceived: z.number().int().optional(),
+  /** Selling next to a single empty seat (S8) needs a reason, recorded in the audit log. */
+  orphanOverrideReason: z.string().max(POS_LIMITS.overrideReasonMax).optional(),
+});
+export type PosCheckoutRequest = z.infer<typeof posCheckoutRequestSchema>;
+
+/** `200` body of the checkout: the confirmed booking and the change to hand back. */
+export const posCheckoutResultSchema = z.object({
+  booking: bookingSchema,
+  method: z.enum(PosPaymentMethod),
+  cashReceived: z.number().int().nullable(),
+  change: z.number().int().nullable(),
+});
+export type PosCheckoutResult = z.infer<typeof posCheckoutResultSchema>;
+
+/** Machine-readable `code` values of staff API errors. */
+export const StaffErrorCode = {
+  /** 422: a discounted seat without `verified: true`, or seats that are not the booking's. */
+  AUDIENCE_NOT_VERIFIED: 'AUDIENCE_NOT_VERIFIED',
+  /** 422: CASH without `cashReceived`, or less than the total (`details.total`). */
+  CASH_NOT_ENOUGH: 'CASH_NOT_ENOUGH',
+  /** 422: the sale leaves single empty seats (`details.seatLabels`) and no override reason. */
+  ORPHAN_SEAT: 'ORPHAN_SEAT',
+  /** 404: no counter booking of this member of staff with this id. */
+  POS_BOOKING_NOT_FOUND: 'POS_BOOKING_NOT_FOUND',
+  /** 409: the booking can no longer be paid (expired, or its seats were lost). */
+  POS_BOOKING_NOT_PAYABLE: 'POS_BOOKING_NOT_PAYABLE',
+} as const;
+export type StaffErrorCode = (typeof StaffErrorCode)[keyof typeof StaffErrorCode];

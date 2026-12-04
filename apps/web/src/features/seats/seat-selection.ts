@@ -50,12 +50,13 @@ export interface ToggleResult {
 
 /**
  * Click (or Enter/Space) on `seat`. A couple seat always goes with its partner, both ways; the
- * selection never exceeds `SEATS_MAX` seats.
+ * selection never exceeds `max` seats (online: `SEATS_MAX`; the counter sells more).
  */
 export function toggleSeat(
   seats: readonly ShowtimeSeat[],
   selected: readonly string[],
   seat: ShowtimeSeat,
+  max: number = SEATS_MAX,
 ): ToggleResult {
   const group = groupOf(seats, seat);
   const label = groupLabel(group);
@@ -66,7 +67,7 @@ export function toggleSeat(
     const next = selected.filter((id) => !ids.has(id));
     return {
       selected: next,
-      message: `Đã bỏ chọn ${pairWord}${label}. Đang chọn ${next.length}/${SEATS_MAX} ghế.`,
+      message: `Đã bỏ chọn ${pairWord}${label}. Đang chọn ${next.length}/${max} ghế.`,
       refused: false,
     };
   }
@@ -85,17 +86,17 @@ export function toggleSeat(
       refused: true,
     };
   }
-  if (selected.length + group.length > SEATS_MAX) {
+  if (selected.length + group.length > max) {
     return {
       selected: [...selected],
-      message: `Mỗi đơn tối đa ${SEATS_MAX} ghế. Bỏ bớt ghế trước khi chọn ${pairWord}${label}.`,
+      message: `Mỗi đơn tối đa ${max} ghế. Bỏ bớt ghế trước khi chọn ${pairWord}${label}.`,
       refused: true,
     };
   }
   const next = [...selected, ...group.map((item) => item.id)];
   return {
     selected: next,
-    message: `Đã chọn ${pairWord}${label}. Đang chọn ${next.length}/${SEATS_MAX} ghế.`,
+    message: `Đã chọn ${pairWord}${label}. Đang chọn ${next.length}/${max} ghế.`,
     refused: false,
   };
 }

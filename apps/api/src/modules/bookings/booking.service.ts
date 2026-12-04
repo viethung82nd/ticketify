@@ -6,6 +6,7 @@ import {
   BookingStatus,
   CommonErrorCode,
   PaymentStatus,
+  SalesChannel,
   type SeatType,
   ShowtimeErrorCode,
   ShowtimeSeatStatus,
@@ -61,6 +62,10 @@ export interface HoldInput {
   /** Normalized (trimmed, upper case) by the DTO; `null` = no voucher. */
   voucherCode: string | null;
   idempotencyKey: string;
+  /** Where the booking is sold (default WEB); POS for the counter (UC-S01). */
+  channel?: SalesChannel;
+  /** Walk-in customer's phone at the counter, for looking the booking up later. */
+  customerPhone?: string | null;
 }
 
 export interface HoldResult {
@@ -454,6 +459,8 @@ export class BookingService {
         userId,
         showtimeId,
         status: BookingStatus.PENDING,
+        channel: input.channel ?? SalesChannel.WEB,
+        customerPhone: input.customerPhone ?? null,
         ...totals,
         expiresAt,
         holdUntil,

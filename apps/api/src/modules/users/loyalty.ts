@@ -14,6 +14,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * IPNs, a late IPN after a review) never pays twice. ON CONFLICT rather than catching a unique
  * violation, because an error would abort the payment's transaction.
  *
+ * Counter bookings (channel POS) earn nothing: they belong to the member of staff who sold them.
+ *
  * Runs in the transaction that confirms the booking, after its seats, voucher and stock.
  */
 export async function awardPoints(tx: Tx, bookingId: string, now: Date): Promise<number> {
@@ -23,7 +25,7 @@ export async function awardPoints(tx: Tx, bookingId: string, now: Date): Promise
     SELECT gen_random_uuid(), b.user_id, b.total / ${LOYALTY.vndPerPoint}, 'EARN', b.id,
            ${expiresAt}, ${now}
     FROM bookings b
-    WHERE b.id = ${bookingId}::uuid AND b.total >= ${LOYALTY.vndPerPoint}
+    WHERE b.id = ${bookingId}::uuid AND b.total >= ${LOYALTY.vndPerPoint} AND b.channel <> 'POS'
     ON CONFLICT (booking_id) WHERE reason = 'EARN' DO NOTHING
     RETURNING user_id, delta, (SELECT total FROM bookings WHERE id = ${bookingId}::uuid) AS total`;
   if (!earned) return 0;

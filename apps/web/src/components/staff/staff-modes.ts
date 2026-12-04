@@ -1,5 +1,5 @@
 import { can, Permission, type Role } from '@ticketify/shared';
-import { type LucideIcon, ScanLine } from 'lucide-react';
+import { type LucideIcon, ScanLine, Store } from 'lucide-react';
 
 export interface StaffMode {
   to: string;
@@ -10,6 +10,7 @@ export interface StaffMode {
 
 /** The working modes of the staff area, in topbar order. */
 export const STAFF_MODES: readonly StaffMode[] = [
+  { to: '/staff/pos', label: 'Bán vé', icon: Store, permission: Permission.POS_SELL },
   { to: '/staff/check-in', label: 'Soát vé', icon: ScanLine, permission: Permission.CHECK_IN },
 ];
 
