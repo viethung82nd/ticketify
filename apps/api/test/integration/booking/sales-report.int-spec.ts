@@ -336,7 +336,11 @@ describe('Sales report and exports (real Postgres + Redis)', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-disposition']).toContain('doanh-thu_2026-11-01_2026-11-03.xlsx');
     const book = new ExcelJS.Workbook();
-    await book.xlsx.load(res.body as Buffer);
+    const bytes = res.body as Buffer;
+    // exceljs declares its own Buffer type; a plain ArrayBuffer of the same bytes satisfies it.
+    await book.xlsx.load(
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+    );
     const sum = (sheet: string, column: number) => {
       let total = 0;
       book.getWorksheet(sheet)!.eachRow((row, index) => {
