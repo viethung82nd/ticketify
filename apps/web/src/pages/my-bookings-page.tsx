@@ -103,12 +103,15 @@ export function MyBookingsPage() {
     <section className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6">
       <header className="flex items-center gap-3">
         <Ticket className="size-7 text-brand" aria-hidden />
-        <div>
+        <div className="flex-1">
           <h1 className="text-2xl font-bold text-cream">Vé của tôi</h1>
           <p className="text-sm text-muted-foreground">
             Mọi đơn bạn đã đặt, mới nhất trước. Vé của đơn đã xác nhận tải được dưới dạng PDF.
           </p>
         </div>
+        <Button asChild variant="outline" className="rounded-xl">
+          <Link to="/me/profile">Tài khoản và điểm</Link>
+        </Button>
       </header>
 
       {isPending && (
