@@ -1,10 +1,11 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { CATALOG_LIMITS, MovieStatus, SLUG_PATTERN } from '@ticketify/shared';
+import { AgeRating, CATALOG_LIMITS, MovieStatus, SLUG_PATTERN } from '@ticketify/shared';
 import { Transform, Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import { blankToUndefined } from '../../../common/dto/transforms';
 
 const MOVIE_STATUSES = Object.values(MovieStatus);
+const AGE_RATINGS = Object.values(AgeRating);
 
 /** Query of `GET /movies` and `GET /admin/movies`; `pageSize` defaults per endpoint. */
 export class ListMoviesQueryDto {
@@ -31,12 +32,19 @@ export class ListMoviesQueryDto {
   @IsIn(MOVIE_STATUSES)
   status?: MovieStatus;
 
+  @ApiPropertyOptional({ enum: AGE_RATINGS })
+  @IsOptional()
+  @IsIn(AGE_RATINGS)
+  ageRating?: AgeRating;
+
   @ApiPropertyOptional({ description: 'Genre slug' })
   @IsOptional()
   @Matches(SLUG_PATTERN)
   genre?: string;
 
-  @ApiPropertyOptional({ description: 'Title search, case- and accent-insensitive' })
+  @ApiPropertyOptional({
+    description: 'Title, original title or slug search, case- and accent-insensitive',
+  })
   @Transform(blankToUndefined)
   @IsOptional()
   @IsString()

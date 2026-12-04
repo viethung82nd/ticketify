@@ -279,6 +279,14 @@ export function NewShowtimePage() {
   // GET /movies already hides ENDED; filtered again in case a status changed meanwhile.
   const schedulable = movies.data?.filter((movie) => movie.status !== MovieStatus.ENDED);
 
+  // `?movieId=` from the movie list: the select has its options only once the list is loaded,
+  // so a default given to useForm earlier would not show.
+  const presetMovieId = params.get('movieId');
+  useEffect(() => {
+    const ok = movies.data?.some((m) => m.id === presetMovieId && m.status !== MovieStatus.ENDED);
+    if (presetMovieId && ok) setValue('movieId', presetMovieId);
+  }, [presetMovieId, movies.data, setValue]);
+
   return (
     <AdminShell
       title="Thêm suất chiếu"

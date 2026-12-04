@@ -158,6 +158,7 @@ export class MoviesService {
 
     if (query.status) where.status = query.status;
     else if (!options.includeEnded) where.status = { not: MovieStatus.ENDED };
+    if (query.ageRating) where.ageRating = query.ageRating;
     if (query.genre) where.genres = { some: { genre: { slug: query.genre } } };
     if (query.q) where.id = { in: await this.searchIds(query.q) };
 
@@ -175,7 +176,7 @@ export class MoviesService {
   }
 
   /**
-   * Ids of movies whose title or original title contains `q`, ignoring case and Vietnamese
+   * Ids of movies whose title, original title or slug contains `q`, ignoring case and Vietnamese
    * diacritics. A sequential scan: fine for one cinema's catalog (hundreds of rows), see README.
    */
   private async searchIds(q: string): Promise<string[]> {
@@ -183,7 +184,8 @@ export class MoviesService {
     const rows = await this.prisma.$queryRaw<{ id: string }[]>`
       SELECT id FROM movies
       WHERE lower(translate(title, ${SEARCH_FOLD_FROM}, ${SEARCH_FOLD_TO})) LIKE ${pattern} ESCAPE '\\'
-         OR lower(translate(original_title, ${SEARCH_FOLD_FROM}, ${SEARCH_FOLD_TO})) LIKE ${pattern} ESCAPE '\\'`;
+         OR lower(translate(original_title, ${SEARCH_FOLD_FROM}, ${SEARCH_FOLD_TO})) LIKE ${pattern} ESCAPE '\\'
+         OR slug LIKE ${pattern} ESCAPE '\\'`;
     return rows.map((row) => row.id);
   }
 

@@ -1,5 +1,6 @@
 import { PaymentProvider, Permission, Role, rolesWith } from '@ticketify/shared';
 import { createBrowserRouter, Navigate } from 'react-router';
+import { AdminLayout } from '@/components/admin/admin-layout';
 import { AppLayout } from '@/components/layout/app-layout';
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards';
 import { AdminBookingsPage } from '@/pages/admin/admin-bookings-page';
@@ -52,7 +53,35 @@ export const router = createBrowserRouter([
         ],
       },
       {
-        element: <RequireAuth roles={[Role.ADMIN]} />,
+        // Booking needs an account (PLAN §1); the realtime seat map too (the socket needs a token).
+        element: <RequireAuth />,
+        children: [
+          { path: 'showtimes/:id/book', element: <BookingPage /> },
+          { path: 'bookings/:id', element: <BookingDetailPage /> },
+          { path: 'me/bookings', element: <MyBookingsPage /> },
+          { path: 'me/profile', element: <ProfilePage /> },
+          // vnp_ReturnUrl. Behind login: a guest is sent to /login with the query kept in `from`.
+          { path: 'payment/result', element: <PaymentResultPage /> },
+          // MoMo redirectUrl (MOMO_REDIRECT_URL), same rules.
+          {
+            path: 'payment/result/momo',
+            element: <PaymentResultPage provider={PaymentProvider.MOMO} />,
+          },
+        ],
+      },
+      {
+        element: <RequireAuth roles={rolesWith(Permission.CHECK_IN)} />,
+        children: [{ path: 'staff', element: <StaffCheckInPage /> }],
+      },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+  {
+    // Admin screens have their own frame (sidebar + breadcrumb), not the customer header.
+    element: <RequireAuth roles={[Role.ADMIN]} />,
+    children: [
+      {
+        element: <AdminLayout />,
         children: [
           { path: 'admin', element: <Navigate to="/admin/dashboard" replace /> },
           { path: 'admin/dashboard', element: <AdminDashboardPage /> },
@@ -76,28 +105,6 @@ export const router = createBrowserRouter([
           { path: 'admin/reviews', element: <AdminReviewsPage /> },
         ],
       },
-      {
-        // Booking needs an account (PLAN §1); the realtime seat map too (the socket needs a token).
-        element: <RequireAuth />,
-        children: [
-          { path: 'showtimes/:id/book', element: <BookingPage /> },
-          { path: 'bookings/:id', element: <BookingDetailPage /> },
-          { path: 'me/bookings', element: <MyBookingsPage /> },
-          { path: 'me/profile', element: <ProfilePage /> },
-          // vnp_ReturnUrl. Behind login: a guest is sent to /login with the query kept in `from`.
-          { path: 'payment/result', element: <PaymentResultPage /> },
-          // MoMo redirectUrl (MOMO_REDIRECT_URL), same rules.
-          {
-            path: 'payment/result/momo',
-            element: <PaymentResultPage provider={PaymentProvider.MOMO} />,
-          },
-        ],
-      },
-      {
-        element: <RequireAuth roles={rolesWith(Permission.CHECK_IN)} />,
-        children: [{ path: 'staff', element: <StaffCheckInPage /> }],
-      },
-      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ]);

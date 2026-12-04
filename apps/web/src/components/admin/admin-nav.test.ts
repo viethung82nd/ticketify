@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { ADMIN_NAV, adminSectionOf } from './admin-nav';
+
+describe('adminSectionOf', () => {
+  it('finds the group and item of a list page and of its sub-pages', () => {
+    expect(adminSectionOf('/admin/movies')).toMatchObject({
+      group: 'Nội dung & Rạp',
+      item: { label: 'Phim' },
+    });
+    expect(adminSectionOf('/admin/movies/abc/edit')?.item.to).toBe('/admin/movies');
+  });
+
+  it('does not take a longer path with the same prefix for the item', () => {
+    // `/admin/review` (work queue) and `/admin/reviews` (movie reviews) are different pages.
+    expect(adminSectionOf('/admin/reviews')?.item.label).toBe('Đánh giá phim');
+    expect(adminSectionOf('/admin/review')?.item.label).toBe('Đơn cần xử lý');
+  });
+
+  it('lists the 14 admin pages once each, in 5 groups', () => {
+    const paths = ADMIN_NAV.flatMap((group) => group.items.map((item) => item.to));
+    expect(ADMIN_NAV).toHaveLength(5);
+    expect(new Set(paths).size).toBe(14);
+  });
+});
