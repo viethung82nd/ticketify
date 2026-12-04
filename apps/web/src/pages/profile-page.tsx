@@ -36,9 +36,9 @@ function Card({ title, icon, children }: { title: string; icon: ReactNode; child
   return (
     <section
       aria-label={title}
-      className="space-y-4 rounded-2xl border border-white/10 bg-surface p-5"
+      className="space-y-4 rounded-xl border border-white/8 bg-surface p-5"
     >
-      <h2 className="flex items-center gap-2 text-lg font-bold text-cream">
+      <h2 className="flex items-center gap-2 text-lg font-semibold text-cream">
         {icon}
         {title}
       </h2>
@@ -290,27 +290,29 @@ function PointsCard() {
       <div
         role="status"
         aria-label="Đang tải điểm"
-        className="h-40 animate-pulse rounded-2xl bg-white/5"
+        className="h-40 animate-pulse rounded-xl bg-white/5"
       />
     );
   if (!data) return <ErrorState error={error} onRetry={() => void refetch()} />;
   return (
     <Card
       title="Điểm thưởng và hạng thành viên"
-      icon={<Award className="size-5 text-brand" aria-hidden />}
+      icon={<Award className="size-5 text-muted-foreground" strokeWidth={1.5} aria-hidden />}
     >
       <div className="flex flex-wrap gap-6">
         <div>
-          <p className="text-xs text-muted-foreground uppercase">Hạng</p>
-          <p className="text-2xl font-bold text-brand">{TIER_LABELS[data.tier]}</p>
+          <p className="text-xs text-muted-foreground">Hạng</p>
+          <p className="text-2xl font-semibold text-brand">{TIER_LABELS[data.tier]}</p>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground uppercase">Điểm</p>
-          <p className="text-2xl font-bold text-cream tabular-nums">{formatVnd(data.balance)}</p>
+          <p className="text-xs text-muted-foreground">Điểm</p>
+          <p className="text-2xl font-semibold text-cream tabular-nums">
+            {formatVnd(data.balance)}
+          </p>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground uppercase">Tổng chi tiêu</p>
-          <p className="text-2xl font-bold text-cream tabular-nums">
+          <p className="text-xs text-muted-foreground">Tổng chi tiêu</p>
+          <p className="text-2xl font-semibold text-cream tabular-nums">
             {formatVnd(data.lifetimeSpend)} ₫
           </p>
         </div>
@@ -351,15 +353,15 @@ export function ProfilePage() {
   return (
     <section className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6">
       <header className="flex items-center gap-3">
-        <UserRound className="size-7 text-brand" aria-hidden />
-        <h1 className="text-2xl font-bold text-cream">Tài khoản</h1>
+        <UserRound className="size-6 text-muted-foreground" strokeWidth={1.5} aria-hidden />
+        <h1 className="text-3xl leading-tight font-medium text-cream">Tài khoản</h1>
       </header>
       <PointsCard />
       {isPending ? (
         <div
           role="status"
           aria-label="Đang tải hồ sơ"
-          className="h-64 animate-pulse rounded-2xl bg-white/5"
+          className="h-64 animate-pulse rounded-xl bg-white/5"
         />
       ) : !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
@@ -367,14 +369,24 @@ export function ProfilePage() {
         <>
           <Card
             title="Thông tin cá nhân"
-            icon={<UserRound className="size-5 text-brand" aria-hidden />}
+            icon={
+              <UserRound className="size-5 text-muted-foreground" strokeWidth={1.5} aria-hidden />
+            }
           >
             <ProfileForm key={data.id} profile={data} />
           </Card>
-          <Card title="Đổi email" icon={<Mail className="size-5 text-brand" aria-hidden />}>
+          <Card
+            title="Đổi email"
+            icon={<Mail className="size-5 text-muted-foreground" strokeWidth={1.5} aria-hidden />}
+          >
             <EmailChange email={data.email} />
           </Card>
-          <Card title="Đổi mật khẩu" icon={<KeyRound className="size-5 text-brand" aria-hidden />}>
+          <Card
+            title="Đổi mật khẩu"
+            icon={
+              <KeyRound className="size-5 text-muted-foreground" strokeWidth={1.5} aria-hidden />
+            }
+          >
             <PasswordForm />
           </Card>
         </>

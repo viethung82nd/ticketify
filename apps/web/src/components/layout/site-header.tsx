@@ -11,13 +11,11 @@ import { GenreMenu } from './genre-menu';
 import { HeaderSearch } from './header-search';
 import { isGenreMenuActive, navItemsFor } from './nav-items';
 
-/** Pill links: the page on screen is yellow-tinted, like a selected tab. */
+/** Nav links: the page on screen is full-strength text on a faint surface step. */
 const pillClass = (active: boolean) =>
   cn(
-    'rounded-xl px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-colors',
-    active
-      ? 'bg-brand/15 text-brand ring-1 ring-brand/40'
-      : 'text-cream/85 hover:bg-white/5 hover:text-cream',
+    'flex h-9 items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+    active ? 'bg-white/8 text-cream' : 'text-muted-foreground hover:text-cream',
   );
 
 function useNav() {
@@ -49,7 +47,7 @@ function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
     return (
       <div className="flex min-w-0 items-center gap-3">
         <span className="flex min-w-0 items-center gap-2 text-sm text-cream">
-          <UserRound className="size-4 shrink-0 text-brand" aria-hidden />
+          <UserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <span className="max-w-40 truncate" title={user.email}>
             {user.fullName}
           </span>
@@ -58,7 +56,7 @@ function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
           type="button"
           onClick={handleLogout}
           disabled={pending}
-          className="flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-sm text-muted-foreground transition-colors hover:text-cream disabled:opacity-50"
+          className="flex h-9 shrink-0 items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:text-cream disabled:opacity-50"
         >
           <LogOut className="size-4" aria-hidden />
           Đăng xuất
@@ -68,11 +66,11 @@ function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
   }
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-2">
       <Link
         to="/login"
         onClick={onNavigate}
-        className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-cream transition-colors hover:text-brand"
+        className="flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-cream"
       >
         <LogIn className="size-4" aria-hidden />
         Đăng nhập
@@ -80,7 +78,7 @@ function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
       <Link
         to="/register"
         onClick={onNavigate}
-        className="rounded-full px-3 py-2 text-sm font-semibold text-brand transition-opacity hover:opacity-80"
+        className="flex h-9 items-center rounded-lg bg-brand px-4 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand/90"
       >
         Đăng ký
       </Link>
@@ -94,17 +92,14 @@ export function SiteHeader() {
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-sunken/85 backdrop-blur">
-      <div className="mx-auto flex h-18 max-w-7xl items-center gap-4 px-4">
+    <header className="sticky top-0 z-40 border-b border-white/8 bg-sunken">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 sm:px-6">
         <Link to="/" aria-label="Ticketify – trang chủ" onClick={closeMenu} className="shrink-0">
           <Logo />
         </Link>
 
         {/* Wide screens: the whole nav in one row of pills. */}
-        <nav
-          aria-label="Điều hướng chính"
-          className="hidden items-center gap-1 rounded-2xl border border-white/10 bg-surface/60 p-1 xl:flex"
-        >
+        <nav aria-label="Điều hướng chính" className="hidden items-center gap-1 xl:flex">
           {items.map((item) => (
             <Link
               key={item.to}
@@ -118,8 +113,8 @@ export function SiteHeader() {
           <GenreMenu triggerClassName={pillClass(genresActive)} />
         </nav>
 
-        <div className="ml-auto flex min-w-0 items-center gap-2">
-          <HeaderSearch className="hidden w-52 sm:flex 2xl:w-64" />
+        <div className="ml-auto flex min-w-0 items-center gap-3">
+          <HeaderSearch className="hidden w-56 sm:flex 2xl:w-64" />
           <NotificationBell />
           <div className="hidden xl:block">
             <AuthActions />
@@ -130,7 +125,7 @@ export function SiteHeader() {
             aria-controls="mobile-menu"
             aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
             onClick={() => setMenuOpen((open) => !open)}
-            className="rounded-xl p-2 text-cream xl:hidden"
+            className="flex size-9 items-center justify-center rounded-lg text-cream transition-colors hover:bg-white/8 xl:hidden"
           >
             {menuOpen ? (
               <X className="size-5" aria-hidden />
@@ -143,8 +138,8 @@ export function SiteHeader() {
 
       {/* Narrower screens: a disclosure panel with the same links. */}
       {menuOpen && (
-        <div id="mobile-menu" className="border-t border-white/10 bg-surface xl:hidden">
-          <div className="mx-auto max-w-7xl space-y-4 px-4 py-4">
+        <div id="mobile-menu" className="border-t border-white/8 bg-sunken xl:hidden">
+          <div className="mx-auto max-w-7xl space-y-4 px-4 py-4 sm:px-6">
             <HeaderSearch onSearch={closeMenu} className="sm:hidden" />
             <nav aria-label="Điều hướng chính" className="flex flex-wrap gap-1">
               {items.map((item) => (
@@ -160,7 +155,7 @@ export function SiteHeader() {
               ))}
             </nav>
             <GenreChips onNavigate={closeMenu} />
-            <div className="border-t border-white/10 pt-3">
+            <div className="border-t border-white/8 pt-4">
               <AuthActions onNavigate={closeMenu} />
             </div>
           </div>
@@ -176,16 +171,14 @@ function GenreChips({ onNavigate }: { onNavigate: () => void }) {
   if (!genres.data?.length) return null;
   return (
     <div className="space-y-2">
-      <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-        Thể loại
-      </p>
-      <ul className="flex flex-wrap gap-1.5">
+      <p className="text-xs text-muted-foreground">Thể loại</p>
+      <ul className="flex flex-wrap gap-2">
         {genres.data.map((genre) => (
           <li key={genre.id}>
             <Link
               to={`/movies?genre=${genre.slug}`}
               onClick={onNavigate}
-              className="block rounded-lg border border-white/10 px-2.5 py-1 text-xs text-cream/85 hover:border-brand/50 hover:text-brand"
+              className="flex h-8 items-center rounded-md border border-white/8 px-3 text-sm text-cream transition-colors hover:bg-white/8"
             >
               {genre.name}
             </Link>

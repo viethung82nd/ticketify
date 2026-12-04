@@ -110,13 +110,13 @@ export function NotificationBell() {
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
       <PopoverPrimitive.Trigger
         aria-label={label}
-        className="relative rounded-full p-2 text-cream transition-colors hover:text-brand"
+        className="relative flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-white/8 hover:text-cream"
       >
-        <Bell className="size-5" aria-hidden />
+        <Bell className="size-[18px]" strokeWidth={1.75} aria-hidden />
         {unread > 0 && (
           <span
             aria-hidden
-            className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-brand px-1 text-[0.65rem] font-bold leading-4 text-black"
+            className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-brand px-1 text-[0.65rem] font-semibold leading-4 text-black"
           >
             {unread > 9 ? '9+' : unread}
           </span>

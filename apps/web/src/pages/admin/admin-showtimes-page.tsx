@@ -164,7 +164,7 @@ export function AdminShowtimesPage() {
         </label>
       </div>
 
-      <h2 className="mb-3 text-lg font-bold text-cream">{longDayLabel(date)}</h2>
+      <h2 className="mb-3 text-lg font-semibold text-cream">{longDayLabel(date)}</h2>
       {isPending ? (
         <div role="status" aria-label="Đang tải" className="space-y-2">
           {Array.from({ length: 4 }, (_, i) => (
@@ -186,7 +186,7 @@ export function AdminShowtimesPage() {
         <TableScroll label="Danh sách suất chiếu" busy={isFetching}>
           <table className="w-full min-w-[820px] text-left text-sm">
             <caption className="sr-only">Suất chiếu {longDayLabel(date)}</caption>
-            <thead className="border-b border-white/10 text-xs text-muted-foreground uppercase">
+            <thead className="border-b border-white/10 text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="px-4 py-3">
                   Phim

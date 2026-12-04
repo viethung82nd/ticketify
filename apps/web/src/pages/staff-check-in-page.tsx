@@ -106,7 +106,7 @@ function Verdict({ response }: { response: CheckInResponse }) {
           <TriangleAlert className="size-7 shrink-0 text-amber-400" aria-hidden />
         )}
         <div>
-          <p className="text-lg font-bold text-cream">{verdict.title}</p>
+          <p className="text-lg font-semibold text-cream">{verdict.title}</p>
           <p className="text-sm text-muted-foreground">{verdict.note}</p>
         </div>
       </div>
@@ -173,14 +173,14 @@ export function StaffCheckInPage() {
       <header className="flex items-center gap-3">
         <ScanLine className="size-7 text-brand" aria-hidden />
         <div>
-          <h1 className="text-2xl font-bold text-cream">Soát vé</h1>
+          <h1 className="text-3xl leading-tight font-medium text-cream">Soát vé</h1>
           <p className="text-sm text-muted-foreground">
             Xin chào {user?.fullName}. Quét mã QR trên vé, hoặc nhập mã vé bằng tay.
           </p>
         </div>
       </header>
 
-      <div className="space-y-4 rounded-3xl border border-white/10 bg-surface p-5">
+      <div className="space-y-4 rounded-2xl border border-white/8 bg-surface p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 font-semibold text-cream">
             <Camera className="size-5 text-brand" aria-hidden />
@@ -231,7 +231,7 @@ export function StaffCheckInPage() {
 
       <form
         onSubmit={submitCode}
-        className="space-y-3 rounded-3xl border border-white/10 bg-surface p-5"
+        className="space-y-3 rounded-2xl border border-white/8 bg-surface p-5"
       >
         <h2 className="flex items-center gap-2 font-semibold text-cream">
           <Keyboard className="size-5 text-brand" aria-hidden />

@@ -107,7 +107,7 @@ export function AdminRoomsPage() {
         <TableScroll label="Danh sách phòng chiếu">
           <table className="w-full min-w-[640px] text-left text-sm">
             <caption className="sr-only">Danh sách phòng chiếu</caption>
-            <thead className="border-b border-white/10 text-xs text-muted-foreground uppercase">
+            <thead className="border-b border-white/10 text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="px-4 py-3">
                   Tên phòng

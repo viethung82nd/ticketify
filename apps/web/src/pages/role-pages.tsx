@@ -6,10 +6,10 @@ import { Button } from '@/components/ui/button';
 function Panel({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
     <section className="mx-auto max-w-3xl px-4 py-16">
-      <div className="rounded-3xl border border-white/10 bg-surface p-8">
+      <div className="rounded-2xl border border-white/8 bg-surface p-8">
         <div className="flex items-center gap-3">
           {icon}
-          <h1 className="text-2xl font-bold text-cream">{title}</h1>
+          <h1 className="text-3xl leading-tight font-medium text-cream">{title}</h1>
         </div>
         <div className="mt-4 space-y-4 text-muted-foreground">{children}</div>
       </div>

@@ -70,7 +70,8 @@ function seatAriaLabel(seat: AdminSeat, seats: readonly AdminSeat[], flags: stri
 }
 
 function Legend() {
-  const swatch = 'relative flex size-6 items-center justify-center rounded text-[11px] font-bold';
+  const swatch =
+    'relative flex size-6 items-center justify-center rounded text-[11px] font-semibold';
   return (
     <ul
       aria-label="Chú thích"
@@ -441,7 +442,7 @@ export function SeatGridEditor({ room, locked }: { room: AdminRoom; locked: bool
                         onFocus={() => setFocus({ row: r, col: c })}
                         onClick={() => applyAt(seat)}
                         className={cn(
-                          'relative flex size-8 items-center justify-center rounded-md text-xs font-bold transition-[box-shadow,transform] outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream',
+                          'relative flex size-8 items-center justify-center rounded-md text-xs font-semibold transition-[box-shadow,transform] outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream',
                           seat.isActive ? TYPE_CLASSES[seat.type] : OFF_CLASSES,
                           joinsRight && 'rounded-r-none',
                           joinsLeft && 'rounded-l-none',

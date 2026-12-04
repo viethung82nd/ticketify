@@ -15,7 +15,7 @@ const ITEM = 'basis-1/2 sm:basis-1/3 md:basis-1/4 lg:basis-1/5 xl:basis-1/6';
 
 /** Round arrow over the poster row, hidden on touch-size screens and when it cannot move. */
 const ARROW =
-  'inset-y-auto top-[38%] my-0 hidden size-10 -translate-y-1/2 border-white/15 bg-sunken/90 text-cream shadow-lg backdrop-blur hover:bg-brand hover:text-brand-foreground disabled:opacity-0 sm:inline-flex';
+  'inset-y-auto top-[38%] my-0 hidden size-10 -translate-y-1/2 rounded-lg border-white/12 bg-sunken/90 text-cream hover:bg-surface-raised hover:text-cream disabled:opacity-0 sm:inline-flex';
 
 interface PosterCarouselProps<T> {
   /** Names the carousel region for screen readers. */

@@ -141,7 +141,10 @@ function PreviewPanel({ params }: { params: CreateShowtimeRequest | null }) {
         <dl className="grid grid-cols-2 gap-3 text-sm">
           <div>
             <dt className="text-xs text-muted-foreground">Kết thúc (gồm dọn phòng)</dt>
-            <dd data-testid="preview-ends-at" className="text-xl font-bold text-cream tabular-nums">
+            <dd
+              data-testid="preview-ends-at"
+              className="text-xl font-semibold text-cream tabular-nums"
+            >
               {cinemaTime(endsAt)}
               {nextDay && <span className="ml-1 text-xs font-normal">(+1 ngày)</span>}
             </dd>
@@ -149,7 +152,7 @@ function PreviewPanel({ params }: { params: CreateShowtimeRequest | null }) {
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">Giá vé áp dụng</dt>
-            <dd className="text-xl font-bold text-cream">{DAY_TYPE_NAMES[dayType]}</dd>
+            <dd className="text-xl font-semibold text-cream">{DAY_TYPE_NAMES[dayType]}</dd>
           </div>
         </dl>
         {prices.length > 0 && (
