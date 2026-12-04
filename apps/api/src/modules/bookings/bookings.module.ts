@@ -18,6 +18,6 @@ import { BookingsController, MyBookingsController } from './bookings.controller'
     RateLimitService,
     BookingRateLimiter,
   ],
-  exports: [BookingService],
+  exports: [BookingService, BookingViews],
 })
 export class BookingsModule {}

@@ -1,7 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { type AdminShowtime, Role, type StaffScope } from '@ticketify/shared';
+import {
+  type AdminShowtime,
+  type ApiError,
+  Audience,
+  type Booking,
+  type PosCheckoutResult,
+  Role,
+  type StaffScope,
+} from '@ticketify/shared';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { ClockService } from '../../../src/infra/clock/clock.service';
@@ -10,7 +18,7 @@ import { AccessTokenIssuer } from '../../../src/modules/auth/tokens/access-token
 import { appTestEnv } from '../../support/app-env';
 import { createTestDatabase, type TestDatabase } from '../../support/database';
 import { createFixtures, type Fixtures } from '../../support/fixtures';
-import { bodyOf } from '../../support/http';
+import { bodyOf, errorOf } from '../../support/http';
 import { createTestRedis, type TestRedis } from '../../support/redis';
 
 // 12:20 in Hanoi on 05/11: showtimes below start later the same cinema day.
@@ -52,10 +60,15 @@ describe('Staff area scope (real Postgres + Redis)', () => {
         roomScopes: { create: roomIds.map((roomId) => ({ roomId })) },
       },
     });
-  const get = (user: { id: string; role: Role }, path: string) =>
-    request(app.getHttpServer())
-      .get(path)
-      .set('Authorization', `Bearer ${app.get(AccessTokenIssuer).issue(user).token}`);
+  type Actor = { id: string; role: Role };
+  const call = (user: Actor, method: 'get' | 'post' | 'delete', path: string, body?: object) => {
+    const req = request(app.getHttpServer())
+      [method](path)
+      .set('Authorization', `Bearer ${app.get(AccessTokenIssuer).issue(user).token}`)
+      .set('Idempotency-Key', randomUUID());
+    return body === undefined ? req : req.send(body);
+  };
+  const get = (user: Actor, path: string) => call(user, 'get', path);
   const showtimeIn = async (roomId: string, hour: number, status?: 'CANCELLED') => {
     const movie = await fixtures.movie();
     const startsAt = new Date(`2026-11-05T${String(hour).padStart(2, '0')}:00:00.000Z`);
@@ -106,5 +119,158 @@ describe('Staff area scope (real Postgres + Redis)', () => {
     expect(all.map((showtime) => showtime.id)).toEqual(
       expect.arrayContaining([kept.id, elsewhere.id]),
     );
+  });
+
+  describe('point of sale (UC-S01, S04)', () => {
+    /** A showtime in a fresh room with seats A1..A{n}, all AVAILABLE at 90 000 đ. */
+    const saleSetup = async (n = 6, hour = 9) => {
+      const room = await fixtures.room();
+      const seats = [];
+      for (let i = 1; i <= n; i += 1) seats.push(await fixtures.seat(room.id, i));
+      const showtime = await showtimeIn(room.id, hour);
+      await db.prisma.showtimeSeat.createMany({
+        data: seats.map((seat) => ({ showtimeId: showtime.id, seatId: seat.id, price: 90_000 })),
+      });
+      const seller = await newUser(Role.POS_STAFF, [room.id]);
+      return { room, seats, showtime, seller };
+    };
+    const hold = (seller: Actor, showtimeId: string, seatIds: string[]) =>
+      call(seller, 'post', '/staff/pos/bookings', { showtimeId, seatIds });
+    const adults = (seatIds: string[]) =>
+      seatIds.map((seatId) => ({ seatId, audience: Audience.ADULT, verified: false }));
+
+    it('sells in cash with a student discount: change, tickets, CASH payment, no points', async () => {
+      const { seats, showtime, seller } = await saleSetup();
+      const [a1, a2] = [seats[0]!.id, seats[1]!.id];
+      const held = await hold(seller, showtime.id, [a1, a2]);
+      expect(held.status).toBe(201);
+      const booking = bodyOf<Booking>(held);
+
+      const body = {
+        seats: [
+          { seatId: a1, audience: Audience.ADULT, verified: false },
+          { seatId: a2, audience: Audience.STUDENT, verified: true },
+        ],
+        method: 'CASH',
+        cashReceived: 200_000,
+      };
+      const paid = await call(seller, 'post', `/staff/pos/bookings/${booking.id}/checkout`, body);
+      expect(paid.status).toBe(200);
+      const result = bodyOf<PosCheckoutResult>(paid);
+      // 90 000 + 90 000 − 18 000 (20 % off the student seat).
+      expect(result.booking).toMatchObject({
+        status: 'CONFIRMED',
+        discount: 18_000,
+        total: 162_000,
+      });
+      expect(result).toMatchObject({ method: 'CASH', cashReceived: 200_000, change: 38_000 });
+      expect(result.booking.seats.map((seat) => seat.audience).sort()).toEqual([
+        'ADULT',
+        'STUDENT',
+      ]);
+
+      const stored = await db.prisma.booking.findUniqueOrThrow({
+        where: { id: booking.id },
+        include: { payments: true, tickets: true },
+      });
+      expect(stored.channel).toBe('POS');
+      expect(stored.payments).toMatchObject([
+        { provider: 'CASH', status: 'SUCCESS', amount: 162_000 },
+      ]);
+      expect(stored.tickets).toHaveLength(2);
+      expect(await db.prisma.loyaltyPointLedger.count({ where: { bookingId: booking.id } })).toBe(
+        0,
+      );
+
+      // Pressed twice: same answer, nothing new.
+      const again = await call(seller, 'post', `/staff/pos/bookings/${booking.id}/checkout`, body);
+      expect(bodyOf<PosCheckoutResult>(again).change).toBe(38_000);
+      expect(await db.prisma.payment.count({ where: { bookingId: booking.id } })).toBe(1);
+    });
+
+    it('refuses short cash, an unchecked discount, and another room', async () => {
+      const { seats, showtime, seller } = await saleSetup();
+      const seatIds = [seats[2]!.id, seats[3]!.id];
+      const booking = bodyOf<Booking>(await hold(seller, showtime.id, seatIds));
+      const checkout = (body: object) =>
+        call(seller, 'post', `/staff/pos/bookings/${booking.id}/checkout`, body);
+
+      const short = await checkout({
+        seats: adults(seatIds),
+        method: 'CASH',
+        cashReceived: 100_000,
+      });
+      expect(errorOf(short)).toMatchObject({
+        code: 'CASH_NOT_ENOUGH',
+        details: { total: 180_000 },
+      });
+      const unchecked = await checkout({
+        seats: [
+          { seatId: seatIds[0], audience: Audience.CHILD_SENIOR, verified: false },
+          adults(seatIds)[1],
+        ],
+        method: 'CARD_POS',
+      });
+      expect(errorOf(unchecked).code).toBe('AUDIENCE_NOT_VERIFIED');
+      const card = await checkout({ seats: adults(seatIds), method: 'CARD_POS' });
+      expect(bodyOf<PosCheckoutResult>(card)).toMatchObject({ method: 'CARD_POS', change: null });
+
+      const other = await saleSetup(2, 12);
+      const outside = await hold(seller, other.showtime.id, [other.seats[0]!.id]);
+      expect(outside.status).toBe(403);
+      expect(errorOf(outside).code).toBe('ROOM_OUT_OF_SCOPE');
+      const checker = await newUser(Role.TICKET_CHECKER);
+      expect((await hold(checker, other.showtime.id, [other.seats[0]!.id])).status).toBe(403);
+    });
+
+    it('a single empty seat needs a reason, which goes to the audit log', async () => {
+      const { seats, showtime, seller } = await saleSetup(4);
+      // Selling A2 + A3 leaves A1 and A4 alone.
+      const seatIds = [seats[1]!.id, seats[2]!.id];
+      const booking = bodyOf<Booking>(await hold(seller, showtime.id, seatIds));
+      const checkout = (extra: object) =>
+        call(seller, 'post', `/staff/pos/bookings/${booking.id}/checkout`, {
+          seats: adults(seatIds),
+          method: 'CARD_POS',
+          ...extra,
+        });
+
+      const refused = await checkout({});
+      expect(errorOf(refused)).toMatchObject({
+        code: 'ORPHAN_SEAT',
+        details: { seatLabels: ['A1', 'A4'] },
+      });
+      expect((await checkout({ orphanOverrideReason: 'Khách đi hai người' })).status).toBe(200);
+      expect(
+        await db.prisma.auditLog.findMany({
+          where: { entityId: booking.id },
+          select: { action: true, note: true },
+        }),
+      ).toEqual([{ action: 'booking.orphan_seat_override', note: 'Khách đi hai người' }]);
+    });
+
+    it('the counter and an online customer racing for one seat: exactly one gets it', async () => {
+      const { seats, showtime, seller } = await saleSetup(2);
+      const customer = await newUser(Role.USER);
+      const seatIds = [seats[0]!.id, seats[1]!.id];
+      const [counter, online] = await Promise.all([
+        hold(seller, showtime.id, seatIds),
+        call(customer, 'post', '/bookings', { showtimeId: showtime.id, seatIds }),
+      ]);
+      const statuses = [counter.status, online.status].sort();
+      expect(statuses).toEqual([201, 409]);
+      const loser = counter.status === 409 ? counter : online;
+      expect(['SEAT_LOCKED', 'SEAT_UNAVAILABLE']).toContain(bodyOf<ApiError>(loser).code);
+    });
+
+    it('dropping the cart releases the seats', async () => {
+      const { seats, showtime, seller } = await saleSetup(2);
+      const booking = bodyOf<Booking>(await hold(seller, showtime.id, [seats[0]!.id]));
+      expect((await call(seller, 'delete', `/staff/pos/bookings/${booking.id}`)).status).toBe(204);
+      const seat = await db.prisma.showtimeSeat.findUniqueOrThrow({
+        where: { showtimeId_seatId: { showtimeId: showtime.id, seatId: seats[0]!.id } },
+      });
+      expect(seat.status).toBe('AVAILABLE');
+    });
   });
 });
