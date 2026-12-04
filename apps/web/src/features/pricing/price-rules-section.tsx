@@ -311,7 +311,7 @@ export function PriceRulesSection() {
   return (
     <section aria-labelledby="rules-heading" className="space-y-4">
       <div className="space-y-1">
-        <h2 id="rules-heading" className="text-xl font-bold text-cream">
+        <h2 id="rules-heading" className="text-xl font-semibold text-cream">
           Luật giá động
         </h2>
         <p className="text-sm text-muted-foreground">

@@ -5,8 +5,6 @@
 @import '@fontsource/be-vietnam-pro/400.css';
 @import '@fontsource/be-vietnam-pro/500.css';
 @import '@fontsource/be-vietnam-pro/600.css';
-@import '@fontsource/be-vietnam-pro/700.css';
-@import '@fontsource/be-vietnam-pro/800.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -60,21 +58,23 @@
 }
 
 /*
- * Ticketify dark theme: the brand yellow and cream text on navy surfaces (UI refresh, 30/11/2026).
+ * Ticketify dark theme, "the auditorium before the film" (unslop pass, 04/12/2026): near-neutral
+ * ink surfaces so the posters carry the colour, warm off-white text like screen light, and the
+ * brand yellow as the only accent (primary action, selection, current step), like aisle lights.
  * Every text colour keeps WCAG AA (≥ 4.5:1) on every surface below; the lowest pair is
- * --muted-foreground on --secondary at 5.9:1.
+ * --muted-foreground on --secondary at 6.0:1.
  */
 :root {
   color-scheme: dark;
   --brand: #fcfc65;
   --brand-foreground: #0b0b0b;
-  --cream: #fcfce8;
-  /* Darkest navy: header and footer bars. */
-  --sunken: #0a0d18;
-  --surface: #151a2c;
-  --surface-raised: #1d2339;
+  --cream: #f3f1e8;
+  /* Deepest surface: header and footer bars. */
+  --sunken: #09090b;
+  --surface: #15161a;
+  --surface-raised: #1d1f24;
 
-  --background: #0e1220;
+  --background: #0e0f12;
   --foreground: var(--cream);
   --card: var(--surface);
   --card-foreground: var(--cream);
@@ -82,41 +82,60 @@
   --popover-foreground: var(--cream);
   --primary: var(--brand);
   --primary-foreground: var(--brand-foreground);
-  --secondary: #262d47;
+  --secondary: #25272d;
   --secondary-foreground: var(--cream);
-  --muted: #1d2339;
-  --muted-foreground: #a3aac4;
-  --accent: #262d47;
+  --muted: #1d1f24;
+  --muted-foreground: #a2a4ab;
+  --accent: #25272d;
   --accent-foreground: var(--cream);
   --destructive: #ff8a7a;
-  --border: rgb(255 255 255 / 10%);
-  --input: rgb(255 255 255 / 16%);
+  --border: rgb(255 255 255 / 8%);
+  --input: rgb(255 255 255 / 14%);
+  /* One easing curve for every transition. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ring: var(--brand);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.75rem;
+  --radius: 0.625rem;
   --sidebar: var(--surface);
   --sidebar-foreground: var(--cream);
   --sidebar-primary: var(--brand);
   --sidebar-primary-foreground: var(--brand-foreground);
-  --sidebar-accent: #262d47;
+  --sidebar-accent: #25272d;
   --sidebar-accent-foreground: var(--cream);
-  --sidebar-border: rgb(255 255 255 / 10%);
+  --sidebar-border: rgb(255 255 255 / 8%);
   --sidebar-ring: var(--brand);
 }
 
-/* Section titles: the brand yellow fading into a warmer gold. */
-@utility text-gradient-brand {
-  background-image: linear-gradient(90deg, var(--brand), #f5c451);
-  background-clip: text;
-  color: transparent;
-  /* High-contrast mode drops background images: fall back to plain system text. */
-  @media (forced-colors: active) {
-    background-image: none;
-    color: CanvasText;
+/*
+ * Signature: the ticket stub. A dashed tear line across a card, with a half-circle notch cut into
+ * each edge. Used only where something IS a ticket: the order summary, the ticket and the booking
+ * detail. The notches are discs in the page colour, so the card around it needs `relative`.
+ */
+@utility ticket-perforation {
+  position: relative;
+  border-top: 1px dashed rgb(255 255 255 / 16%);
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: -9px;
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    background: var(--background);
+    border: 1px solid rgb(255 255 255 / 8%);
+  }
+  &::before {
+    left: calc(var(--stub-inset, 20px) * -1 - 9px);
+    clip-path: inset(0 0 0 50%);
+  }
+  &::after {
+    right: calc(var(--stub-inset, 20px) * -1 - 9px);
+    clip-path: inset(0 50% 0 0);
   }
 }
 

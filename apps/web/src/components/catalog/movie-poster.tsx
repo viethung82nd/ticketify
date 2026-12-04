@@ -21,12 +21,7 @@ export function MoviePoster({
   const showImage = posterUrl !== null && !failed;
 
   return (
-    <div
-      className={cn(
-        'relative aspect-[2/3] overflow-hidden rounded-xl bg-gradient-to-b from-secondary to-surface',
-        className,
-      )}
-    >
+    <div className={cn('relative aspect-[2/3] overflow-hidden rounded-xl bg-secondary', className)}>
       {showImage ? (
         <img
           src={posterUrl}
@@ -42,11 +37,11 @@ export function MoviePoster({
           className="flex size-full flex-col items-center justify-center gap-2 p-3 text-center"
         >
           <Clapperboard
-            className={cn('text-white/30', size === 'sm' ? 'size-4' : 'size-8')}
+            className={cn('text-muted-foreground', size === 'sm' ? 'size-4' : 'size-8')}
             aria-hidden
           />
           {size === 'md' && (
-            <span className="line-clamp-3 text-sm font-semibold text-white/70">{title}</span>
+            <span className="line-clamp-3 text-sm font-medium text-cream/80">{title}</span>
           )}
         </div>
       )}

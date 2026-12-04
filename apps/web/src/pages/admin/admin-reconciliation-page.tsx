@@ -80,7 +80,7 @@ function Result({ detail }: { detail: ReconciliationDetail }) {
       <TableScroll label="Từng dòng đối soát">
         <table className="w-full min-w-[820px] text-left text-sm">
           <caption className="sr-only">Từng dòng đối soát</caption>
-          <thead className="border-b border-white/10 text-xs text-muted-foreground uppercase">
+          <thead className="border-b border-white/10 text-xs text-muted-foreground">
             <tr>
               <th scope="col" className="px-4 py-3">
                 Dòng

@@ -271,7 +271,7 @@ export function AdminUsersPage() {
           <TableScroll label="Danh sách người dùng">
             <table className="w-full min-w-[880px] text-left text-sm">
               <caption className="sr-only">Danh sách người dùng</caption>
-              <thead className="border-b border-white/10 text-xs text-muted-foreground uppercase">
+              <thead className="border-b border-white/10 text-xs text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-4 py-3">
                     Người dùng

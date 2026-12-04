@@ -40,8 +40,8 @@ const COLUMNS: FooterColumn[] = [
 
 export function SiteFooter() {
   return (
-    <footer className="mt-24 border-t border-white/10 bg-sunken">
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-10 px-6 py-14 md:grid-cols-[1.4fr_repeat(4,1fr)]">
+    <footer className="mt-24 border-t border-white/8 bg-sunken">
+      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_repeat(4,1fr)]">
         <div className="col-span-2 space-y-3 md:col-span-1">
           <Logo />
           <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
@@ -50,12 +50,12 @@ export function SiteFooter() {
         </div>
         {COLUMNS.map((column) => (
           <div key={column.title} className="space-y-3">
-            <h2 className="text-sm font-semibold text-cream">{column.title}</h2>
+            <h2 className="text-sm font-medium text-cream">{column.title}</h2>
             <ul className="space-y-2 text-sm text-muted-foreground">
               {column.items.map((item) => (
                 <li key={item.label}>
                   {item.to ? (
-                    <Link to={item.to} className="transition-colors hover:text-cream">
+                    <Link to={item.to} className="text-cream/85 transition-colors hover:text-cream">
                       {item.label}
                     </Link>
                   ) : (
@@ -67,8 +67,8 @@ export function SiteFooter() {
           </div>
         ))}
       </div>
-      <div className="border-t border-white/10">
-        <p className="mx-auto max-w-6xl px-6 py-5 text-xs text-muted-foreground">
+      <div className="border-t border-white/8">
+        <p className="mx-auto max-w-7xl px-4 py-6 text-xs sm:px-6 text-muted-foreground">
           © 2026 Ticketify · Dự án portfolio, không phải dịch vụ bán vé thật.
         </p>
       </div>

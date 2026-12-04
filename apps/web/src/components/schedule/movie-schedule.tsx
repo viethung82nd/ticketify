@@ -32,7 +32,7 @@ function ShowtimeCard({ showtime }: { showtime: ShowtimeListItem }) {
   const body = (
     <>
       <div className="flex items-baseline gap-2">
-        <span className={cn('text-2xl font-bold tabular-nums', !soldOut && 'text-brand')}>
+        <span className="text-2xl font-medium tracking-[-0.01em] tabular-nums">
           {cinemaTime(showtime.startsAt)}
         </span>
         <span className="text-sm text-muted-foreground tabular-nums">
@@ -40,13 +40,13 @@ function ShowtimeCard({ showtime }: { showtime: ShowtimeListItem }) {
         </span>
       </div>
       <p className="mt-1 text-sm font-medium">{showtime.room.name}</p>
-      <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Armchair className="size-3.5" aria-hidden />
+      <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+        <Armchair className="size-4" strokeWidth={1.5} aria-hidden />
         {soldOut ? 'Hết chỗ' : `Còn ${showtime.availableSeats}/${showtime.totalSeats} ghế`}
       </p>
     </>
   );
-  const card = 'block rounded-2xl border p-4 transition-colors';
+  const card = 'block rounded-xl border p-4 transition-colors';
   return (
     <li data-showtime={showtime.id}>
       {soldOut ? (
@@ -62,7 +62,7 @@ function ShowtimeCard({ showtime }: { showtime: ShowtimeListItem }) {
           aria-label={label}
           className={cn(
             card,
-            'border-white/10 bg-surface text-cream outline-none hover:border-brand/60 focus-visible:ring-3 focus-visible:ring-ring/50',
+            'border-white/8 bg-surface text-cream outline-none hover:border-white/25 hover:bg-surface-raised focus-visible:ring-3 focus-visible:ring-ring/50',
           )}
         >
           {body}
@@ -88,7 +88,7 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
     body = (
       <div role="status" aria-label="Đang tải lịch chiếu" className="grid gap-3 sm:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-28 animate-pulse rounded-2xl bg-white/5" />
+          <div key={i} className="h-28 animate-pulse rounded-xl bg-white/5" />
         ))}
       </div>
     );
@@ -97,10 +97,8 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
   } else if (showtimes.data.length === 0) {
     const nearest = nearestDate(dates.data?.dates ?? [], selected);
     body = (
-      <div className="rounded-2xl border border-dashed border-white/15 px-6 py-10 text-center">
-        <p className="font-semibold text-cream">
-          Không có suất chiếu vào {longDayLabel(selected)}.
-        </p>
+      <div className="rounded-xl border border-dashed border-white/15 px-6 py-10 text-center">
+        <p className="font-medium text-cream">Không có suất chiếu vào {longDayLabel(selected)}.</p>
         {nearest ? (
           <p className="mt-2 text-sm text-muted-foreground">
             Ngày gần nhất có suất chiếu:{' '}
@@ -142,7 +140,7 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
       <div aria-busy={showtimes.isFetching} aria-live="polite">
         {body}
       </div>
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
         <Clock className="size-3.5" aria-hidden />
         Giờ chiếu theo giờ Việt Nam (GMT+7). Chọn một suất để chọn ghế (cần đăng nhập).
       </p>

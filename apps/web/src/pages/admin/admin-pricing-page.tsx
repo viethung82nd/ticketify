@@ -122,7 +122,7 @@ function PriceTable({ prices }: { prices: SeatPrice[] }) {
     <section aria-labelledby="price-heading" className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="price-heading" className="text-lg font-bold text-cream">
+          <h2 id="price-heading" className="text-lg font-semibold text-cream">
             Bảng giá vé
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -150,7 +150,7 @@ function PriceTable({ prices }: { prices: SeatPrice[] }) {
           <caption className="sr-only">Giá vé theo loại ghế và loại ngày</caption>
           <thead className="border-b border-white/10">
             <tr>
-              <th scope="col" className="px-4 py-3 text-xs text-muted-foreground uppercase">
+              <th scope="col" className="px-4 py-3 text-xs text-muted-foreground">
                 Loại ghế
               </th>
               {DAY_TYPE_ORDER.map((dayType) => (
@@ -410,7 +410,7 @@ function HolidaySection() {
   return (
     <section aria-labelledby="holiday-heading" className="space-y-4">
       <div>
-        <h2 id="holiday-heading" className="text-lg font-bold text-cream">
+        <h2 id="holiday-heading" className="text-lg font-semibold text-cream">
           Ngày lễ
         </h2>
         <p className="text-sm text-muted-foreground">

@@ -37,7 +37,7 @@ function StatTile({ label, value, testId }: { label: string; value: string; test
   return (
     <div className="rounded-2xl border border-white/10 bg-surface p-4">
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-cream tabular-nums" data-testid={testId}>
+      <p className="mt-1 text-2xl font-semibold text-cream tabular-nums" data-testid={testId}>
         {value}
       </p>
     </div>
@@ -207,7 +207,7 @@ export function AdminDashboardPage() {
       <section aria-labelledby="revenue-heading" className="mb-10 space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 id="revenue-heading" className="text-lg font-bold text-cream">
+            <h2 id="revenue-heading" className="text-lg font-semibold text-cream">
               Doanh thu theo ngày
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -285,7 +285,7 @@ export function AdminDashboardPage() {
               <summary className="cursor-pointer text-cream">Xem dạng bảng</summary>
               <table className="mt-3 w-full text-left">
                 <caption className="sr-only">Doanh thu theo ngày</caption>
-                <thead className="text-xs text-muted-foreground uppercase">
+                <thead className="text-xs text-muted-foreground">
                   <tr>
                     <th scope="col" className="py-2">
                       Ngày
@@ -322,7 +322,7 @@ export function AdminDashboardPage() {
       <section aria-labelledby="occupancy-heading" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 id="occupancy-heading" className="text-lg font-bold text-cream">
+            <h2 id="occupancy-heading" className="text-lg font-semibold text-cream">
               Tỷ lệ lấp đầy theo suất chiếu
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -356,7 +356,7 @@ export function AdminDashboardPage() {
           <TableScroll label="Tỷ lệ lấp đầy các suất chiếu">
             <table className="w-full min-w-[720px] text-left text-sm">
               <caption className="sr-only">Tỷ lệ lấp đầy các suất chiếu trong ngày</caption>
-              <thead className="border-b border-white/10 text-xs text-muted-foreground uppercase">
+              <thead className="border-b border-white/10 text-xs text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-4 py-3">
                     Giờ

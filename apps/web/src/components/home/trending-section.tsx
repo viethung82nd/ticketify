@@ -1,5 +1,4 @@
 import type { TrendingMovie, TrendingWindow } from '@ticketify/shared';
-import { Flame } from 'lucide-react';
 import { useState } from 'react';
 import { RankedMovieCard } from '@/components/catalog/movie-card';
 import { PosterCarousel } from '@/components/catalog/movie-carousel';
@@ -29,7 +28,11 @@ function WindowTabs({
   onChange: (window: TrendingWindow) => void;
 }) {
   return (
-    <div role="tablist" aria-label="Khoảng thời gian" className="flex gap-2">
+    <div
+      role="tablist"
+      aria-label="Khoảng thời gian"
+      className="flex gap-1 rounded-lg border border-white/8 bg-surface p-1"
+    >
       {TABS.map((tab) => {
         const active = tab.window === value;
         return (
@@ -42,13 +45,12 @@ function WindowTabs({
             aria-controls={PANEL_ID}
             onClick={() => onChange(tab.window)}
             className={cn(
-              'flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors',
+              'h-8 rounded-md px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
               active
-                ? 'border-brand bg-brand text-brand-foreground'
-                : 'border-white/15 bg-sunken/60 text-cream hover:border-brand/50 hover:text-brand',
+                ? 'bg-brand text-brand-foreground'
+                : 'text-muted-foreground hover:bg-white/6 hover:text-cream',
             )}
           >
-            {tab.window === 'day' && <Flame className="size-4" aria-hidden />}
             {tab.label}
           </button>
         );
@@ -63,11 +65,11 @@ export function TrendingSection() {
   const { data, isPending, error, refetch } = useTrendingMovies({ window: range, limit: 10 });
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-10">
+    <div className="mx-auto max-w-7xl px-4 pt-16 sm:px-6">
       <SectionPanel
         id="top-ban-chay"
         title="Top bán chạy"
-        description="Xếp theo số vé đã bán; phim mới ra rạp bổ sung khi chưa đủ."
+        description="Xếp theo số vé đã bán; phim mới ra rạp bổ sung khi chưa đủ"
         action={<WindowTabs value={range} onChange={setRange} />}
       >
         <div id={PANEL_ID} role="tabpanel" aria-labelledby={`top-ban-chay-${range}`}>

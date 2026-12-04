@@ -40,7 +40,7 @@ function SearchBox({ initial, onSearch }: { initial: string; onSearch: (q: strin
   return (
     <div className="relative flex-1 sm:max-w-xs">
       <Search
-        className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
         aria-hidden
       />
       <Input
@@ -62,9 +62,9 @@ export function MoviesPage() {
   const genres = useGenres();
 
   return (
-    <section className="mx-auto max-w-6xl px-4 pt-12">
+    <section className="mx-auto max-w-7xl px-4 pt-12 sm:px-6">
       <div className="space-y-1.5">
-        <h1 className="text-3xl font-bold text-cream sm:text-4xl">Phim</h1>
+        <h1 className="text-3xl leading-tight font-medium text-cream">Phim</h1>
         <p className="text-muted-foreground">
           Chọn phim bạn muốn xem, lịch chiếu sẽ có trên trang phim.
         </p>
@@ -74,7 +74,7 @@ export function MoviesPage() {
         <div
           role="tablist"
           aria-label="Trạng thái phim"
-          className="flex w-fit gap-1 rounded-2xl border border-white/10 bg-surface p-1"
+          className="flex w-fit gap-1 rounded-lg border border-white/8 bg-surface p-1"
         >
           {TABS.map((tab) => {
             const active = query.status === tab.status;
@@ -86,8 +86,10 @@ export function MoviesPage() {
                 aria-selected={active}
                 onClick={() => update({ status: tab.status, page: undefined })}
                 className={cn(
-                  'rounded-xl px-4 py-2 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                  active ? 'bg-brand text-brand-foreground' : 'text-cream hover:bg-white/10',
+                  'h-8 rounded-md px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+                  active
+                    ? 'bg-brand text-brand-foreground'
+                    : 'text-muted-foreground hover:bg-white/6 hover:text-cream',
                 )}
               >
                 {tab.label}

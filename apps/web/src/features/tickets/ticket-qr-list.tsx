@@ -13,8 +13,10 @@ const REASON_LABELS: Record<QrUnavailableReason, string> = {
 function TicketCard({ ticket }: { ticket: MyTicket }) {
   const reason = ticket.qrUnavailableReason;
   return (
-    <li className="flex flex-col items-center gap-2 rounded-2xl border border-white/10 bg-surface p-4 text-center">
-      <p className="text-sm font-semibold text-cream">Ghế {ticket.seatLabel}</p>
+    <li className="relative flex flex-col items-center gap-4 rounded-xl border border-white/8 bg-surface p-5 text-center">
+      <p className="text-base font-medium text-cream">Ghế {ticket.seatLabel}</p>
+      {/* Signature: each ticket is a stub, torn along a dashed line above its QR code. */}
+      <div aria-hidden className="ticket-perforation w-full" />
       {ticket.qrImage ? (
         <img
           src={ticket.qrImage}
@@ -28,7 +30,7 @@ function TicketCard({ ticket }: { ticket: MyTicket }) {
           role="status"
           className="flex size-[180px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-white/15 text-sm text-muted-foreground"
         >
-          <QrCode className="size-8 opacity-40" aria-hidden />
+          <QrCode className="size-8 opacity-40" strokeWidth={1.5} aria-hidden />
           {reason ? REASON_LABELS[reason] : 'Không có mã QR'}
           {reason === QrUnavailableReason.CHECKED_IN && ticket.checkedInAt && (
             <span className="text-xs">lúc {cinemaTime(ticket.checkedInAt)}</span>
@@ -52,7 +54,7 @@ export function TicketQrList({ bookingId }: { bookingId: string }) {
       <div
         role="status"
         aria-label="Đang tải vé"
-        className="h-56 animate-pulse rounded-2xl bg-white/5"
+        className="h-56 animate-pulse rounded-xl bg-white/5"
       />
     );
   }
@@ -63,7 +65,7 @@ export function TicketQrList({ bookingId }: { bookingId: string }) {
   }
   return (
     <section aria-label="Mã QR vào rạp" className="space-y-3">
-      <h2 className="text-lg font-bold text-cream">Mã QR vào rạp</h2>
+      <h2 className="text-lg font-medium text-cream">Mã QR vào rạp</h2>
       <p className="text-sm text-muted-foreground">
         Đưa mã cho nhân viên soát vé. Mỗi mã dùng được một lần.
       </p>

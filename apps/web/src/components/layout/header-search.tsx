@@ -40,7 +40,7 @@ export function HeaderSearch({
       role="search"
       onSubmit={handleSubmit}
       className={cn(
-        'flex h-11 items-center gap-2 rounded-2xl border border-white/10 bg-sunken/80 pr-1.5 pl-3.5 backdrop-blur focus-within:border-ring',
+        'flex h-10 items-center gap-2 rounded-lg border border-white/8 bg-surface pr-1 pl-3 transition-colors focus-within:border-white/25',
         className,
       )}
     >
@@ -52,13 +52,13 @@ export function HeaderSearch({
         type="search"
         defaultValue={current}
         maxLength={CATALOG_LIMITS.searchMax}
-        placeholder="Tìm phim…"
+        placeholder="Tìm phim"
         aria-label="Tìm phim theo tên"
         className="h-full min-w-0 flex-1 bg-transparent text-sm text-cream outline-none placeholder:text-muted-foreground"
       />
       <button
         type="submit"
-        className="h-8 shrink-0 rounded-xl bg-secondary px-3 text-xs font-semibold text-cream transition-colors hover:bg-brand hover:text-brand-foreground"
+        className="h-8 shrink-0 rounded-md px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-white/8 hover:text-cream"
       >
         Tìm
       </button>

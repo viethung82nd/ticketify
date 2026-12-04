@@ -247,7 +247,7 @@ export function AdminGenresPage() {
         <TableScroll label="Danh sách thể loại">
           <table className="w-full min-w-[560px] text-left text-sm">
             <caption className="sr-only">Danh sách thể loại</caption>
-            <thead className="border-b border-white/10 text-xs text-muted-foreground uppercase">
+            <thead className="border-b border-white/10 text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="px-4 py-3">
                   Tên

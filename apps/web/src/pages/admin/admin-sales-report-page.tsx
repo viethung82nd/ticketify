@@ -29,7 +29,7 @@ function Tile({ label, value, hint }: { label: string; value: string; hint?: str
   return (
     <div className="rounded-2xl border border-white/10 bg-surface p-4">
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-cream tabular-nums">{value}</p>
+      <p className="mt-1 text-2xl font-semibold text-cream tabular-nums">{value}</p>
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
@@ -48,7 +48,7 @@ function FiguresTable({
     <TableScroll label={caption}>
       <table className="w-full min-w-[760px] text-left text-sm">
         <caption className="sr-only">{caption}</caption>
-        <thead className="border-b border-white/10 text-xs text-muted-foreground uppercase">
+        <thead className="border-b border-white/10 text-xs text-muted-foreground">
           <tr>
             <th scope="col" className="px-4 py-3">
               {first}

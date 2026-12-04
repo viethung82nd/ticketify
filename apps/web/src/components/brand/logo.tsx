@@ -15,7 +15,7 @@ export function LogoMark({ className }: { className?: string }) {
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn('flex items-center gap-2 text-lg font-bold tracking-tight', className)}>
+    <span className={cn('flex items-center gap-2 text-lg font-semibold', className)}>
       <LogoMark className="text-brand" />
       <span className="text-cream">Ticketify</span>
     </span>

@@ -14,14 +14,11 @@ export function AuthCard({
   footer: ReactNode;
 }) {
   return (
-    <section className="relative isolate px-4 py-14 sm:py-20">
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-32 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(56_82_170/0.4),transparent)] blur-2xl" />
-      </div>
-      <div className="mx-auto w-full max-w-md rounded-3xl border border-white/10 bg-surface p-6 shadow-2xl sm:p-8">
-        <div className="mb-7 space-y-2 text-center">
+    <section className="px-4 py-16 sm:py-24">
+      <div className="mx-auto w-full max-w-md rounded-2xl border border-white/8 bg-surface p-6 sm:p-8">
+        <div className="mb-8 space-y-2 text-center">
           <LogoMark className="mx-auto size-10 text-brand" />
-          <h1 className="text-2xl font-bold text-cream">{title}</h1>
+          <h1 className="text-2xl font-medium text-cream">{title}</h1>
           <p className="text-sm text-muted-foreground">{description}</p>
         </div>
         {children}

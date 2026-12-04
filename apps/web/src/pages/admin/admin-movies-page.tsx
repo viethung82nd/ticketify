@@ -130,7 +130,7 @@ export function AdminMoviesPage() {
           <TableScroll label="Danh sách phim" busy={isFetching}>
             <table className="w-full min-w-[720px] text-left text-sm">
               <caption className="sr-only">Danh sách phim ({data.total})</caption>
-              <thead className="border-b border-white/10 text-xs text-muted-foreground uppercase">
+              <thead className="border-b border-white/10 text-xs text-muted-foreground">
                 <tr>
                   <th scope="col" className="w-16 px-4 py-3">
                     Poster
