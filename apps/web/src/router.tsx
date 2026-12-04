@@ -10,6 +10,7 @@ import { AdminMoviesPage } from '@/pages/admin/admin-movies-page';
 import { AdminPricingPage } from '@/pages/admin/admin-pricing-page';
 import { AdminRoomsPage } from '@/pages/admin/admin-rooms-page';
 import { AdminReviewPage } from '@/pages/admin/admin-review-page';
+import { AdminSalesReportPage } from '@/pages/admin/admin-sales-report-page';
 import { AdminReconciliationPage } from '@/pages/admin/admin-reconciliation-page';
 import { AdminUsersPage } from '@/pages/admin/admin-users-page';
 import { AdminReviewsPage } from '@/pages/admin/admin-reviews-page';
@@ -69,6 +70,7 @@ export const router = createBrowserRouter([
           { path: 'admin/combos', element: <AdminCombosPage /> },
           { path: 'admin/vouchers', element: <AdminVouchersPage /> },
           { path: 'admin/review', element: <AdminReviewPage /> },
+          { path: 'admin/reports', element: <AdminSalesReportPage /> },
           { path: 'admin/reconciliation', element: <AdminReconciliationPage /> },
           { path: 'admin/users', element: <AdminUsersPage /> },
           { path: 'admin/reviews', element: <AdminReviewsPage /> },
