@@ -22,7 +22,7 @@ import { TicketsController } from './tickets.controller';
     RateLimitService,
     CheckInCodeLimiter,
   ],
-  exports: [TicketPdfStorage],
+  exports: [TicketPdfStorage, MyTicketsService],
 })
 export class TicketsModule {}
 

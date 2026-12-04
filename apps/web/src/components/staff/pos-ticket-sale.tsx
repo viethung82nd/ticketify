@@ -12,9 +12,11 @@ import {
   type ShowtimeSeat,
   StaffErrorCode,
 } from '@ticketify/shared';
-import { ArrowLeft, Banknote, CreditCard, Minus, Plus, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, Minus, Plus, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { cashOf } from '@/features/staff/cash';
+import { CashTender } from './cash-tender';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { holdErrorMessage } from '@/features/bookings/booking-errors';
@@ -31,9 +33,6 @@ import { cinemaTime } from '@/lib/cinema-time';
 import { cn } from '@/lib/utils';
 
 const vnd = (amount: number) => `${formatVnd(amount)} ₫`;
-
-/** Banknotes a customer usually hands over, for one-tap cash entry. */
-const QUICK_CASH = [50_000, 100_000, 200_000, 500_000];
 
 interface SeatChoice {
   audience: Audience;
@@ -147,7 +146,7 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
     ? held.booking.combos.reduce((sum, line) => sum + line.amount, 0)
     : (combos.data ?? []).reduce((sum, c) => sum + c.price * (quantities[c.id] ?? 0), 0);
   const total = seatsTotal + combosTotal - discount;
-  const cashValue = Number(cash.replace(/\D/g, '')) || 0;
+  const cashValue = cashOf(cash);
   const unchecked = lines.some((line) => {
     const choice = choiceOf(line.id);
     return choice.audience !== Audience.ADULT && !choice.verified;
@@ -458,75 +457,13 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
         ) : (
           <div className="space-y-3">
             <Countdown held={held} />
-            <div
-              role="radiogroup"
-              aria-label="Phương thức thanh toán"
-              className="grid grid-cols-2 gap-2"
-            >
-              {[
-                { value: PosPaymentMethod.CASH, label: 'Tiền mặt', icon: Banknote },
-                { value: PosPaymentMethod.CARD_POS, label: 'Thẻ / CK', icon: CreditCard },
-              ].map(({ value, label, icon: Icon }) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={method === value}
-                  onClick={() => setMethod(value)}
-                  className={cn(
-                    'flex h-11 items-center justify-center gap-2 rounded-xl border text-sm font-medium',
-                    method === value
-                      ? 'border-brand bg-brand text-brand-foreground'
-                      : 'border-white/10',
-                  )}
-                >
-                  <Icon className="size-4" aria-hidden />
-                  {label}
-                </button>
-              ))}
-            </div>
-            {method === PosPaymentMethod.CASH && (
-              <div className="space-y-2">
-                <Input
-                  value={cash ? formatVnd(cashValue) : ''}
-                  onChange={(event) => setCash(event.target.value)}
-                  inputMode="numeric"
-                  placeholder="Khách đưa"
-                  aria-label="Tiền khách đưa"
-                  className="h-12 text-lg tabular-nums"
-                />
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setCash(String(total))}
-                    className="h-9 rounded-lg border border-white/10 px-3 text-sm"
-                  >
-                    Đủ tiền
-                  </button>
-                  {QUICK_CASH.filter((note) => note >= total || note >= 100_000).map((note) => (
-                    <button
-                      key={note}
-                      type="button"
-                      onClick={() => setCash(String(note))}
-                      className="h-9 rounded-lg border border-white/10 px-3 text-sm tabular-nums"
-                    >
-                      {formatVnd(note)}
-                    </button>
-                  ))}
-                </div>
-                <p className="flex justify-between text-lg">
-                  <span className="text-muted-foreground">Tiền thừa</span>
-                  <span
-                    className={cn(
-                      'font-semibold tabular-nums',
-                      cashValue < total ? 'text-destructive' : 'text-brand',
-                    )}
-                  >
-                    {cashValue < total ? `thiếu ${vnd(total - cashValue)}` : vnd(cashValue - total)}
-                  </span>
-                </p>
-              </div>
-            )}
+            <CashTender
+              total={total}
+              method={method}
+              onMethod={setMethod}
+              cash={cash}
+              onCash={setCash}
+            />
             <div className="grid grid-cols-[auto_1fr] gap-2">
               <Button
                 variant="outline"

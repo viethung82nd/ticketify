@@ -19,8 +19,8 @@ export const AuditAction = {
   USER_ROOMS_SET: 'user.rooms_set',
   USER_LOCKED: 'user.locked',
   USER_UNLOCKED: 'user.unlocked',
-  /** UC-S03: staff printed the tickets of a booking again. */
-  TICKETS_REPRINTED: 'tickets.reprinted',
+  /** UC-S03: staff printed the paper tickets of a booking (each print, first one included). */
+  TICKETS_PRINTED: 'tickets.printed',
   /** UC-S01: staff sold seats leaving a single empty seat between them, with a reason. */
   ORPHAN_SEAT_OVERRIDE: 'booking.orphan_seat_override',
   /** UC-S06: staff took a broken seat out of sale, or put it back. */
