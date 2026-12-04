@@ -172,3 +172,35 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Paper tickets and receipts of the counter (UC-S03): an 80 mm thermal roll. Only the sheet prints. */
+.print-sheet {
+  display: none;
+}
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 0;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  body > *:not(.print-sheet) {
+    display: none !important;
+  }
+  .print-sheet {
+    display: block;
+    width: 72mm;
+    margin: 0 auto;
+    padding: 3mm 0;
+    background: #fff;
+    color: #000;
+    font:
+      11pt/1.35 system-ui,
+      sans-serif;
+  }
+  .print-sheet .print-page + .print-page {
+    break-before: page;
+  }
+}

@@ -6,7 +6,9 @@ import {
   type ApiError,
   Audience,
   type Booking,
+  type ConcessionOrder,
   type PosCheckoutResult,
+  type TicketPrint,
   Role,
   type StaffScope,
 } from '@ticketify/shared';
@@ -271,6 +273,103 @@ describe('Staff area scope (real Postgres + Redis)', () => {
         where: { showtimeId_seatId: { showtimeId: showtime.id, seatId: seats[0]!.id } },
       });
       expect(seat.status).toBe('AVAILABLE');
+    });
+  });
+
+  describe('snacks, look-up and printing (UC-S02, S03)', () => {
+    const comboWithStock = async (stock: number) => {
+      const product = await db.prisma.product.create({
+        data: { name: `Bắp ${randomUUID().slice(0, 6)}`, stockQuantity: stock },
+      });
+      return db.prisma.combo.create({
+        data: {
+          name: `Combo ${randomUUID().slice(0, 6)}`,
+          price: 65_000,
+          items: { create: [{ productId: product.id, quantity: 1 }] },
+        },
+        include: { items: true },
+      });
+    };
+    const stockOf = async (comboId: string) =>
+      (
+        await db.prisma.product.findFirstOrThrow({
+          where: { comboItems: { some: { comboId } } },
+        })
+      ).stockQuantity;
+
+    it('sells snacks on their own, takes the stock, replays the same key', async () => {
+      const seller = await newUser(Role.POS_STAFF);
+      const combo = await comboWithStock(5);
+      const body = {
+        items: [{ comboId: combo.id, quantity: 2 }],
+        method: 'CASH',
+        cashReceived: 200_000,
+      };
+      const key = randomUUID();
+      const sell = () =>
+        request(app.getHttpServer())
+          .post('/staff/pos/concessions')
+          .set('Authorization', `Bearer ${app.get(AccessTokenIssuer).issue(seller).token}`)
+          .set('Idempotency-Key', key)
+          .send(body);
+
+      const first = bodyOf<ConcessionOrder>(await sell());
+      expect(first).toMatchObject({ total: 130_000, change: 70_000, cashierName: 'Nhân viên' });
+      expect(await stockOf(combo.id)).toBe(3);
+      expect(bodyOf<ConcessionOrder>(await sell()).id).toBe(first.id);
+      expect(await stockOf(combo.id)).toBe(3);
+    });
+
+    it('two counters racing for the last unit: one sale, the other 409, stock never negative', async () => {
+      const [a, b] = [await newUser(Role.POS_STAFF), await newUser(Role.POS_STAFF)];
+      const combo = await comboWithStock(1);
+      const body = { items: [{ comboId: combo.id, quantity: 1 }], method: 'CARD_POS' };
+      const results = await Promise.all(
+        [a, b].map((user) => call(user, 'post', '/staff/pos/concessions', body)),
+      );
+      expect(results.map((res) => res.status).sort()).toEqual([201, 409]);
+      expect(errorOf(results.find((res) => res.status === 409)!).code).toBe('COMBO_OUT_OF_STOCK');
+      expect(await stockOf(combo.id)).toBe(0);
+    });
+
+    it('finds bookings by code or counter phone in its rooms, prints paid ones with QR and logs it', async () => {
+      const room = await fixtures.room();
+      const seat = await fixtures.seat(room.id, 1);
+      const showtime = await showtimeIn(room.id, 15);
+      await db.prisma.showtimeSeat.create({
+        data: { showtimeId: showtime.id, seatId: seat.id, price: 90_000 },
+      });
+      const seller = await newUser(Role.POS_STAFF, [room.id]);
+      const held = bodyOf<Booking>(
+        await call(seller, 'post', '/staff/pos/bookings', {
+          showtimeId: showtime.id,
+          seatIds: [seat.id],
+          customerPhone: '0912345678',
+        }),
+      );
+      expect((await get(seller, `/staff/bookings/${held.id}/print`)).status).toBe(404);
+      await call(seller, 'post', `/staff/pos/bookings/${held.id}/checkout`, {
+        seats: [{ seatId: seat.id, audience: Audience.ADULT, verified: false }],
+        method: 'CARD_POS',
+      });
+
+      for (const q of [held.code, held.code.toLowerCase(), '0912 345 678']) {
+        const found = bodyOf<Booking[]>(
+          await get(seller, `/staff/lookup?q=${encodeURIComponent(q)}`),
+        );
+        expect(found.map((booking) => booking.id)).toEqual([held.id]);
+      }
+      const elsewhere = await newUser(Role.POS_STAFF, [(await fixtures.room()).id]);
+      expect(bodyOf<Booking[]>(await get(elsewhere, `/staff/lookup?q=${held.code}`))).toEqual([]);
+      expect((await get(elsewhere, `/staff/bookings/${held.id}/print`)).status).toBe(403);
+
+      const printed = bodyOf<TicketPrint>(await get(seller, `/staff/bookings/${held.id}/print`));
+      expect(printed).toMatchObject({ paidWith: 'CARD_POS', cashierName: 'Nhân viên' });
+      expect(printed.tickets).toHaveLength(1);
+      expect(printed.tickets[0]!.qrImage).toMatch(/^data:image\/png;base64,/);
+      expect(
+        await db.prisma.auditLog.count({ where: { entityId: held.id, action: 'tickets.printed' } }),
+      ).toBe(1);
     });
   });
 });

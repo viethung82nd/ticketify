@@ -12,7 +12,9 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Length,
   Matches,
+  Max,
   MaxLength,
   Min,
   ValidateIf,
@@ -93,4 +95,46 @@ export class PosCheckoutDto {
   @IsString()
   @MaxLength(POS_LIMITS.overrideReasonMax)
   orphanOverrideReason?: string;
+}
+
+export class ConcessionItemDto {
+  @ApiProperty()
+  @IsUUID('all')
+  comboId: string;
+
+  @ApiProperty({ minimum: 1, maximum: 20 })
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  quantity: number;
+}
+
+/** Mirrors `concessionRequestSchema`. */
+export class ConcessionDto {
+  @ApiProperty({ type: [ConcessionItemDto], minItems: 1, maxItems: 10 })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10)
+  @ArrayUnique((item: ConcessionItemDto) => item?.comboId)
+  @ValidateNested({ each: true })
+  @Type(() => ConcessionItemDto)
+  items: ConcessionItemDto[];
+
+  @ApiProperty({ enum: Object.values(PosPaymentMethod) })
+  @IsIn(Object.values(PosPaymentMethod))
+  method: PosPaymentMethod;
+
+  @ApiPropertyOptional({ description: 'CASH only: what the customer handed over (VND)' })
+  @ValidateIf((dto: ConcessionDto) => dto.method === PosPaymentMethod.CASH)
+  @IsInt()
+  @Min(0)
+  cashReceived?: number;
+}
+
+export class LookupQueryDto {
+  @ApiProperty({ description: 'Booking code, or the customer phone' })
+  @Transform(trimValue)
+  @IsString()
+  @Length(3, 32)
+  q: string;
 }

@@ -1,5 +1,11 @@
 import {
+  type Booking,
   bookingSchema,
+  type ConcessionOrder,
+  concessionOrderSchema,
+  type ConcessionRequest,
+  type TicketPrint,
+  ticketPrintSchema,
   type PosCheckoutRequest,
   type PosCheckoutResult,
   posCheckoutResultSchema,
@@ -32,4 +38,27 @@ export async function posCheckout(
 /** `DELETE /staff/pos/bookings/:id`: drop the cart, release its seats. */
 export async function posCancel(id: string): Promise<void> {
   await apiClient.delete(`/staff/pos/bookings/${id}`);
+}
+
+/** `POST /staff/pos/concessions`: snacks on their own, paid on the spot. */
+export async function sellConcessions(
+  body: ConcessionRequest,
+  idempotencyKey: string,
+): Promise<ConcessionOrder> {
+  const res = await apiClient.post<unknown>('/staff/pos/concessions', body, {
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
+  return concessionOrderSchema.parse(res.data);
+}
+
+/** `GET /staff/lookup?q=`: bookings by code or customer phone. */
+export async function lookupBookings(q: string): Promise<Booking[]> {
+  const res = await apiClient.get<unknown>('/staff/lookup', { params: { q } });
+  return bookingSchema.array().parse(res.data);
+}
+
+/** `GET /staff/bookings/:id/print`: paper tickets with QR (each call is logged). */
+export async function ticketPrint(id: string): Promise<TicketPrint> {
+  const res = await apiClient.get<unknown>(`/staff/bookings/${id}/print`);
+  return ticketPrintSchema.parse(res.data);
 }

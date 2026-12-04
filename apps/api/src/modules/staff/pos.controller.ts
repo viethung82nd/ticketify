@@ -28,7 +28,8 @@ import { IDEMPOTENCY_KEY_HEADER, IdempotencyKey } from '../bookings/idempotency-
 import { PosCheckoutDto, PosHoldDto } from './dto/pos.dto';
 import { PosService } from './pos.service';
 
-const bookingId = new ParseUUIDPipe({
+/** A malformed booking id is `400 VALIDATION_FAILED`, as on `/bookings/:id`. */
+export const BOOKING_ID = new ParseUUIDPipe({
   exceptionFactory: () => validationFailed([{ field: 'id', messages: ['id must be a UUID'] }]),
 });
 
@@ -78,7 +79,7 @@ export class PosController {
   })
   checkout(
     @CurrentUser() user: AuthUser,
-    @Param('id', bookingId) id: string,
+    @Param('id', BOOKING_ID) id: string,
     @Body() dto: PosCheckoutDto,
   ): Promise<PosCheckoutResult> {
     return this.pos.checkout(user, id, dto);
@@ -87,7 +88,7 @@ export class PosController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'Cart dropped: seats released (as DELETE /bookings/:id)' })
-  cancel(@CurrentUser() user: AuthUser, @Param('id', bookingId) id: string): Promise<void> {
+  cancel(@CurrentUser() user: AuthUser, @Param('id', BOOKING_ID) id: string): Promise<void> {
     return this.pos.cancel(user, id);
   }
 }

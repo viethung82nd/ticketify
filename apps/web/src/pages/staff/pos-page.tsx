@@ -1,6 +1,8 @@
 import { type AdminShowtime, formatVnd, type PosCheckoutResult } from '@ticketify/shared';
 import { CircleCheck } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
+import { PosConcessions } from '@/components/staff/pos-concessions';
+import { PosLookup, PrintTicketsButton } from '@/components/staff/pos-lookup';
 import { PosShowtimePicker } from '@/components/staff/pos-showtime-picker';
 import { PosTicketSale } from '@/components/staff/pos-ticket-sale';
 import { Button } from '@/components/ui/button';
@@ -27,16 +29,26 @@ function Sold({ result, onNext }: { result: PosCheckoutResult; onNext: () => voi
           Trả lại {vnd(result.change)}
         </p>
       )}
-      <Button className="h-12 w-full rounded-xl text-base" onClick={onNext}>
-        Đơn mới
-      </Button>
+      <div className="grid grid-cols-2 gap-2">
+        <PrintTicketsButton bookingId={result.booking.id} />
+        <Button className="h-12 rounded-xl text-base" onClick={onNext}>
+          Đơn mới
+        </Button>
+      </div>
     </section>
   );
 }
 
-/** `/staff/pos`: the counter (UC-S01, S04). */
-export function PosPage() {
-  usePageTitle('Bán vé tại quầy');
+type Tab = 'tickets' | 'snacks' | 'lookup';
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'tickets', label: 'Vé & suất chiếu' },
+  { id: 'snacks', label: 'Bắp nước' },
+  { id: 'lookup', label: 'Tra cứu / In lại' },
+];
+
+/** Tickets for one showtime, from picking it to the change handed back (UC-S01, S04). */
+function TicketsTab() {
   const today = cinemaToday();
   const [date, setDate] = useState(today);
   const [showtime, setShowtime] = useState<AdminShowtime | null>(null);
@@ -64,8 +76,7 @@ export function PosPage() {
     );
   }
   return (
-    <div className="space-y-4 p-4">
-      <h1 className="text-xl font-medium text-cream">Chọn suất chiếu</h1>
+    <div className="p-4">
       <PosShowtimePicker
         today={today}
         date={date}
@@ -73,6 +84,60 @@ export function PosPage() {
         selectedId={null}
         onSelect={setShowtime}
       />
+    </div>
+  );
+}
+
+/**
+ * `/staff/pos`: the counter. Every tab stays mounted, so a cart in progress survives a quick
+ * look-up in another tab.
+ */
+export function PosPage() {
+  usePageTitle('Bán vé tại quầy');
+  const [tab, setTab] = useState<Tab>('tickets');
+  const panels: Record<Tab, ReactNode> = {
+    tickets: <TicketsTab />,
+    snacks: <PosConcessions />,
+    lookup: <PosLookup />,
+  };
+  return (
+    <div>
+      <h1 className="sr-only">Bán vé tại quầy</h1>
+      <div
+        role="tablist"
+        aria-label="Quầy"
+        className="flex gap-1 border-b border-white/8 px-4 pt-3"
+      >
+        {TABS.map(({ id, label }) => (
+          <button
+            key={id}
+            id={`tab-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            aria-controls={`panel-${id}`}
+            onClick={() => setTab(id)}
+            className={
+              tab === id
+                ? '-mb-px rounded-t-lg border border-b-0 border-white/8 bg-background px-4 py-2.5 text-sm font-medium text-brand'
+                : 'px-4 py-2.5 text-sm text-muted-foreground hover:text-cream'
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {TABS.map(({ id }) => (
+        <div
+          key={id}
+          id={`panel-${id}`}
+          role="tabpanel"
+          aria-labelledby={`tab-${id}`}
+          hidden={tab !== id}
+        >
+          {panels[id]}
+        </div>
+      ))}
     </div>
   );
 }

@@ -46,9 +46,18 @@ export class MyTicketsService {
   ) {}
 
   /** Someone else's booking is a 404, never a 403 (same rule as `GET /bookings/:id`). */
-  async ofUser(userId: string, bookingId: string): Promise<MyTickets> {
+  ofUser(userId: string, bookingId: string): Promise<MyTickets> {
+    return this.load({ id: bookingId, userId });
+  }
+
+  /** Any booking's tickets, for counter staff printing them (UC-S03); the caller checks scope. */
+  ofBooking(bookingId: string): Promise<MyTickets> {
+    return this.load({ id: bookingId });
+  }
+
+  private async load(where: { id: string; userId?: string }): Promise<MyTickets> {
     const booking = await this.prisma.booking.findFirst({
-      where: { id: bookingId, userId },
+      where,
       select: {
         id: true,
         status: true,
