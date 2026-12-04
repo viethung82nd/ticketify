@@ -22,7 +22,7 @@ Lập ngày 05/12/2026. Chủ dự án giao Claude tự quyết; các quyết đ
 ## Milestone
 
 - [x] M0 Nền tảng: migration `20261205100000_staff_counter`, enum/quyền dùng chung, helper `common/room-scope.ts`
-- [ ] M1 `StaffLayout`, route guard, `GET /staff/me`, `GET /staff/showtimes`
+- [x] M1 `StaffLayout`, route guard, `GET /staff/me`, `GET /staff/showtimes`
 - [ ] M2 POS vé và giảm giá đối tượng (UC-S01, S04)
 - [ ] M3 POS bắp nước, tra cứu và in vé (UC-S02, S03)
 - [ ] M4 Check-in QR (UC-S05)
