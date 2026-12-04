@@ -677,7 +677,7 @@ describe('Movies & genres (real Postgres + Redis, fake object storage)', () => {
           genreIds: [genre.id],
         },
         { title: `Dĩ Vãng ${t}`, releaseDate: '2025-01-01', status: 'ENDED', genreIds: [genre.id] },
-        { title: `Em Và Trịnh ${t}`, releaseDate: '2026-11-15' },
+        { title: `Em Và Trịnh ${t}`, releaseDate: '2026-11-15', ageRating: 'T18' },
       ];
       for (const row of rows) await createMovie(row);
     });
@@ -707,6 +707,10 @@ describe('Movies & genres (real Postgres + Redis, fake object storage)', () => {
       expect((await listPublic('genre=khong-ton-tai')).total).toBe(0);
     });
 
+    it('filters by age rating', async () => {
+      expect(titles(await listPublic(`q=${t}&ageRating=T18`))).toEqual([`Em Và Trịnh ${t}`]);
+    });
+
     it('paginates with a stable order', async () => {
       const first = await listPublic(`q=${t}&pageSize=3&page=1`);
       const second = await listPublic(`q=${t}&pageSize=3&page=2`);
@@ -726,6 +730,11 @@ describe('Movies & genres (real Postgres + Redis, fake object storage)', () => {
       expect(
         titles(await listPublic(`q=${encodeURIComponent(`dĩ vãng ${t}`)}&status=ENDED`)),
       ).toEqual([`Dĩ Vãng ${t}`]);
+    });
+
+    it('searches the slug too', async () => {
+      const slug = `binh-minh-${t.toLowerCase()}`;
+      expect(titles(await listPublic(`q=${slug}`))).toEqual([`Bình Minh ${t}`]);
     });
 
     it('treats LIKE wildcards in the search literally', async () => {

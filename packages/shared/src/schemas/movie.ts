@@ -344,6 +344,7 @@ export const movieListQuerySchema = z.object({
     .optional()
     .catch(undefined),
   status: z.enum(MovieStatus).optional().catch(undefined),
+  ageRating: z.enum(AgeRating).optional().catch(undefined),
   genre: z.string().regex(SLUG_PATTERN).optional().catch(undefined),
   q: z.string().trim().max(CATALOG_LIMITS.searchMax).optional().catch(undefined),
 });

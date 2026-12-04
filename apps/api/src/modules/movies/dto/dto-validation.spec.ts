@@ -57,6 +57,7 @@ describe('ListMoviesQueryDto + resolvePaging', () => {
     [{ pageSize: '0' }, 'pageSize'],
     [{ pageSize: '51' }, 'pageSize'],
     [{ status: 'SHOWING' }, 'status'],
+    [{ ageRating: 'PG' }, 'ageRating'],
     [{ genre: 'Hành động' }, 'genre'],
     [{ q: 'x'.repeat(101) }, 'q'],
   ])('rejects %j', (query, field) => {
