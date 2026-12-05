@@ -271,6 +271,19 @@ describe('Check-in — POST /tickets/check-in (real Postgres + Redis)', () => {
     expect(await stored(ticket.code)).toMatchObject({ status: 'VOID', checkedInAt: null });
   });
 
+  it('once the showtime has ended an ISSUED ticket is SHOWTIME_ENDED and stays ISSUED', async () => {
+    const scene = await sold(1);
+    const ticket = scene.tickets[0]!;
+    clock.set('2026-11-05T14:30:00.000Z');
+    // A fresh token: the clock jumps past the access token lifetime.
+    const freshStaff = app.get(AccessTokenIssuer).issue({ id: staffId, role: Role.STAFF }).token;
+
+    const res = await scan(freshStaff, { token: ticketToken(ticket.code, QR_SECRET) });
+
+    expect(bodyOf<CheckInResponse>(res).result).toBe(CheckInResult.SHOWTIME_ENDED);
+    expect(await stored(ticket.code)).toMatchObject({ status: 'ISSUED', checkedInAt: null });
+  });
+
   it.each([
     ['an unknown code', { code: 'NOSUCHCODE12' }],
     [
