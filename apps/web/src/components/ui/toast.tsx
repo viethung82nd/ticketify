@@ -13,7 +13,7 @@ import { type ToastTone, useToastStore } from './toast-store';
 const TONE_CLASS: Record<ToastTone, string> = {
   success: 'border-brand/40',
   warning: 'border-amber-400/50',
-  info: 'border-white/15',
+  info: 'border-line/15',
 };
 
 const DURATION_MS = 8_000;

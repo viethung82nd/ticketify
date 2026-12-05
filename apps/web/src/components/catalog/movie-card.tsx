@@ -14,7 +14,7 @@ export function AgeBadge({ rating, className }: { rating: AgeRating; className?:
   return (
     <span
       className={cn(
-        'inline-flex h-5 items-center rounded-[5px] bg-black/70 px-1.5 text-xs font-medium text-cream tabular-nums ring-1 ring-white/20',
+        'inline-flex h-5 items-center rounded-[5px] bg-black/70 px-1.5 text-xs font-medium text-[#f3f1e8] tabular-nums ring-1 ring-white/20',
         className,
       )}
       title={`Phân loại ${rating}`}
@@ -33,7 +33,7 @@ function StatusBadge({ movie, className }: { movie: Movie; className?: string })
   return (
     <span
       className={cn(
-        'inline-flex h-5 items-center rounded-[5px] bg-black/70 px-1.5 text-xs font-medium text-cream tabular-nums ring-1 ring-white/20',
+        'inline-flex h-5 items-center rounded-[5px] bg-black/70 px-1.5 text-xs font-medium text-[#f3f1e8] tabular-nums ring-1 ring-white/20',
         className,
       )}
     >

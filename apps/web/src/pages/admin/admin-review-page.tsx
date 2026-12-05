@@ -95,7 +95,7 @@ function ReviewRow({ item, onResolve }: { item: NeedsReviewBooking; onResolve: (
         )}
       </td>
       <td className="px-4 py-3">
-        <Badge variant="outline" className="border-white/15 text-xs text-muted-foreground">
+        <Badge variant="outline" className="border-line/15 text-xs text-muted-foreground">
           {(item.reason && REASON_LABELS[item.reason]) ?? item.reason ?? 'Không rõ lý do'}
         </Badge>
       </td>
@@ -252,7 +252,7 @@ export function AdminReviewPage() {
               'rounded-full border px-3.5',
               filter === item.value
                 ? 'border-brand/40 bg-brand/10 text-brand hover:bg-brand/20 hover:text-brand'
-                : 'border-white/15 text-muted-foreground',
+                : 'border-line/15 text-muted-foreground',
             )}
           >
             {item.label}
@@ -272,7 +272,7 @@ export function AdminReviewPage() {
         <div
           role="status"
           aria-label="Đang tải"
-          className="h-48 animate-pulse rounded-2xl bg-white/5"
+          className="h-48 animate-pulse rounded-2xl bg-line/5"
         />
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
@@ -289,7 +289,7 @@ export function AdminReviewPage() {
           <TableScroll label="Đơn cần xử lý">
             <table className="w-full min-w-[900px] text-left text-sm">
               <caption className="sr-only">Đơn đã thu tiền nhưng mất ghế</caption>
-              <thead className="border-b border-white/10 text-xs text-muted-foreground">
+              <thead className="border-b border-line/10 text-xs text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-4 py-3">
                     Đơn &amp; suất chiếu
@@ -308,7 +308,7 @@ export function AdminReviewPage() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-line/5">
                 {data.items.map((item) => (
                   <ReviewRow
                     key={item.bookingId}

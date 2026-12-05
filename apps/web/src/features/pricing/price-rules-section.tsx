@@ -138,7 +138,7 @@ function AddRuleForm() {
   return (
     <form
       onSubmit={onSubmit}
-      className="space-y-4 rounded-2xl border border-white/10 bg-surface p-5"
+      className="space-y-4 rounded-2xl border border-line/10 bg-surface p-5"
       aria-label="Thêm luật giá"
     >
       <FormAlert message={error} />
@@ -259,7 +259,7 @@ function RuleRow({ rule }: { rule: PriceRule }) {
     onError: (err) => setError(messageOf(err)),
   });
   return (
-    <tr className="border-t border-white/10 align-top">
+    <tr className="border-t border-line/10 align-top">
       <td className="py-2 pr-3 font-medium text-cream">
         {rule.name}
         {error && <p className="text-xs text-destructive">{error}</p>}
@@ -326,7 +326,7 @@ export function PriceRulesSection() {
         <div
           role="status"
           aria-label="Đang tải"
-          className="h-32 animate-pulse rounded-2xl bg-white/5"
+          className="h-32 animate-pulse rounded-2xl bg-line/5"
         />
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />

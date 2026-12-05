@@ -20,7 +20,7 @@ function ReviewRow({ review }: { review: AdminReview }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: reviewKeys.all }),
   });
   return (
-    <li className="space-y-2 rounded-2xl border border-white/10 bg-surface p-4">
+    <li className="space-y-2 rounded-2xl border border-line/10 bg-surface p-4">
       <p className="text-sm text-muted-foreground">
         <span className="font-semibold text-cream">{review.movieTitle}</span> · {review.author} ·{' '}
         {review.rating}★ · {cinemaDate(review.createdAt)}
@@ -80,7 +80,7 @@ export function AdminReviewsPage() {
         <div
           role="status"
           aria-label="Đang tải"
-          className="h-48 animate-pulse rounded-2xl bg-white/5"
+          className="h-48 animate-pulse rounded-2xl bg-line/5"
         />
       ) : !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />

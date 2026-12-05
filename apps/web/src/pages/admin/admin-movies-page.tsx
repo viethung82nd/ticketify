@@ -30,7 +30,7 @@ import { useMovieQuery } from '@/features/catalog/use-movie-query';
 const STATUS_TONE: Record<MovieStatus, string> = {
   [MovieStatus.NOW_SHOWING]: 'bg-emerald-500/12 text-emerald-300 ring-emerald-400/25',
   [MovieStatus.COMING_SOON]: 'bg-amber-500/12 text-amber-300 ring-amber-400/25',
-  [MovieStatus.ENDED]: 'bg-white/6 text-muted-foreground ring-white/12',
+  [MovieStatus.ENDED]: 'bg-line/6 text-muted-foreground ring-line/12',
 };
 
 function StatusBadge({ status }: { status: MovieStatus }) {
@@ -173,7 +173,7 @@ export function AdminMoviesPage() {
       {isPending ? (
         <div role="status" aria-label="Đang tải" className="space-y-2">
           {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="h-16 animate-pulse rounded-xl bg-white/5" />
+            <div key={i} className="h-16 animate-pulse rounded-xl bg-line/5" />
           ))}
         </div>
       ) : error ? (
@@ -193,7 +193,7 @@ export function AdminMoviesPage() {
           <TableScroll label="Danh sách phim" busy={isFetching}>
             <table className="w-full min-w-[880px] text-left text-sm">
               <caption className="sr-only">Danh sách phim ({data.total})</caption>
-              <thead className="border-b border-white/10 text-xs text-muted-foreground">
+              <thead className="border-b border-line/10 text-xs text-muted-foreground">
                 <tr>
                   <th scope="col" className="w-16 px-4 py-3">
                     Poster
@@ -218,9 +218,9 @@ export function AdminMoviesPage() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-line/5">
                 {data.items.map((movie) => (
-                  <tr key={movie.id} className="hover:bg-white/[0.02]">
+                  <tr key={movie.id} className="hover:bg-line/[0.03]">
                     <td className="px-4 py-2.5">
                       <MoviePoster
                         title={movie.title}

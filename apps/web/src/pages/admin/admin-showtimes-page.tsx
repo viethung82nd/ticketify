@@ -111,7 +111,7 @@ function StatusBadge({ status }: { status: AdminShowtime['status'] }) {
     <span
       className={cn(
         'inline-block rounded-md px-2 py-0.5 text-xs font-medium',
-        status === 'SCHEDULED' ? 'bg-brand/15 text-brand' : 'bg-white/10 text-muted-foreground',
+        status === 'SCHEDULED' ? 'bg-brand/15 text-brand' : 'bg-line/10 text-muted-foreground',
       )}
     >
       {status === 'SCHEDULED' ? 'Đã lên lịch' : 'Đã hủy'}
@@ -168,7 +168,7 @@ export function AdminShowtimesPage() {
       {isPending ? (
         <div role="status" aria-label="Đang tải" className="space-y-2">
           {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="h-14 animate-pulse rounded-xl bg-white/5" />
+            <div key={i} className="h-14 animate-pulse rounded-xl bg-line/5" />
           ))}
         </div>
       ) : error ? (
@@ -186,7 +186,7 @@ export function AdminShowtimesPage() {
         <TableScroll label="Danh sách suất chiếu" busy={isFetching}>
           <table className="w-full min-w-[820px] text-left text-sm">
             <caption className="sr-only">Suất chiếu {longDayLabel(date)}</caption>
-            <thead className="border-b border-white/10 text-xs text-muted-foreground">
+            <thead className="border-b border-line/10 text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="px-4 py-3">
                   Phim
@@ -211,7 +211,7 @@ export function AdminShowtimesPage() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-line/5">
               {data.map((showtime) => (
                 <tr
                   key={showtime.id}

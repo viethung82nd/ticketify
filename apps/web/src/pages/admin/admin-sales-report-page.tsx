@@ -27,7 +27,7 @@ const dmy = (date: string) => date.split('-').reverse().join('/');
 
 function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-surface p-4">
+    <div className="rounded-2xl border border-line/10 bg-surface p-4">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p className="mt-1 text-2xl font-semibold text-cream tabular-nums">{value}</p>
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
@@ -48,7 +48,7 @@ function FiguresTable({
     <TableScroll label={caption}>
       <table className="w-full min-w-[760px] text-left text-sm">
         <caption className="sr-only">{caption}</caption>
-        <thead className="border-b border-white/10 text-xs text-muted-foreground">
+        <thead className="border-b border-line/10 text-xs text-muted-foreground">
           <tr>
             <th scope="col" className="px-4 py-3">
               {first}
@@ -73,7 +73,7 @@ function FiguresTable({
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-white/5 tabular-nums">
+        <tbody className="divide-y divide-line/5 tabular-nums">
           {rows.map((row) => (
             <tr key={row.key}>
               <th scope="row" className="px-4 py-2 font-normal text-cream">
@@ -140,7 +140,7 @@ export function AdminSalesReportPage() {
       <form
         onSubmit={apply}
         aria-label="Bộ lọc báo cáo"
-        className="mb-6 grid gap-3 rounded-2xl border border-white/10 bg-surface p-4 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_2fr_1.5fr_1fr_1fr_auto]"
+        className="mb-6 grid gap-3 rounded-2xl border border-line/10 bg-surface p-4 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_2fr_1.5fr_1fr_1fr_auto]"
       >
         <label className="space-y-1.5 text-sm">
           <span className="block font-medium text-cream">Từ ngày</span>
@@ -210,7 +210,7 @@ export function AdminSalesReportPage() {
         <div
           role="status"
           aria-label="Đang tải"
-          className="h-64 animate-pulse rounded-2xl bg-white/5"
+          className="h-64 animate-pulse rounded-2xl bg-line/5"
         />
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />

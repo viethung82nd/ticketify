@@ -1,5 +1,5 @@
 import { ReviewFilter } from '@ticketify/shared';
-import { ExternalLink, LogOut, Menu, X } from 'lucide-react';
+import { ExternalLink, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Logo } from '@/components/brand/logo';
@@ -13,16 +13,47 @@ import { useAuthStore } from '@/features/auth/auth-store';
 import { useNotificationStream } from '@/features/notifications/use-notification-stream';
 import { cn } from '@/lib/utils';
 import { ADMIN_NAV, adminSectionOf } from './admin-nav';
+import { useAdminTheme } from './admin-theme';
+
+const iconButton =
+  'flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-line/6 hover:text-cream outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-50';
 
 function PendingCount() {
   // Same query as the work queue's first page, so resolving a booking there updates this too.
   const { data } = useNeedsReview({ filter: ReviewFilter.OPEN, page: 1 });
   if (!data?.total) return null;
   return (
-    <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-semibold text-white tabular-nums">
+    <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-semibold text-background tabular-nums">
       {data.total}
       <span className="sr-only"> đơn đang chờ</span>
     </span>
+  );
+}
+
+function initials(fullName: string) {
+  const words = fullName.trim().split(/\s+/);
+  return (
+    (words[0]?.[0] ?? '') + (words.length > 1 ? (words.at(-1)?.[0] ?? '') : '')
+  ).toUpperCase();
+}
+
+/** Who is signed in, at the foot of the sidebar (Adminator's workspace card). */
+function UserCard() {
+  const user = useAuthStore((state) => state.user);
+  if (!user) return null;
+  return (
+    <div className="flex items-center gap-3 rounded-lg px-2 py-1.5" title={user.email}>
+      <span
+        aria-hidden
+        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-semibold text-brand-foreground"
+      >
+        {initials(user.fullName)}
+      </span>
+      <div className="min-w-0 leading-tight">
+        <p className="truncate text-sm font-medium text-cream">{user.fullName}</p>
+        <p className="truncate text-xs text-muted-foreground">{ROLE_LABELS[user.role]}</p>
+      </div>
+    </div>
   );
 }
 
@@ -31,22 +62,20 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
     <aside
       id="admin-sidebar"
       className={cn(
-        'fixed top-16 bottom-0 left-0 z-40 w-64 flex-col border-r border-white/8 bg-surface lg:top-0 lg:flex',
+        'fixed top-16 bottom-0 left-0 z-40 w-64 flex-col border-r border-border bg-sidebar lg:top-0 lg:flex',
         open ? 'flex' : 'hidden',
       )}
     >
-      <div className="flex h-16 shrink-0 items-center gap-2 border-b border-white/8 px-5">
+      <div className="mx-4 flex h-16 shrink-0 items-center gap-2 border-b border-border px-1">
         <Link to="/admin/dashboard" onClick={onNavigate} aria-label="Ticketify – quản trị">
           <Logo />
         </Link>
-        <span className="rounded-md bg-brand px-1.5 py-0.5 text-[0.6875rem] font-semibold tracking-wide text-brand-foreground">
-          ADMIN
-        </span>
+        <span className="text-xs text-muted-foreground">Quản trị</span>
       </div>
-      <nav aria-label="Quản trị" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+      <nav aria-label="Quản trị" className="flex-1 space-y-6 overflow-y-auto px-4 py-5">
         {ADMIN_NAV.map((group) => (
           <div key={group.label}>
-            <p className="px-3 pb-1.5 text-xs text-muted-foreground">{group.label}</p>
+            <p className="px-3 pb-2 text-xs font-medium text-muted-foreground">{group.label}</p>
             <ul className="space-y-0.5">
               {group.items.map(({ to, label, icon: Icon, pendingBadge }) => (
                 <li key={to}>
@@ -55,14 +84,14 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
                     onClick={onNavigate}
                     className={({ isActive }) =>
                       cn(
-                        'flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+                        'flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
                         isActive
-                          ? 'bg-brand font-semibold text-brand-foreground'
-                          : 'text-muted-foreground hover:bg-white/5 hover:text-cream',
+                          ? 'bg-brand-soft text-brand shadow-[inset_3px_0_0_var(--brand)]'
+                          : 'text-muted-foreground hover:bg-line/5 hover:text-cream',
                       )
                     }
                   >
-                    <Icon className="size-4 shrink-0" aria-hidden />
+                    <Icon className="size-[18px] shrink-0" strokeWidth={1.75} aria-hidden />
                     <span className="truncate">{label}</span>
                     {pendingBadge && <PendingCount />}
                   </NavLink>
@@ -72,6 +101,9 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
           </div>
         ))}
       </nav>
+      <div className="mx-4 shrink-0 border-t border-border py-3">
+        <UserCard />
+      </div>
     </aside>
   );
 }
@@ -85,16 +117,16 @@ function Breadcrumb() {
     <nav aria-label="Vị trí" className="min-w-0">
       <ol className="flex min-w-0 items-center gap-2 text-sm">
         <li className="hidden shrink-0 text-muted-foreground sm:block">{section.group}</li>
-        <li aria-hidden className="hidden text-muted-foreground/60 sm:block">
-          /
+        <li aria-hidden className="hidden text-muted-foreground sm:block">
+          ›
         </li>
         <li className="truncate">
           {onList ? (
-            <span aria-current="page" className="font-medium text-cream">
+            <span aria-current="page" className="font-semibold text-cream">
               {section.item.label}
             </span>
           ) : (
-            <Link to={section.item.to} className="font-medium text-cream hover:underline">
+            <Link to={section.item.to} className="font-semibold text-cream hover:underline">
               {section.item.label}
             </Link>
           )}
@@ -104,42 +136,53 @@ function Breadcrumb() {
   );
 }
 
-function AccountActions() {
+function TopbarActions() {
   const user = useAuthStore((state) => state.user);
+  const [theme, toggleTheme] = useAdminTheme();
   const [pending, setPending] = useState(false);
-  if (!user) return null;
+  const dark = theme === 'dark';
   return (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="flex shrink-0 items-center gap-1">
+      <button
+        type="button"
+        onClick={toggleTheme}
+        aria-pressed={dark}
+        aria-label="Giao diện tối"
+        title={dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+        className={iconButton}
+      >
+        {dark ? (
+          <Sun className="size-[18px]" aria-hidden />
+        ) : (
+          <Moon className="size-[18px]" aria-hidden />
+        )}
+      </button>
       <a
         href="/"
         target="_blank"
         rel="noopener"
-        className="flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-cream"
+        className={cn(iconButton, 'md:w-auto md:gap-2 md:px-3')}
       >
         <ExternalLink className="size-4" aria-hidden />
-        <span className="hidden md:inline">Về trang khách</span>
+        <span className="hidden text-sm md:inline">Về trang khách</span>
         <span className="sr-only md:hidden">Về trang khách</span>
         <span className="sr-only"> (mở tab mới)</span>
       </a>
-      <div className="hidden border-l border-white/8 pl-3 text-right leading-tight sm:block">
-        <p className="text-sm font-medium whitespace-nowrap text-cream" title={user.email}>
-          {user.fullName}
-        </p>
-        <p className="text-xs whitespace-nowrap text-muted-foreground">{ROLE_LABELS[user.role]}</p>
-      </div>
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => {
-          setPending(true);
-          void logout().finally(() => setPending(false));
-        }}
-        className="flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-cream disabled:opacity-50"
-      >
-        <LogOut className="size-4" aria-hidden />
-        <span className="hidden md:inline">Đăng xuất</span>
-        <span className="sr-only md:hidden">Đăng xuất</span>
-      </button>
+      {user && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => {
+            setPending(true);
+            void logout().finally(() => setPending(false));
+          }}
+          className={cn(iconButton, 'md:w-auto md:gap-2 md:px-3')}
+        >
+          <LogOut className="size-4" aria-hidden />
+          <span className="hidden text-sm md:inline">Đăng xuất</span>
+          <span className="sr-only md:hidden">Đăng xuất</span>
+        </button>
+      )}
     </div>
   );
 }
@@ -163,14 +206,14 @@ export function AdminLayout() {
     <div className="min-h-svh bg-background text-foreground">
       <SkipLink />
       <div className="flex min-h-svh flex-col lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-white/8 bg-surface px-4 sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-(--overlay) px-4 backdrop-blur-md sm:px-6 xl:px-8">
           <button
             type="button"
             aria-expanded={menuOpen}
             aria-controls="admin-sidebar"
             aria-label={menuOpen ? 'Đóng menu quản trị' : 'Mở menu quản trị'}
             onClick={() => setMenuOpen((open) => !open)}
-            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-cream transition-colors hover:bg-white/8 lg:hidden"
+            className={cn(iconButton, 'text-cream lg:hidden')}
           >
             {menuOpen ? (
               <X className="size-5" aria-hidden />
@@ -180,7 +223,7 @@ export function AdminLayout() {
           </button>
           <Breadcrumb />
           <div className="ml-auto">
-            <AccountActions />
+            <TopbarActions />
           </div>
         </header>
         {/* After the header in the DOM: on small screens the open menu is the next Tab stop. */}
@@ -188,7 +231,7 @@ export function AdminLayout() {
         {menuOpen && (
           <div
             aria-hidden
-            className="fixed inset-x-0 top-16 bottom-0 z-30 bg-black/60 lg:hidden"
+            className="fixed inset-x-0 top-16 bottom-0 z-30 bg-slate-950/50 backdrop-blur-[2px] lg:hidden"
             onClick={closeMenu}
           />
         )}

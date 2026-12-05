@@ -22,8 +22,8 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => 
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-white/15 px-6 py-14 text-center">
-      <Film className="size-8 text-white/30" aria-hidden />
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-line/15 px-6 py-14 text-center">
+      <Film className="size-8 text-line/30" aria-hidden />
       <p className="font-semibold text-cream">{title}</p>
       {children && <div className="text-sm text-muted-foreground">{children}</div>}
     </div>

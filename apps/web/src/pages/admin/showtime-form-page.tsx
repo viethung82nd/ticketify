@@ -189,7 +189,7 @@ function PreviewPanel({ params }: { params: CreateShowtimeRequest | null }) {
   return (
     <aside
       aria-label="Xem trước"
-      className="space-y-3 rounded-2xl border border-white/10 bg-surface-raised p-5"
+      className="space-y-3 rounded-2xl border border-line/10 bg-surface-raised p-5"
     >
       <h2 className="flex items-center gap-2 font-semibold text-cream">
         <CalendarClock className="size-4 text-brand" aria-hidden /> Xem trước
@@ -297,7 +297,7 @@ export function NewShowtimePage() {
           noValidate
           aria-label="Thêm suất chiếu"
           onSubmit={(e) => void handleSubmit(onSubmit)(e)}
-          className="space-y-5 rounded-2xl border border-white/10 bg-surface p-6"
+          className="space-y-5 rounded-2xl border border-line/10 bg-surface p-6"
         >
           <FormAlert message={formError} />
           <FormField

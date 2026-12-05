@@ -210,7 +210,7 @@ function MovieForm({ movie }: { movie?: AdminMovie }) {
     <form
       noValidate
       onSubmit={(e) => void handleSubmit(onSubmit)(e)}
-      className="grid gap-8 rounded-2xl border border-white/10 bg-surface p-6 lg:grid-cols-[1fr_280px]"
+      className="grid gap-8 rounded-2xl border border-line/10 bg-surface p-6 lg:grid-cols-[1fr_280px]"
     >
       <div className="space-y-5">
         <FormAlert message={formError} />
@@ -338,7 +338,7 @@ function MovieForm({ movie }: { movie?: AdminMovie }) {
                   return (
                     <label
                       key={genre.id}
-                      className="flex cursor-pointer items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 text-sm text-cream has-checked:border-brand has-checked:bg-brand/10 has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+                      className="flex cursor-pointer items-center gap-2 rounded-full border border-line/15 px-3 py-1.5 text-sm text-cream has-checked:border-brand has-checked:bg-brand/10 has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
                     >
                       <input
                         type="checkbox"
@@ -437,7 +437,7 @@ export function EditMoviePage() {
         <div
           role="status"
           aria-label="Đang tải"
-          className="h-96 animate-pulse rounded-2xl bg-white/5"
+          className="h-96 animate-pulse rounded-2xl bg-line/5"
         />
       ) : errorCodeOf(error) === CatalogErrorCode.MOVIE_NOT_FOUND ? (
         <EmptyState title="Không tìm thấy phim">

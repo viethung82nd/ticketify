@@ -76,7 +76,7 @@ export function NewRoomPage() {
       <form
         noValidate
         onSubmit={(e) => void handleSubmit(onSubmit)(e)}
-        className="max-w-xl space-y-5 rounded-2xl border border-white/10 bg-surface p-6"
+        className="max-w-xl space-y-5 rounded-2xl border border-line/10 bg-surface p-6"
       >
         <FormAlert message={formError} />
         <FormField label="Tên phòng" error={errors.name}>

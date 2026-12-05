@@ -7,6 +7,15 @@ import {
   type ShowtimeOccupancy,
   ShowtimeStatus,
 } from '@ticketify/shared';
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Minus,
+  type LucideIcon,
+  Receipt,
+  Ticket,
+  Wallet,
+} from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { AdminShell } from '@/components/admin/admin-shell';
 import { EmptyState, ErrorState } from '@/components/catalog/query-states';
@@ -33,12 +42,66 @@ function niceMax(max: number): number {
   return ([1, 2, 5, 10].find((step) => step * power >= max) ?? 10) * power;
 }
 
-function StatTile({ label, value, testId }: { label: string; value: string; testId: string }) {
+/** Change from the previous period, as text with an arrow so it never relies on colour alone. */
+function Delta({ now, before }: { now: number; before: number | undefined }) {
+  if (before === undefined) return null;
+  if (before === 0) {
+    return <span className="text-xs text-muted-foreground">Kỳ trước chưa có số liệu</span>;
+  }
+  const change = Math.round(((now - before) / before) * 100);
+  const Icon = change > 0 ? ArrowUpRight : change < 0 ? ArrowDownRight : Minus;
   return (
-    <div className="rounded-2xl border border-white/10 bg-surface p-4">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-cream tabular-nums" data-testid={testId}>
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums',
+        change > 0 && 'bg-success/10 text-success',
+        change < 0 && 'bg-destructive/10 text-destructive',
+        change === 0 && 'bg-line/6 text-muted-foreground',
+      )}
+    >
+      <Icon className="size-3.5" aria-hidden />
+      {change > 0 ? '+' : change < 0 ? '−' : ''}
+      {Math.abs(change)}%<span className="sr-only"> so với kỳ trước</span>
+    </span>
+  );
+}
+
+function StatTile({
+  label,
+  value,
+  testId,
+  icon: Icon,
+  now,
+  before,
+  periodDays,
+}: {
+  label: string;
+  value: string;
+  testId: string;
+  icon: LucideIcon;
+  now: number;
+  before: number | undefined;
+  periodDays: number;
+}) {
+  return (
+    <div className="rounded-2xl border border-line/10 bg-surface p-5 shadow-card">
+      <div className="flex items-center gap-3">
+        <span className="flex size-9 items-center justify-center rounded-lg bg-brand-soft text-brand">
+          <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden />
+        </span>
+        <p className="text-sm font-medium text-muted-foreground">{label}</p>
+        <span className="ml-auto">
+          <Delta now={now} before={before} />
+        </span>
+      </div>
+      <p
+        className="mt-4 text-3xl font-semibold tracking-tight text-cream tabular-nums"
+        data-testid={testId}
+      >
         {value}
+      </p>
+      <p className="mt-3 border-t border-line/8 pt-3 text-xs text-muted-foreground">
+        So với {periodDays} ngày liền trước
       </p>
     </div>
   );
@@ -73,7 +136,7 @@ function RevenueChart({ days }: { days: RevenueDay[] }) {
             <div
               key={tick}
               aria-hidden
-              className="absolute inset-x-0 border-t border-white/10"
+              className="absolute inset-x-0 border-t border-line/10"
               style={{ bottom: `${(tick / top) * 100}%` }}
             />
           ))}
@@ -124,7 +187,7 @@ function RevenueChart({ days }: { days: RevenueDay[] }) {
       {shown && (
         <div
           role="status"
-          className="pointer-events-none absolute top-0 right-0 rounded-xl border border-white/10 bg-surface-raised px-3 py-2 text-sm shadow-lg"
+          className="pointer-events-none absolute top-0 right-0 rounded-xl border border-line/10 bg-surface-raised px-3 py-2 text-sm shadow-lg"
           data-testid="revenue-tooltip"
         >
           <p className="font-semibold text-cream tabular-nums">{vnd(shown.revenue)}</p>
@@ -158,7 +221,7 @@ function OccupancyRow({ showtime }: { showtime: ShowtimeOccupancy }) {
             aria-valuemax={showtime.totalSeats}
             aria-valuenow={showtime.soldSeats}
             aria-label={`Đã bán ${showtime.soldSeats}/${showtime.totalSeats} ghế`}
-            className="h-2 w-32 overflow-hidden rounded-full bg-white/10"
+            className="h-2 w-32 overflow-hidden rounded-full bg-line/10"
           >
             <div className="h-full rounded-full bg-brand" style={{ width: `${percent}%` }} />
           </div>
@@ -189,6 +252,10 @@ export function AdminDashboardPage() {
   const [rangeError, setRangeError] = useState<string | null>(null);
   const [day, setDay] = useState(today);
   const revenue = useRevenue(range.from, range.to);
+  // The same number of days just before the range, for the change pills on the tiles.
+  const periodDays = Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86_400_000) + 1;
+  const previous = useRevenue(addDays(range.from, -periodDays), addDays(range.from, -1)).data
+    ?.totals;
   const occupancy = useOccupancy(day);
 
   const applyRange = (event: FormEvent) => {
@@ -255,33 +322,45 @@ export function AdminDashboardPage() {
           <div
             role="status"
             aria-label="Đang tải doanh thu"
-            className="h-72 animate-pulse rounded-2xl bg-white/5"
+            className="h-72 animate-pulse rounded-2xl bg-line/5"
           />
         ) : revenue.error ? (
           <ErrorState error={revenue.error} onRetry={() => void revenue.refetch()} />
         ) : (
           <>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-3">
               <StatTile
                 label="Doanh thu"
+                icon={Wallet}
                 value={vnd(revenue.data.totals.revenue)}
                 testId="revenue-total"
+                now={revenue.data.totals.revenue}
+                before={previous?.revenue}
+                periodDays={periodDays}
               />
               <StatTile
                 label="Đơn xác nhận"
+                icon={Receipt}
                 value={String(revenue.data.totals.bookings)}
                 testId="revenue-bookings"
+                now={revenue.data.totals.bookings}
+                before={previous?.bookings}
+                periodDays={periodDays}
               />
               <StatTile
                 label="Vé bán ra"
+                icon={Ticket}
                 value={String(revenue.data.totals.tickets)}
                 testId="revenue-tickets"
+                now={revenue.data.totals.tickets}
+                before={previous?.tickets}
+                periodDays={periodDays}
               />
             </div>
-            <div className="rounded-2xl border border-white/10 bg-surface p-5">
+            <div className="rounded-2xl border border-line/10 bg-surface p-5 shadow-card">
               <RevenueChart days={revenue.data.days} />
             </div>
-            <details className="rounded-2xl border border-white/10 bg-surface px-5 py-3 text-sm">
+            <details className="rounded-2xl border border-line/10 bg-surface px-5 py-3 text-sm">
               <summary className="cursor-pointer text-cream">Xem dạng bảng</summary>
               <table className="mt-3 w-full text-left">
                 <caption className="sr-only">Doanh thu theo ngày</caption>
@@ -301,7 +380,7 @@ export function AdminDashboardPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5 tabular-nums">
+                <tbody className="divide-y divide-line/5 tabular-nums">
                   {revenue.data.days.map((row) => (
                     <tr key={row.date}>
                       <td className="py-1.5 text-cream">
@@ -346,7 +425,7 @@ export function AdminDashboardPage() {
           <div
             role="status"
             aria-label="Đang tải suất chiếu"
-            className="h-48 animate-pulse rounded-2xl bg-white/5"
+            className="h-48 animate-pulse rounded-2xl bg-line/5"
           />
         ) : occupancy.error ? (
           <ErrorState error={occupancy.error} onRetry={() => void occupancy.refetch()} />
@@ -356,7 +435,7 @@ export function AdminDashboardPage() {
           <TableScroll label="Tỷ lệ lấp đầy các suất chiếu">
             <table className="w-full min-w-[720px] text-left text-sm">
               <caption className="sr-only">Tỷ lệ lấp đầy các suất chiếu trong ngày</caption>
-              <thead className="border-b border-white/10 text-xs text-muted-foreground">
+              <thead className="border-b border-line/10 text-xs text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-4 py-3">
                     Giờ
@@ -378,7 +457,7 @@ export function AdminDashboardPage() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-line/5">
                 {occupancy.data.showtimes.map((showtime) => (
                   <OccupancyRow key={showtime.id} showtime={showtime} />
                 ))}

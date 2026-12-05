@@ -81,7 +81,7 @@ function AddComboForm() {
       noValidate
       aria-label="Thêm combo"
       onSubmit={(e) => void handleSubmit(onSubmit)(e)}
-      className="mb-6 grid gap-4 rounded-2xl border border-white/10 bg-surface p-5 md:grid-cols-[1fr_180px_1.4fr_auto] md:items-start"
+      className="mb-6 grid gap-4 rounded-2xl border border-line/10 bg-surface p-5 md:grid-cols-[1fr_180px_1.4fr_auto] md:items-start"
     >
       <FormField label="Tên combo" error={errors.name}>
         <Input
@@ -254,7 +254,7 @@ function ComboRow({ combo, onDelete }: { combo: AdminCombo; onDelete: () => void
             'rounded-full border px-3',
             combo.isActive
               ? 'border-brand/40 bg-brand/10 text-brand hover:bg-brand/20 hover:text-brand'
-              : 'border-white/15 text-muted-foreground',
+              : 'border-line/15 text-muted-foreground',
           )}
         >
           {toggle.isPending ? (
@@ -390,7 +390,7 @@ export function AdminCombosPage() {
         <div
           role="status"
           aria-label="Đang tải"
-          className="h-48 animate-pulse rounded-2xl bg-white/5"
+          className="h-48 animate-pulse rounded-2xl bg-line/5"
         />
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
@@ -400,7 +400,7 @@ export function AdminCombosPage() {
         <TableScroll label="Danh sách combo">
           <table className="w-full min-w-[880px] text-left text-sm">
             <caption className="sr-only">Danh sách combo</caption>
-            <thead className="border-b border-white/10 text-xs text-muted-foreground">
+            <thead className="border-b border-line/10 text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="px-4 py-3">
                   Combo
@@ -422,7 +422,7 @@ export function AdminCombosPage() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-line/5">
               {data.map((combo) => (
                 <ComboRow
                   key={`${combo.id}:${combo.updatedAt}`}

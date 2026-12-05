@@ -282,7 +282,7 @@ export function SeatGridEditor({ room, locked }: { room: AdminRoom; locked: bool
   return (
     <div className="space-y-5">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/10 bg-surface p-3">
         <div role="toolbar" aria-label="Công cụ sửa ghế" className="flex flex-wrap gap-1">
           {Object.values(SeatTool).map((item) => (
             <Button
@@ -368,11 +368,11 @@ export function SeatGridEditor({ room, locked }: { room: AdminRoom; locked: bool
       <ViolationList violations={violations} refused={refused.length > 0} />
 
       {/* Grid */}
-      <div className="overflow-x-auto rounded-2xl border border-white/10 bg-surface p-5">
+      <div className="overflow-x-auto rounded-2xl border border-line/10 bg-surface p-5">
         <div className="mx-auto w-fit">
           <div
             aria-hidden
-            className="mx-auto mb-6 flex h-7 w-3/4 items-center justify-center bg-white/10 text-[11px] font-semibold tracking-[0.3em] text-muted-foreground uppercase [clip-path:polygon(0_0,100%_0,92%_100%,8%_100%)]"
+            className="mx-auto mb-6 flex h-7 w-3/4 items-center justify-center bg-line/10 text-[11px] font-semibold tracking-[0.3em] text-muted-foreground uppercase [clip-path:polygon(0_0,100%_0,92%_100%,8%_100%)]"
           >
             Màn hình
           </div>
