@@ -35,7 +35,7 @@ export function CashTender({ total, method, onMethod, cash, onCash }: Props) {
             onClick={() => onMethod(value)}
             className={cn(
               'flex h-11 items-center justify-center gap-2 rounded-xl border text-sm font-medium',
-              method === value ? 'border-brand bg-brand text-brand-foreground' : 'border-white/10',
+              method === value ? 'border-brand bg-brand text-brand-foreground' : 'border-line/10',
             )}
           >
             <Icon className="size-4" aria-hidden />
@@ -57,7 +57,7 @@ export function CashTender({ total, method, onMethod, cash, onCash }: Props) {
             <button
               type="button"
               onClick={() => onCash(String(total))}
-              className="h-9 rounded-lg border border-white/10 px-3 text-sm"
+              className="h-9 rounded-lg border border-line/10 px-3 text-sm"
             >
               Đủ tiền
             </button>
@@ -66,7 +66,7 @@ export function CashTender({ total, method, onMethod, cash, onCash }: Props) {
                 key={note}
                 type="button"
                 onClick={() => onCash(String(note))}
-                className="h-9 rounded-lg border border-white/10 px-3 text-sm tabular-nums"
+                className="h-9 rounded-lg border border-line/10 px-3 text-sm tabular-nums"
               >
                 {formatVnd(note)}
               </button>

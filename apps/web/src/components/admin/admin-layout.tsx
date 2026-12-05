@@ -1,5 +1,5 @@
 import { ReviewFilter } from '@ticketify/shared';
-import { ExternalLink, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
+import { ExternalLink, LogOut, Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Logo } from '@/components/brand/logo';
@@ -11,12 +11,11 @@ import { ROLE_LABELS } from '@/features/admin-users/role-labels';
 import { logout } from '@/features/auth/auth-api';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { useNotificationStream } from '@/features/notifications/use-notification-stream';
+import { initials } from '@/lib/initials';
 import { cn } from '@/lib/utils';
 import { ADMIN_NAV, adminSectionOf } from './admin-nav';
-import { useAdminTheme } from './admin-theme';
-
-const iconButton =
-  'flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-line/6 hover:text-cream outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-50';
+import { topbarIconButton as iconButton } from './admin-theme';
+import { ThemeToggle } from './theme-toggle';
 
 function PendingCount() {
   // Same query as the work queue's first page, so resolving a booking there updates this too.
@@ -28,13 +27,6 @@ function PendingCount() {
       <span className="sr-only"> đơn đang chờ</span>
     </span>
   );
-}
-
-function initials(fullName: string) {
-  const words = fullName.trim().split(/\s+/);
-  return (
-    (words[0]?.[0] ?? '') + (words.length > 1 ? (words.at(-1)?.[0] ?? '') : '')
-  ).toUpperCase();
 }
 
 /** Who is signed in, at the foot of the sidebar (Adminator's workspace card). */
@@ -138,25 +130,10 @@ function Breadcrumb() {
 
 function TopbarActions() {
   const user = useAuthStore((state) => state.user);
-  const [theme, toggleTheme] = useAdminTheme();
   const [pending, setPending] = useState(false);
-  const dark = theme === 'dark';
   return (
     <div className="flex shrink-0 items-center gap-1">
-      <button
-        type="button"
-        onClick={toggleTheme}
-        aria-pressed={dark}
-        aria-label="Giao diện tối"
-        title={dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-        className={iconButton}
-      >
-        {dark ? (
-          <Sun className="size-[18px]" aria-hidden />
-        ) : (
-          <Moon className="size-[18px]" aria-hidden />
-        )}
-      </button>
+      <ThemeToggle />
       <a
         href="/"
         target="_blank"

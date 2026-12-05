@@ -53,12 +53,12 @@ function Verdict({ response }: { response: CheckInResponse }) {
       data-result={response.result}
       className={cn(
         'rounded-2xl border-2 p-5',
-        ok ? 'border-emerald-500 bg-emerald-500/15' : 'border-destructive bg-destructive/15',
+        ok ? 'border-success bg-success/10' : 'border-destructive bg-destructive/15',
       )}
     >
       <p className="flex items-center gap-3 text-3xl font-semibold text-cream">
         {ok ? (
-          <CircleCheck className="size-9 shrink-0 text-emerald-400" aria-hidden />
+          <CircleCheck className="size-9 shrink-0 text-success" aria-hidden />
         ) : (
           <CircleX className="size-9 shrink-0 text-destructive" aria-hidden />
         )}
@@ -123,7 +123,7 @@ function Progress({ showtimeId }: { showtimeId: string }) {
         aria-valuemin={0}
         aria-valuemax={data.tickets}
         aria-valuenow={data.checkedIn}
-        className="h-2.5 overflow-hidden rounded-full bg-white/10"
+        className="h-2.5 overflow-hidden rounded-full bg-line/10"
       >
         <div className="h-full rounded-full bg-brand" style={{ width: `${percent}%` }} />
       </div>
@@ -200,7 +200,7 @@ export function StaffCheckInPage() {
       </section>
 
       <section aria-label="Quét vé" className="space-y-4 lg:sticky lg:top-4 lg:self-start">
-        <div className="space-y-3 rounded-2xl border border-white/8 bg-surface p-4">
+        <div className="space-y-3 rounded-2xl border border-line/8 bg-surface p-4">
           {showtime ? (
             <div className="flex items-start justify-between gap-3">
               <p className="text-lg text-cream">
@@ -283,7 +283,7 @@ export function StaffCheckInPage() {
             )}
             {response && <Verdict response={response} />}
 
-            <div className="space-y-3 rounded-2xl border border-white/8 bg-surface p-4">
+            <div className="space-y-3 rounded-2xl border border-line/8 bg-surface p-4">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-sm text-muted-foreground">Không có máy quét? Dùng camera.</p>
                 {phase === 'scanning' ? (
