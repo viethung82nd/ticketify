@@ -61,7 +61,7 @@ function posErrorMessage(error: unknown): string {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-2 border-b border-white/8 pb-4">
+    <section className="space-y-2 border-b border-line/8 pb-4">
       <h3 className="text-sm text-muted-foreground">{title}</h3>
       {children}
     </section>
@@ -74,7 +74,7 @@ function Countdown({ held }: { held: TimedBooking }) {
     <p
       className={cn(
         'rounded-lg px-3 py-2 text-sm tabular-nums',
-        left < 60_000 ? 'bg-destructive/15 text-destructive' : 'bg-white/5 text-cream',
+        left < 60_000 ? 'bg-destructive/15 text-destructive' : 'bg-line/5 text-cream',
       )}
     >
       Đang giữ ghế · đơn <span className="font-mono">{held.booking.code}</span> · còn{' '}
@@ -263,7 +263,10 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
           </h2>
         </div>
         {map ? (
-          <div className="space-y-3 rounded-xl border border-white/8 bg-surface p-4">
+          <div
+            data-admin-theme="dark"
+            className="space-y-3 rounded-xl border border-white/8 bg-surface p-4 text-foreground"
+          >
             <SeatMap
               rows={map.showtime.room.rows}
               cols={map.showtime.room.cols}
@@ -278,7 +281,7 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
           <div
             role="status"
             aria-label="Đang tải sơ đồ ghế"
-            className="h-80 animate-pulse rounded-xl bg-white/5"
+            className="h-80 animate-pulse rounded-xl bg-line/5"
           />
         )}
         <p aria-live="polite" className="sr-only">
@@ -288,7 +291,7 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
 
       <aside
         aria-label="Giỏ hàng"
-        className="space-y-4 rounded-xl border border-white/8 bg-surface p-4 lg:sticky lg:top-0 lg:self-start"
+        className="space-y-4 rounded-xl border border-line/8 bg-surface p-4 lg:sticky lg:top-0 lg:self-start"
       >
         <Section title={`Vé (${lines.length}/${POS_LIMITS.seatsMax})`}>
           {lines.length === 0 && (
@@ -301,7 +304,7 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
               const set = (patch: Partial<SeatChoice>) =>
                 setChoices((current) => ({ ...current, [line.id]: { ...choice, ...patch } }));
               return (
-                <li key={line.id} className="space-y-1.5 rounded-lg bg-white/4 p-2">
+                <li key={line.id} className="space-y-1.5 rounded-lg bg-line/4 p-2">
                   <div className="flex items-center gap-2">
                     <span className="w-10 font-semibold text-cream">{line.label}</span>
                     <Select
@@ -379,7 +382,7 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
                       aria-label={`Bớt ${combo.name}`}
                       disabled={n === 0}
                       onClick={() => set(n - 1)}
-                      className="flex size-8 items-center justify-center rounded-md border border-white/10 disabled:opacity-30"
+                      className="flex size-8 items-center justify-center rounded-md border border-line/10 disabled:opacity-30"
                     >
                       <Minus className="size-3.5" aria-hidden />
                     </button>
@@ -389,7 +392,7 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
                       aria-label={`Thêm ${combo.name}`}
                       disabled={!combo.inStock || n >= 10}
                       onClick={() => set(n + 1)}
-                      className="flex size-8 items-center justify-center rounded-md border border-white/10 disabled:opacity-30"
+                      className="flex size-8 items-center justify-center rounded-md border border-line/10 disabled:opacity-30"
                     >
                       <Plus className="size-3.5" aria-hidden />
                     </button>
@@ -402,7 +405,7 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
 
         {orphans.length > 0 && (
           <div className="space-y-2 rounded-lg border border-amber-400/50 bg-amber-400/10 p-3 text-sm">
-            <p className="flex items-center gap-2 text-amber-200">
+            <p className="flex items-center gap-2 text-amber-300">
               <TriangleAlert className="size-4" aria-hidden />
               Còn ghế lẻ: {orphans.map((seat) => `${seat.row}${seat.number}`).join(', ')}
             </p>

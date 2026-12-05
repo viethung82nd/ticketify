@@ -111,7 +111,7 @@ export function PosConcessions() {
   return (
     <div className="grid gap-4 p-4 lg:grid-cols-[1fr_400px]">
       <ul className="grid content-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {combos.isPending && <li className="h-24 animate-pulse rounded-xl bg-white/5" />}
+        {combos.isPending && <li className="h-24 animate-pulse rounded-xl bg-line/5" />}
         {combos.data?.length === 0 && (
           <li className="text-sm text-muted-foreground">Không có combo đang bán.</li>
         )}
@@ -121,7 +121,7 @@ export function PosConcessions() {
               type="button"
               disabled={!combo.inStock}
               onClick={() => set(combo.id, (quantities[combo.id] ?? 0) + 1)}
-              className="flex h-24 w-full flex-col justify-between rounded-xl border border-white/10 bg-surface p-3 text-left hover:border-brand/60 disabled:opacity-40"
+              className="flex h-24 w-full flex-col justify-between rounded-xl border border-line/10 bg-surface p-3 text-left hover:border-brand/60 disabled:opacity-40"
             >
               <span className="font-medium text-cream">{combo.name}</span>
               <span className="flex justify-between text-sm">
@@ -140,7 +140,7 @@ export function PosConcessions() {
 
       <aside
         aria-label="Giỏ bắp nước"
-        className="space-y-4 rounded-xl border border-white/8 bg-surface p-4 lg:self-start"
+        className="space-y-4 rounded-xl border border-line/8 bg-surface p-4 lg:self-start"
       >
         {lines.length === 0 ? (
           <p className="text-sm text-muted-foreground">Bấm combo bên trái để thêm vào đơn.</p>
@@ -155,7 +155,7 @@ export function PosConcessions() {
                     type="button"
                     aria-label={`Bớt ${combo.name}`}
                     onClick={() => set(combo.id, n - 1)}
-                    className="flex size-8 items-center justify-center rounded-md border border-white/10"
+                    className="flex size-8 items-center justify-center rounded-md border border-line/10"
                   >
                     <Minus className="size-3.5" aria-hidden />
                   </button>
@@ -164,7 +164,7 @@ export function PosConcessions() {
                     type="button"
                     aria-label={`Thêm ${combo.name}`}
                     onClick={() => set(combo.id, n + 1)}
-                    className="flex size-8 items-center justify-center rounded-md border border-white/10"
+                    className="flex size-8 items-center justify-center rounded-md border border-line/10"
                   >
                     <Plus className="size-3.5" aria-hidden />
                   </button>

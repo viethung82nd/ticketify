@@ -103,11 +103,7 @@ export function PosPage() {
   return (
     <div>
       <h1 className="sr-only">Bán vé tại quầy</h1>
-      <div
-        role="tablist"
-        aria-label="Quầy"
-        className="flex gap-1 border-b border-white/8 px-4 pt-3"
-      >
+      <div role="tablist" aria-label="Quầy" className="flex gap-1 border-b border-line/8 px-4 pt-3">
         {TABS.map(({ id, label }) => (
           <button
             key={id}
@@ -119,7 +115,7 @@ export function PosPage() {
             onClick={() => setTab(id)}
             className={
               tab === id
-                ? '-mb-px rounded-t-lg border border-b-0 border-white/8 bg-background px-4 py-2.5 text-sm font-medium text-brand'
+                ? '-mb-px rounded-t-lg border border-b-0 border-line/8 bg-background px-4 py-2.5 text-sm font-medium text-brand'
                 : 'px-4 py-2.5 text-sm text-muted-foreground hover:text-cream'
             }
           >
