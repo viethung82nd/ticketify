@@ -35,7 +35,7 @@ export function Pagination({
     <nav aria-label="Phân trang" className="flex flex-wrap items-center justify-center gap-1.5">
       <button
         type="button"
-        className={cn(itemClass, 'text-cream hover:bg-white/10')}
+        className={cn(itemClass, 'text-cream hover:bg-line/10')}
         disabled={page <= 1}
         onClick={() => onPageChange(page - 1)}
         aria-label="Trang trước"
@@ -58,7 +58,7 @@ export function Pagination({
               itemClass,
               item === page
                 ? 'bg-brand font-semibold text-brand-foreground'
-                : 'text-cream hover:bg-white/10',
+                : 'text-cream hover:bg-line/10',
             )}
           >
             {item}
@@ -67,7 +67,7 @@ export function Pagination({
       )}
       <button
         type="button"
-        className={cn(itemClass, 'text-cream hover:bg-white/10')}
+        className={cn(itemClass, 'text-cream hover:bg-line/10')}
         disabled={page >= pageCount}
         onClick={() => onPageChange(page + 1)}
         aria-label="Trang sau"

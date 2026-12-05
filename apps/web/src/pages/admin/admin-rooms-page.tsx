@@ -93,7 +93,7 @@ export function AdminRoomsPage() {
         <div
           role="status"
           aria-label="Đang tải"
-          className="h-48 animate-pulse rounded-2xl bg-white/5"
+          className="h-48 animate-pulse rounded-2xl bg-line/5"
         />
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
@@ -107,7 +107,7 @@ export function AdminRoomsPage() {
         <TableScroll label="Danh sách phòng chiếu">
           <table className="w-full min-w-[640px] text-left text-sm">
             <caption className="sr-only">Danh sách phòng chiếu</caption>
-            <thead className="border-b border-white/10 text-xs text-muted-foreground">
+            <thead className="border-b border-line/10 text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="px-4 py-3">
                   Tên phòng
@@ -126,9 +126,9 @@ export function AdminRoomsPage() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-line/5">
               {data.map((room) => (
-                <tr key={room.id} className="hover:bg-white/[0.02]">
+                <tr key={room.id} className="hover:bg-line/[0.03]">
                   <td className="px-4 py-3 font-medium text-cream">{room.name}</td>
                   <td className="px-4 py-3 text-muted-foreground tabular-nums">
                     {room.rows} hàng × {room.cols} cột

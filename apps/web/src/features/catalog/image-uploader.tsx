@@ -54,7 +54,7 @@ function sizeProblem(kind: MovieImageKind, file: File): string | null {
 /** 16:9 preview of a backdrop, or a placeholder without one. */
 function BackdropPreview({ url }: { url: string | null }) {
   return (
-    <div className="flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-secondary to-surface">
+    <div className="flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl border border-line/10 bg-gradient-to-br from-secondary to-surface">
       {url ? (
         <img src={url} alt="" className="size-full object-cover" />
       ) : (
@@ -199,7 +199,7 @@ export function ImageUploader({
                 value={state.percent}
                 max={100}
                 aria-label={`Tiến trình tải ${noun}`}
-                className="h-1.5 w-48 overflow-hidden rounded-full [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-white/10 [&::-webkit-progress-value]:bg-brand"
+                className="h-1.5 w-48 overflow-hidden rounded-full [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-line/10 [&::-webkit-progress-value]:bg-brand"
               />
             </div>
           )}

@@ -152,7 +152,7 @@ export function RoomEditorPage() {
         <div
           role="status"
           aria-label="Đang tải"
-          className="h-96 animate-pulse rounded-2xl bg-white/5"
+          className="h-96 animate-pulse rounded-2xl bg-line/5"
         />
       </AdminShell>
     );

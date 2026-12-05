@@ -25,7 +25,7 @@ export function TableScroll({
       aria-label={label}
       aria-busy={busy}
       tabIndex={0}
-      className="relative overflow-x-auto rounded-2xl border border-white/10 bg-surface outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="relative overflow-x-auto rounded-2xl border border-line/10 bg-surface shadow-card outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       {children}
     </div>

@@ -260,7 +260,7 @@ export function AdminUsersPage() {
         <div
           role="status"
           aria-label="Đang tải"
-          className="h-48 animate-pulse rounded-2xl bg-white/5"
+          className="h-48 animate-pulse rounded-2xl bg-line/5"
         />
       ) : !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
@@ -271,7 +271,7 @@ export function AdminUsersPage() {
           <TableScroll label="Danh sách người dùng">
             <table className="w-full min-w-[880px] text-left text-sm">
               <caption className="sr-only">Danh sách người dùng</caption>
-              <thead className="border-b border-white/10 text-xs text-muted-foreground">
+              <thead className="border-b border-line/10 text-xs text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-4 py-3">
                     Người dùng
@@ -287,7 +287,7 @@ export function AdminUsersPage() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-line/5">
                 {data.items.map((user) => (
                   <UserRow
                     key={`${user.id}:${user.role}:${user.lockedAt ?? ''}`}

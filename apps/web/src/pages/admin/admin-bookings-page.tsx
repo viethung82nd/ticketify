@@ -31,7 +31,7 @@ const at = (iso: string) => `${cinemaTime(iso)} ${cinemaDate(iso).split('-').rev
 const STATUS: Record<BookingStatus, { label: string; className: string }> = {
   [BookingStatus.PENDING]: {
     label: 'Chờ thanh toán',
-    className: 'border-white/20 bg-white/5 text-cream',
+    className: 'border-line/20 bg-line/5 text-cream',
   },
   [BookingStatus.CONFIRMED]: {
     label: 'Đã xác nhận',
@@ -43,7 +43,7 @@ const STATUS: Record<BookingStatus, { label: string; className: string }> = {
   },
   [BookingStatus.EXPIRED]: {
     label: 'Hết hạn',
-    className: 'border-white/15 bg-white/5 text-muted-foreground',
+    className: 'border-line/15 bg-line/5 text-muted-foreground',
   },
 };
 
@@ -130,7 +130,7 @@ function BookingRow({ booking }: { booking: AdminBooking }) {
       </tr>
       {open && (
         <tr id={panelId}>
-          <td colSpan={6} className="bg-white/[0.02] px-4 pb-4">
+          <td colSpan={6} className="bg-line/[0.03] px-4 pb-4">
             <BookingPayments bookingId={booking.id} />
           </td>
         </tr>
@@ -191,7 +191,7 @@ export function AdminBookingsPage() {
         onSubmit={apply}
         role="search"
         aria-label="Lọc đơn"
-        className="mb-6 grid gap-3 rounded-2xl border border-white/10 bg-surface p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]"
+        className="mb-6 grid gap-3 rounded-2xl border border-line/10 bg-surface p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]"
       >
         <label className="space-y-1.5 text-sm">
           <span className="block font-medium text-cream">Mã đơn, mã giao dịch, email hoặc SĐT</span>
@@ -275,7 +275,7 @@ export function AdminBookingsPage() {
         <div
           role="status"
           aria-label="Đang tải"
-          className="h-64 animate-pulse rounded-2xl bg-white/5"
+          className="h-64 animate-pulse rounded-2xl bg-line/5"
         />
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
@@ -289,7 +289,7 @@ export function AdminBookingsPage() {
           <TableScroll label="Danh sách đơn đặt vé">
             <table className="w-full min-w-[900px] text-left text-sm">
               <caption className="sr-only">Danh sách đơn đặt vé</caption>
-              <thead className="border-b border-white/10 text-xs text-muted-foreground">
+              <thead className="border-b border-line/10 text-xs text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-4 py-3">
                     Đơn
@@ -311,7 +311,7 @@ export function AdminBookingsPage() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-line/5">
                 {data.items.map((booking) => (
                   <BookingRow key={booking.id} booking={booking} />
                 ))}

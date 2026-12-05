@@ -249,7 +249,7 @@ function VoucherForm({ voucher, onDone }: { voucher?: AdminVoucher; onDone: () =
       noValidate
       aria-label={voucher ? `Sửa voucher ${voucher.code}` : 'Thêm voucher'}
       onSubmit={(e) => void handleSubmit(onSubmit)(e)}
-      className="mb-6 space-y-4 rounded-2xl border border-white/10 bg-surface p-5"
+      className="mb-6 space-y-4 rounded-2xl border border-line/10 bg-surface p-5"
     >
       {voucher && (
         <h2 className="font-display text-lg text-cream">
@@ -432,7 +432,7 @@ function VoucherRow({
             'rounded-full border px-3',
             voucher.isActive
               ? 'border-brand/40 bg-brand/10 text-brand hover:bg-brand/20 hover:text-brand'
-              : 'border-white/15 text-muted-foreground',
+              : 'border-line/15 text-muted-foreground',
           )}
         >
           {toggle.isPending ? (
@@ -577,7 +577,7 @@ export function AdminVouchersPage() {
         <div
           role="status"
           aria-label="Đang tải"
-          className="h-48 animate-pulse rounded-2xl bg-white/5"
+          className="h-48 animate-pulse rounded-2xl bg-line/5"
         />
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
@@ -587,7 +587,7 @@ export function AdminVouchersPage() {
         <TableScroll label="Danh sách voucher">
           <table className="w-full min-w-[860px] text-left text-sm">
             <caption className="sr-only">Danh sách voucher</caption>
-            <thead className="border-b border-white/10 text-xs text-muted-foreground">
+            <thead className="border-b border-line/10 text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="px-4 py-3">
                   Mã
@@ -609,7 +609,7 @@ export function AdminVouchersPage() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-line/5">
               {data.map((voucher) => (
                 <VoucherRow
                   key={`${voucher.id}:${voucher.updatedAt}`}

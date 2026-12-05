@@ -37,7 +37,7 @@ export function DateChips({
               'flex min-w-16 shrink-0 flex-col items-center rounded-lg border px-3 py-2 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
               isSelected
                 ? 'border-brand bg-brand text-brand-foreground'
-                : 'border-white/8 bg-surface text-cream hover:border-white/25 hover:bg-surface-raised',
+                : 'border-line/8 bg-surface text-cream hover:border-line/25 hover:bg-surface-raised',
               !isSelected && empty && 'text-muted-foreground',
             )}
           >

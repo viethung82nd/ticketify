@@ -162,7 +162,7 @@ function ProductRow({ product }: { product: Product }) {
           aria-label={`${product.isActive ? 'Đang bán' : 'Đã tắt'}: sản phẩm ${product.name}`}
           disabled={toggle.isPending}
           onClick={() => toggle.mutate()}
-          className="rounded-full border border-white/15 px-3"
+          className="rounded-full border border-line/15 px-3"
         >
           {product.isActive ? 'Đang bán' : 'Đã tắt'}
         </Button>
@@ -210,7 +210,7 @@ export function ProductsSection() {
         <div
           role="status"
           aria-label="Đang tải"
-          className="h-32 animate-pulse rounded-2xl bg-white/5"
+          className="h-32 animate-pulse rounded-2xl bg-line/5"
         />
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
@@ -220,7 +220,7 @@ export function ProductsSection() {
         <TableScroll label="Danh sách sản phẩm">
           <table className="w-full min-w-[720px] text-left text-sm">
             <caption className="sr-only">Danh sách sản phẩm</caption>
-            <thead className="border-b border-white/10 text-xs text-muted-foreground">
+            <thead className="border-b border-line/10 text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="px-4 py-3">
                   Sản phẩm
@@ -242,7 +242,7 @@ export function ProductsSection() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-line/5">
               {data.map((product) => (
                 <ProductRow key={`${product.id}:${product.updatedAt}`} product={product} />
               ))}

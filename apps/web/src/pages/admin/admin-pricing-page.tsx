@@ -148,7 +148,7 @@ function PriceTable({ prices }: { prices: SeatPrice[] }) {
       <TableScroll label="Bảng giá vé">
         <table className="w-full min-w-[720px] text-left text-sm">
           <caption className="sr-only">Giá vé theo loại ghế và loại ngày</caption>
-          <thead className="border-b border-white/10">
+          <thead className="border-b border-line/10">
             <tr>
               <th scope="col" className="px-4 py-3 text-xs text-muted-foreground">
                 Loại ghế
@@ -163,7 +163,7 @@ function PriceTable({ prices }: { prices: SeatPrice[] }) {
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/5">
+          <tbody className="divide-y divide-line/5">
             {SEAT_TYPE_ORDER.map((seatType) => (
               <tr key={seatType} className="align-top">
                 <th scope="row" className="px-4 py-4 font-medium text-cream">
@@ -418,7 +418,7 @@ function HolidaySection() {
           tuần.
         </p>
       </div>
-      <div className="grid gap-6 rounded-2xl border border-white/10 bg-surface p-5 md:grid-cols-[1fr_280px]">
+      <div className="grid gap-6 rounded-2xl border border-line/10 bg-surface p-5 md:grid-cols-[1fr_280px]">
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             <label htmlFor="holiday-year" className="text-sm font-medium text-cream">
@@ -443,7 +443,7 @@ function HolidaySection() {
             <div
               role="status"
               aria-label="Đang tải"
-              className="h-24 animate-pulse rounded-xl bg-white/5"
+              className="h-24 animate-pulse rounded-xl bg-line/5"
             />
           ) : error ? (
             <ErrorState error={error} onRetry={() => void refetch()} />
@@ -452,7 +452,7 @@ function HolidaySection() {
           ) : (
             <ul
               aria-label={`Ngày lễ năm ${year}`}
-              className="divide-y divide-white/5 rounded-xl border border-white/10"
+              className="divide-y divide-line/5 rounded-xl border border-line/10"
             >
               {data.map((holiday) => (
                 <li
@@ -501,7 +501,7 @@ export function AdminPricingPage() {
           <div
             role="status"
             aria-label="Đang tải"
-            className="h-64 animate-pulse rounded-2xl bg-white/5"
+            className="h-64 animate-pulse rounded-2xl bg-line/5"
           />
         ) : error ? (
           <ErrorState error={error} onRetry={() => void refetch()} />

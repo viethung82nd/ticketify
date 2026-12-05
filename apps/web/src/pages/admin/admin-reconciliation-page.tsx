@@ -71,7 +71,7 @@ function Result({ detail }: { detail: ReconciliationDetail }) {
       </div>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {counts.map(([label, value]) => (
-          <div key={label} className="rounded-xl border border-white/10 bg-surface p-3">
+          <div key={label} className="rounded-xl border border-line/10 bg-surface p-3">
             <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd className="text-2xl font-semibold text-cream tabular-nums">{value}</dd>
           </div>
@@ -80,7 +80,7 @@ function Result({ detail }: { detail: ReconciliationDetail }) {
       <TableScroll label="Từng dòng đối soát">
         <table className="w-full min-w-[820px] text-left text-sm">
           <caption className="sr-only">Từng dòng đối soát</caption>
-          <thead className="border-b border-white/10 text-xs text-muted-foreground">
+          <thead className="border-b border-line/10 text-xs text-muted-foreground">
             <tr>
               <th scope="col" className="px-4 py-3">
                 Dòng
@@ -102,7 +102,7 @@ function Result({ detail }: { detail: ReconciliationDetail }) {
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/5">
+          <tbody className="divide-y divide-line/5">
             {detail.lines.map((line) => (
               <tr key={line.id}>
                 <td className="px-4 py-2 tabular-nums">{line.lineNo ?? '—'}</td>
@@ -171,7 +171,7 @@ export function AdminReconciliationPage() {
     >
       <form
         onSubmit={submit}
-        className="mb-8 flex flex-wrap items-end gap-3 rounded-2xl border border-white/10 bg-surface p-4"
+        className="mb-8 flex flex-wrap items-end gap-3 rounded-2xl border border-line/10 bg-surface p-4"
       >
         <label className="space-y-1.5 text-sm">
           <span className="block font-medium text-cream">Cổng</span>
@@ -192,7 +192,7 @@ export function AdminReconciliationPage() {
           <input
             type="file"
             accept=".csv,text/csv"
-            className="block text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-cream"
+            className="block text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-line/10 file:px-3 file:py-2 file:text-cream"
             onChange={(event) => {
               const chosen = event.target.files?.[0];
               setParseErrors(null);
@@ -237,7 +237,7 @@ export function AdminReconciliationPage() {
         <div
           role="status"
           aria-label="Đang tải"
-          className="h-32 animate-pulse rounded-2xl bg-white/5"
+          className="h-32 animate-pulse rounded-2xl bg-line/5"
         />
       ) : history.error ? (
         <ErrorState error={history.error} onRetry={() => void history.refetch()} />
@@ -245,14 +245,14 @@ export function AdminReconciliationPage() {
         <EmptyState title="Chưa có lần đối soát nào" />
       ) : (
         <>
-          <ul className="divide-y divide-white/5 rounded-2xl border border-white/10">
+          <ul className="divide-y divide-line/5 rounded-2xl border border-line/10">
             {history.data.items.map((batch) => (
               <li key={batch.id}>
                 <button
                   type="button"
                   aria-current={batch.id === selected ? 'true' : undefined}
                   onClick={() => setSelected(batch.id)}
-                  className="flex w-full flex-wrap gap-x-4 px-4 py-3 text-left text-sm hover:bg-white/5 aria-[current]:bg-white/5"
+                  className="flex w-full flex-wrap gap-x-4 px-4 py-3 text-left text-sm hover:bg-line/5 aria-[current]:bg-line/5"
                 >
                   <span className="font-medium text-cream">
                     {PROVIDER_LABELS[batch.provider]} · {batch.fileName ?? 'Sao kê'}

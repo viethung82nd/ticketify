@@ -52,7 +52,7 @@ function PaymentLine({ payment, bookingId }: { payment: AdminPayment; bookingId:
   const error = recheck.error ?? refund.error;
 
   return (
-    <li className="space-y-2 rounded-xl border border-white/10 p-3">
+    <li className="space-y-2 rounded-xl border border-line/10 p-3">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-medium text-cream">{PROVIDER_LABELS[payment.provider]}</span>
         <span>{PAYMENT_LABELS[payment.status]}</span>

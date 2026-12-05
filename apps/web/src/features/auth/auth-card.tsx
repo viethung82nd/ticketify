@@ -15,7 +15,7 @@ export function AuthCard({
 }) {
   return (
     <section className="px-4 py-16 sm:py-24">
-      <div className="mx-auto w-full max-w-md rounded-2xl border border-white/8 bg-surface p-6 sm:p-8">
+      <div className="mx-auto w-full max-w-md rounded-2xl border border-line/8 bg-surface p-6 sm:p-8">
         <div className="mb-8 space-y-2 text-center">
           <LogoMark className="mx-auto size-10 text-brand" />
           <h1 className="text-2xl font-medium text-cream">{title}</h1>
