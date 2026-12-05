@@ -118,11 +118,13 @@
 
 /*
  * Admin area theme (06/12 owner decision, after Adminator 2026): a calm blue workspace, light by
- * default with a dark variant, kept apart from the customer's yellow auditorium. AdminLayout sets
- * `data-admin-theme` on <html> (so dialogs portalled to <body> follow) and removes it on leave.
+ * default with a dark variant, kept apart from the customer's yellow auditorium. Admin and staff
+ * layouts set `data-admin-theme` on <html> (so dialogs portalled to <body> follow) and remove it on
+ * leave. An element may carry it too: the staff seat map stays dark, the theme its seat colours
+ * were tuned for.
  * Text pairs keep WCAG AA: muted text on the page is 4.9:1 (light) / 6.0:1 (dark).
  */
-:root[data-admin-theme='light'] {
+[data-admin-theme='light'] {
   color-scheme: light;
   --brand: #2563eb;
   --brand-foreground: #fff;
@@ -148,7 +150,9 @@
   --color-amber-300: #b45309;
   --color-emerald-300: #047857;
 }
-:root[data-admin-theme='dark'] {
+[data-admin-theme='dark'] {
+  color-scheme: dark;
+  --line: #fff;
   --brand: #60a5fa;
   --brand-foreground: #0b1120;
   --brand-soft: #0f2847;

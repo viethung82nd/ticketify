@@ -77,7 +77,10 @@ export function SeatIncidentPanel({ showtime }: { showtime: AdminShowtime }) {
   return (
     <div className="space-y-4">
       {map ? (
-        <div className="space-y-3 rounded-xl border border-white/8 bg-surface p-4">
+        <div
+          data-admin-theme="dark"
+          className="space-y-3 rounded-xl border border-white/8 bg-surface p-4 text-foreground"
+        >
           <SeatMap
             rows={map.showtime.room.rows}
             cols={map.showtime.room.cols}
@@ -92,11 +95,11 @@ export function SeatIncidentPanel({ showtime }: { showtime: AdminShowtime }) {
         <div
           role="status"
           aria-label="Đang tải sơ đồ ghế"
-          className="h-64 animate-pulse rounded-xl bg-white/5"
+          className="h-64 animate-pulse rounded-xl bg-line/5"
         />
       )}
 
-      <div className="space-y-3 rounded-xl border border-white/8 bg-surface p-4">
+      <div className="space-y-3 rounded-xl border border-line/8 bg-surface p-4">
         <Input
           value={reason}
           onChange={(event) => setReason(event.target.value)}
@@ -138,7 +141,7 @@ export function SeatIncidentPanel({ showtime }: { showtime: AdminShowtime }) {
           {incidents.data?.map((incident) => (
             <li
               key={incident.id}
-              className="flex items-center gap-3 rounded-xl border border-white/8 bg-surface p-3 text-sm"
+              className="flex items-center gap-3 rounded-xl border border-line/8 bg-surface p-3 text-sm"
             >
               <span className="text-lg font-semibold text-cream">{incident.seatLabel}</span>
               <div className="min-w-0 flex-1">

@@ -1,6 +1,8 @@
 import { LogOut, MapPin } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
+import { topbarIconButton } from '@/components/admin/admin-theme';
+import { ThemeToggle } from '@/components/admin/theme-toggle';
 import { Logo } from '@/components/brand/logo';
 import { SkipLink } from '@/components/layout/app-layout';
 import { MAIN_ID, useRouteFocus } from '@/components/layout/route-effects';
@@ -9,6 +11,7 @@ import { ROLE_LABELS } from '@/features/admin-users/role-labels';
 import { logout } from '@/features/auth/auth-api';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { useStaffScope } from '@/features/staff/staff-api';
+import { initials } from '@/lib/initials';
 import { cn } from '@/lib/utils';
 import { staffModesFor } from './staff-modes';
 
@@ -26,10 +29,10 @@ function ScopeChip() {
   return (
     <p
       className={cn(
-        'hidden max-w-xs items-center gap-1.5 truncate rounded-lg border px-2.5 py-1 text-sm md:flex',
+        'hidden h-9 max-w-xs items-center gap-1.5 truncate rounded-lg border bg-surface px-3 text-sm md:flex',
         data && !data.allRooms && data.rooms.length === 0
           ? 'border-destructive/60 text-destructive'
-          : 'border-white/10 text-cream',
+          : 'border-border text-cream',
       )}
       title={label}
     >
@@ -45,12 +48,24 @@ function Account() {
   const [pending, setPending] = useState(false);
   if (!user) return null;
   return (
-    <div className="flex shrink-0 items-center gap-2">
-      <div className="hidden text-right leading-tight sm:block">
-        <p className="text-sm font-medium whitespace-nowrap text-cream" title={user.email}>
-          {user.fullName}
-        </p>
-        <p className="text-xs whitespace-nowrap text-muted-foreground">{ROLE_LABELS[user.role]}</p>
+    <div className="flex shrink-0 items-center gap-1">
+      <ThemeToggle />
+      <div
+        className="ml-1 flex items-center gap-2.5 border-l border-border pl-3"
+        title={user.email}
+      >
+        <span
+          aria-hidden
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-semibold text-brand-foreground"
+        >
+          {initials(user.fullName)}
+        </span>
+        <div className="hidden leading-tight sm:block">
+          <p className="text-sm font-medium whitespace-nowrap text-cream">{user.fullName}</p>
+          <p className="text-xs whitespace-nowrap text-muted-foreground">
+            {ROLE_LABELS[user.role]}
+          </p>
+        </div>
       </div>
       <button
         type="button"
@@ -59,7 +74,7 @@ function Account() {
           setPending(true);
           void logout().finally(() => setPending(false));
         }}
-        className="flex h-10 items-center gap-2 rounded-lg px-3 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-cream disabled:opacity-50"
+        className={cn(topbarIconButton, 'md:w-auto md:gap-2 md:px-3')}
       >
         <LogOut className="size-4" aria-hidden />
         <span className="hidden md:inline">Đăng xuất</span>
@@ -82,15 +97,16 @@ export function StaffLayout() {
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
       <SkipLink />
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-white/8 bg-surface px-3 sm:px-4">
+      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-(--overlay) px-3 backdrop-blur-md sm:px-6">
         <Link to="/staff" aria-label="Ticketify – nhân viên" className="flex items-center gap-2">
           <Logo />
-          <span className="rounded-md bg-brand px-1.5 py-0.5 text-[0.6875rem] font-semibold tracking-wide text-brand-foreground">
-            STAFF
-          </span>
+          <span className="text-xs text-muted-foreground">Nhân viên</span>
         </Link>
         {modes.length > 1 && (
-          <nav aria-label="Chế độ làm việc" className="ml-2 flex rounded-xl bg-sunken p-1">
+          <nav
+            aria-label="Chế độ làm việc"
+            className="ml-2 flex gap-1 rounded-xl border border-border bg-sunken p-1"
+          >
             {modes.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
@@ -99,12 +115,12 @@ export function StaffLayout() {
                   cn(
                     'flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
                     isActive
-                      ? 'bg-brand text-brand-foreground'
-                      : 'text-muted-foreground hover:text-cream',
+                      ? 'bg-surface text-brand shadow-card'
+                      : 'text-muted-foreground hover:bg-line/5 hover:text-cream',
                   )
                 }
               >
-                <Icon className="size-4" aria-hidden />
+                <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden />
                 {label}
               </NavLink>
             ))}

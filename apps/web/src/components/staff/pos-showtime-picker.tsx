@@ -56,7 +56,7 @@ export function PosShowtimePicker({
                 'flex h-12 min-w-20 flex-col items-center justify-center rounded-xl border px-3 text-sm',
                 day === date
                   ? 'border-brand bg-brand text-brand-foreground'
-                  : 'border-white/10 text-cream hover:bg-white/5',
+                  : 'border-line/10 text-cream hover:bg-line/5',
               )}
             >
               <span className="font-medium">{day === today ? 'Hôm nay' : weekday}</span>
@@ -70,7 +70,7 @@ export function PosShowtimePicker({
         <div
           role="status"
           aria-label="Đang tải suất chiếu"
-          className="h-40 animate-pulse rounded-xl bg-white/5"
+          className="h-40 animate-pulse rounded-xl bg-line/5"
         />
       )}
       {isError && <p className="text-sm text-destructive">Không tải được suất chiếu.</p>}
@@ -82,7 +82,7 @@ export function PosShowtimePicker({
 
       <ul className="space-y-3">
         {[...byMovie].map(([title, showtimes]) => (
-          <li key={title} className="rounded-xl border border-white/8 bg-surface p-3">
+          <li key={title} className="rounded-xl border border-line/8 bg-surface p-3">
             <h3 className="mb-2 font-medium text-cream">{title}</h3>
             <div className="flex flex-wrap gap-2">
               {showtimes.map((showtime) => {
@@ -100,7 +100,7 @@ export function PosShowtimePicker({
                       'flex h-14 min-w-24 flex-col items-start justify-center rounded-lg border px-3 text-left disabled:opacity-40',
                       selected
                         ? 'border-brand bg-brand text-brand-foreground'
-                        : 'border-white/10 hover:bg-white/5',
+                        : 'border-line/10 hover:bg-line/5',
                     )}
                   >
                     <span className="text-base font-semibold tabular-nums">

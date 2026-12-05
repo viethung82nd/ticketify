@@ -101,7 +101,7 @@ export function PosLookup() {
         {results?.map((booking) => (
           <li
             key={booking.id}
-            className="flex flex-wrap items-center gap-3 rounded-xl border border-white/8 bg-surface p-3"
+            className="flex flex-wrap items-center gap-3 rounded-xl border border-line/8 bg-surface p-3"
           >
             <div className="min-w-0 flex-1">
               <p className="font-medium text-cream">
