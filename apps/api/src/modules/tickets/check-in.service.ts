@@ -39,6 +39,7 @@ interface TicketRow {
   movie_title: string;
   room_name: string;
   starts_at: Date;
+  ends_at: Date;
   booking_code: string;
   booking_id: string;
   user_id: string;
@@ -160,6 +161,10 @@ export class CheckInService {
     }
 
     const now = this.clock.now();
+    // Same cut-off as the customer's QR (QrUnavailableReason.SHOWTIME_ENDED).
+    if (ticket.status === TicketStatus.ISSUED && ticket.ends_at <= now) {
+      return { result: CheckInResult.SHOWTIME_ENDED, ticket: viewOf(ticket, null, ticket.status) };
+    }
     const [checked] = await this.prisma.$queryRaw<{ checked_in_at: Date; by_name: string }[]>`
       UPDATE tickets
       SET status = 'CHECKED_IN', checked_in_at = ${now}, checked_in_by_id = ${input.staffId}::uuid,
@@ -204,7 +209,7 @@ export class CheckInService {
     const [row] = await this.prisma.$queryRaw<TicketRow[]>`
       SELECT t.code, t.status::text AS status, t.checked_in_at, t.showtime_id, st.room_id,
              s.row AS seat_row, s.number AS seat_number,
-             m.title AS movie_title, r.name AS room_name, st.starts_at, b.code AS booking_code,
+             m.title AS movie_title, r.name AS room_name, st.starts_at, st.ends_at, b.code AS booking_code,
              b.id AS booking_id, b.user_id, u.full_name AS checked_in_by_name
       FROM tickets t
       LEFT JOIN users u ON u.id = t.checked_in_by_id

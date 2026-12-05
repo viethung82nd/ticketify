@@ -34,7 +34,8 @@ export class CheckInController {
   @ApiOkResponse({
     description:
       'result: OK (was ISSUED, now CHECKED_IN) | ALREADY_USED (with checkedInAt) | ' +
-      'WRONG_SHOWTIME (a real ticket, another showtime) | VOID | NOT_FOUND. ' +
+      'WRONG_SHOWTIME (a real ticket, another showtime) | VOID | ' +
+      'SHOWTIME_ENDED (still ISSUED, showtime over) | NOT_FOUND. ' +
       '`ticket` is absent only for NOT_FOUND',
   })
   @ApiBadRequestResponse({

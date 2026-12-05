@@ -38,6 +38,8 @@ export const CheckInResult = {
   WRONG_SHOWTIME: 'WRONG_SHOWTIME',
   /** The ticket was voided (a refund, an admin correction). */
   VOID: 'VOID',
+  /** Still ISSUED, but its showtime has ended (`endsAt <= now`): the ticket can no longer be used. */
+  SHOWTIME_ENDED: 'SHOWTIME_ENDED',
   /** No ticket has this code, or the QR token's signature does not check out. */
   NOT_FOUND: 'NOT_FOUND',
 } as const;

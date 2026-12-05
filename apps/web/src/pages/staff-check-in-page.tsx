@@ -28,6 +28,7 @@ const VERDICTS: Record<CheckInResult, string> = {
   [CheckInResult.ALREADY_USED]: 'Vé đã được soát',
   [CheckInResult.WRONG_SHOWTIME]: 'Sai suất chiếu',
   [CheckInResult.VOID]: 'Vé đã bị hủy',
+  [CheckInResult.SHOWTIME_ENDED]: 'Suất chiếu đã kết thúc',
   [CheckInResult.NOT_FOUND]: 'Không tìm thấy vé',
 };
 
