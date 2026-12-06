@@ -22,6 +22,8 @@
     "db:seed": "prisma db seed",
     "db:cleanup-test-data": "tsx scripts/cleanup-dev-test-data.ts",
     "db:demo-users": "tsx scripts/demo-users-seed.ts",
+    "db:real-movies": "tsx scripts/use-real-movies.ts",
+    "import:tmdb": "tsx scripts/import-tmdb-now-playing.ts",
     "loadtest:seed": "tsx scripts/load-test-seed.ts",
     "sample:ticket-pdf": "tsx scripts/sample-ticket-pdf.ts",
     "smoke:delivery": "tsx scripts/smoke-delivery.ts"

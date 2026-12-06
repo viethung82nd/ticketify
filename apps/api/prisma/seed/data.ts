@@ -5,6 +5,7 @@ import type {
   Role,
   SeatType,
 } from '../../src/generated/prisma/enums';
+import type { GenreSlug } from '../../src/modules/movies/genre-catalog';
 
 export interface SeedUser {
   email: string;
@@ -54,19 +55,8 @@ export const SEAT_PRICES: Record<SeatType, Record<DayType, number>> = {
   COUPLE: { WEEKDAY: 100_000, WEEKEND: 120_000, HOLIDAY: 145_000 },
 };
 
-export const GENRES = [
-  { slug: 'hanh-dong', name: 'Hành động' },
-  { slug: 'tinh-cam', name: 'Tình cảm' },
-  { slug: 'tam-ly', name: 'Tâm lý' },
-  { slug: 'khoa-hoc-vien-tuong', name: 'Khoa học viễn tưởng' },
-  { slug: 'hoat-hinh', name: 'Hoạt hình' },
-  { slug: 'gia-dinh', name: 'Gia đình' },
-  { slug: 'kinh-di', name: 'Kinh dị' },
-  { slug: 'hai', name: 'Hài' },
-  { slug: 'phieu-luu', name: 'Phiêu lưu' },
-] as const;
-
-type GenreSlug = (typeof GENRES)[number]['slug'];
+// Shared with the TMDB import, which maps TMDB genres onto the same slugs.
+export { GENRES } from '../../src/modules/movies/genre-catalog';
 
 /** The drawing on a seed movie's poster and backdrop (scripts/render-seed-images.ts). */
 export const ART_MOTIFS = [

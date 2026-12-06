@@ -147,6 +147,13 @@ export const envSchema = z
     S3_FORCE_PATH_STYLE: booleanString.default(true),
 
     /**
+     * TMDB API Read Access Token (v4 bearer) for importing now-playing movies into the catalog.
+     * Optional: the API starts without it; only the import refuses to run. Server-side only.
+     */
+    TMDB_READ_ACCESS_TOKEN: z.preprocess(blankAsUndefined, z.string().min(20).optional()),
+    TMDB_BASE_URL: z.url({ protocol: /^https$/ }).default('https://api.themoviedb.org/3'),
+
+    /**
      * HS256 key the ticket QR tokens are signed with (ROADMAP 4.4, 4.7). Its own key, not
      * JWT_ACCESS_SECRET: a ticket token lives as long as the showtime and is printed on paper, so
      * rotating the login secret must not invalidate tickets and the reverse. Generate with

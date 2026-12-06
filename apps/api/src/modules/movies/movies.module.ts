@@ -7,6 +7,7 @@ import {
 import { GenresService } from './genres.service';
 import { GenresController, MoviesController } from './movies.controller';
 import { MoviesService } from './movies.service';
+import { tmdbImportProvider } from './tmdb/tmdb-import.provider';
 import { TrendingService } from './trending.service';
 
 /** Catalog: movies, genres, poster uploads (ROADMAP 1.6–1.7) and the trending ranking. */
@@ -18,6 +19,6 @@ import { TrendingService } from './trending.service';
     AdminGenresController,
     AdminUploadsController,
   ],
-  providers: [MoviesService, GenresService, TrendingService],
+  providers: [MoviesService, GenresService, TrendingService, tmdbImportProvider],
 })
 export class MoviesModule {}

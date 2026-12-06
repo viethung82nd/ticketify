@@ -12,6 +12,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ApiBadGatewayResponse,
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -19,6 +20,7 @@ import {
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiOperation,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnprocessableEntityResponse,
@@ -30,6 +32,7 @@ import {
   type Page,
   type PosterUpload,
   Role,
+  type TmdbImportReport,
 } from '@ticketify/shared';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { StorageService } from '../../infra/storage/storage.service';
@@ -37,6 +40,9 @@ import { GenreDto } from './dto/genre.dto';
 import { ListMoviesQueryDto } from './dto/list-movies-query.dto';
 import { CreateMovieDto, UpdateMovieDto } from './dto/movie.dto';
 import { BackdropUploadDto, PosterUploadDto } from './dto/poster-upload.dto';
+import { TmdbImportDto } from './dto/tmdb-import.dto';
+import { runForHttp } from './tmdb/tmdb-import.provider';
+import { TmdbImportService } from './tmdb/tmdb-import.service';
 import { GenresService } from './genres.service';
 import { MoviesService } from './movies.service';
 
@@ -48,7 +54,37 @@ const uuid = new ParseUUIDPipe();
 @Roles(Role.ADMIN)
 @Controller('admin/movies')
 export class AdminMoviesController {
-  constructor(private readonly movies: MoviesService) {}
+  constructor(
+    private readonly movies: MoviesService,
+    private readonly tmdbImport: TmdbImportService,
+  ) {}
+
+  @Post('import-tmdb')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Import TMDB now-playing movies (or one by tmdbId) into the catalog',
+    description:
+      'Catalog only: no showtimes, rooms or prices. Upserts by tmdbId, so a re-run creates no ' +
+      'duplicates; an existing movie keeps what an admin set and only gets TMDB facts and empty ' +
+      'fields filled. dryRun reads and reports without writing. This product uses the TMDB API ' +
+      'but is not endorsed or certified by TMDB.',
+  })
+  @ApiOkResponse({
+    description: 'Report: created / updated / skipped / failed and one row per movie',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'TMDB_NOT_CONFIGURED (no TMDB_READ_ACCESS_TOKEN) or STORAGE_UNAVAILABLE',
+  })
+  @ApiBadGatewayResponse({
+    description: 'TMDB_UNAVAILABLE: token refused, rate limited or TMDB down',
+  })
+  importTmdb(@Body() dto: TmdbImportDto): Promise<TmdbImportReport> {
+    return runForHttp(this.tmdbImport, () =>
+      dto.tmdbId === undefined
+        ? this.tmdbImport.importNowPlaying({ dryRun: dto.dryRun, limit: dto.limit })
+        : this.tmdbImport.importOne(dto.tmdbId, { dryRun: dto.dryRun }),
+    );
+  }
 
   @Get()
   @ApiOkResponse({ description: 'Every status; pageSize defaults to 20 (max 50)' })
