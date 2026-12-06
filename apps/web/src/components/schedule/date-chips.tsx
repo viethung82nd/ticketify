@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils';
 import { dayChipLabel, longDayLabel } from '@/lib/cinema-time';
 
 /**
- * A row of day chips (`T2 · 02/11`). The selected day is brand yellow with dark text.
+ * A row of day chips (`T2 · 02/11`). The selected day is filled with the ink colour.
  * `withShowtimes`, when given, dims the days that have nothing scheduled.
  */
 export function DateChips({
@@ -34,10 +34,10 @@ export function DateChips({
             data-date={date}
             onClick={() => onSelect(date)}
             className={cn(
-              'flex min-w-16 shrink-0 flex-col items-center rounded-lg border px-3 py-2 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+              'flex min-w-16 shrink-0 flex-col items-center rounded-2xl border px-4 py-2 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
               isSelected
-                ? 'border-brand bg-brand text-brand-foreground'
-                : 'border-line/8 bg-surface text-cream hover:border-line/25 hover:bg-surface-raised',
+                ? 'border-cream bg-cream text-background'
+                : 'border-line/12 bg-surface text-cream hover:border-line/40',
               !isSelected && empty && 'text-muted-foreground',
             )}
           >

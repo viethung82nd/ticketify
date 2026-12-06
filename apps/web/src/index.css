@@ -5,11 +5,18 @@
 @import '@fontsource/be-vietnam-pro/400.css';
 @import '@fontsource/be-vietnam-pro/500.css';
 @import '@fontsource/be-vietnam-pro/600.css';
+/* Headings: a high-contrast serif with a true italic for the one accent word (Vietnamese subset). */
+@import '@fontsource/playfair-display/500.css';
+@import '@fontsource/playfair-display/600.css';
+@import '@fontsource/playfair-display/500-italic.css';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
+  --font-heading: var(--heading-font);
+  --font-serif: 'Playfair Display', ui-serif, Georgia, serif;
+  --color-sage: var(--sage);
+  --color-brand-vivid: var(--brand-vivid);
   --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
@@ -62,25 +69,30 @@
 }
 
 /*
- * Ticketify dark theme, "the auditorium before the film" (unslop pass, 04/12/2026): near-neutral
- * ink surfaces so the posters carry the colour, warm off-white text like screen light, and the
- * brand yellow as the only accent (primary action, selection, current step), like aisle lights.
- * Every text colour keeps WCAG AA (≥ 4.5:1) on every surface below; the lowest pair is
- * --muted-foreground on --secondary at 6.0:1.
+ * Ticketify customer theme, "trattoria" (06/12/2026, owner's reference shots): warm paper
+ * background, white cards, deep olive ink, sage #9CAF88 for calm panels and a tomato red for the
+ * one call to action. The owner's red #E8412C (--brand-vivid) only carries white text at 4.0:1,
+ * so text and filled buttons use --brand #CF3822 (4.9:1 on white, 4.5:1 on the paper); the vivid
+ * red stays for decoration and large type (underlines, dots, the marquee band).
+ * Text pairs keep WCAG AA: muted text is 5.8:1 on the paper, ink on sage 6.4:1.
  */
 :root {
-  color-scheme: dark;
-  --brand: #fcfc65;
-  --brand-foreground: #0b0b0b;
-  --cream: #f3f1e8;
-  /* Base of hairlines and hover tints (`border-line/10`): white on dark, ink on the light admin. */
-  --line: #fff;
-  /* Deepest surface: header and footer bars. */
-  --sunken: #09090b;
-  --surface: #15161a;
-  --surface-raised: #1d1f24;
+  color-scheme: light;
+  --heading-font: 'Playfair Display', ui-serif, Georgia, serif;
+  --brand: #cf3822;
+  --brand-vivid: #e8412c;
+  --brand-foreground: #fff;
+  --brand-soft: #fbe9e5;
+  --sage: #9caf88;
+  /* "cream" is the name of the main text colour (it was cream on the old dark theme). */
+  --cream: #1f2a1c;
+  /* Base of hairlines and hover tints (`border-line/10`): ink here, white inside `.theme-ink`. */
+  --line: #1f2a1c;
+  --sunken: #efece3;
+  --surface: #fff;
+  --surface-raised: #fff;
 
-  --background: #0e0f12;
+  --background: #f7f5ef;
   --foreground: var(--cream);
   --card: var(--surface);
   --card-foreground: var(--cream);
@@ -88,15 +100,18 @@
   --popover-foreground: var(--cream);
   --primary: var(--brand);
   --primary-foreground: var(--brand-foreground);
-  --secondary: #25272d;
+  --secondary: #edeae1;
   --secondary-foreground: var(--cream);
-  --muted: #1d1f24;
-  --muted-foreground: #a2a4ab;
-  --accent: #25272d;
+  --muted: #edeae1;
+  --muted-foreground: #5a6352;
+  --accent: #edeae1;
   --accent-foreground: var(--cream);
-  --destructive: #ff8a7a;
-  --border: rgb(255 255 255 / 8%);
-  --input: rgb(255 255 255 / 14%);
+  --destructive: #b42318;
+  --success: #3f6b2f;
+  --border: #e3dfd4;
+  --input: #7f8776;
+  --card-shadow: 0 1px 2px 0 rgb(31 42 28 / 0.05), 0 8px 24px -12px rgb(31 42 28 / 0.12);
+  --overlay: rgb(31 42 28 / 0.55);
   /* One easing curve for every transition. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ring: var(--brand);
@@ -105,15 +120,46 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  --radius: 0.75rem;
+  /* Customer buttons are pills; admin and staff keep squared ones. */
+  --button-radius: 9999px;
   --sidebar: var(--surface);
   --sidebar-foreground: var(--cream);
   --sidebar-primary: var(--brand);
   --sidebar-primary-foreground: var(--brand-foreground);
-  --sidebar-accent: #25272d;
+  --sidebar-accent: #edeae1;
   --sidebar-accent-foreground: var(--cream);
-  --sidebar-border: rgb(255 255 255 / 8%);
+  --sidebar-border: #e3dfd4;
   --sidebar-ring: var(--brand);
+  /* Status text written as amber-300 / emerald-300 for the old dark theme reads too pale here. */
+  --color-amber-300: #9a4a06;
+  --color-emerald-300: #3f6b2f;
+}
+
+/*
+ * The dark room: the seat map and the footer sit on deep olive ink, like the auditorium with the
+ * lights down. The seat colours were tuned for a dark ground.
+ */
+.theme-ink {
+  color-scheme: dark;
+  --cream: #f7f5ef;
+  --foreground: var(--cream);
+  --card-foreground: var(--cream);
+  --line: #fff;
+  --brand: #ff6a52;
+  --brand-foreground: #1a1410;
+  --background: #172015;
+  --sunken: #121a10;
+  --surface: #1f2a1c;
+  --surface-raised: #283424;
+  --secondary: #283424;
+  --muted: #283424;
+  --muted-foreground: #b4bcab;
+  --border: rgb(255 255 255 / 10%);
+  --ring: var(--brand);
+  --color-amber-300: #fcd34d;
+  --color-emerald-300: #6ee7b7;
+  color: var(--cream);
 }
 
 /*
@@ -126,6 +172,9 @@
  */
 [data-admin-theme='light'] {
   color-scheme: light;
+  --heading-font: var(--font-sans);
+  --radius: 0.625rem;
+  --button-radius: var(--radius);
   --brand: #2563eb;
   --brand-foreground: #fff;
   --brand-soft: #eff6ff;
@@ -152,6 +201,11 @@
 }
 [data-admin-theme='dark'] {
   color-scheme: dark;
+  --heading-font: var(--font-sans);
+  --radius: 0.625rem;
+  --button-radius: var(--radius);
+  --color-amber-300: #fcd34d;
+  --color-emerald-300: #6ee7b7;
   --line: #fff;
   --brand: #60a5fa;
   --brand-foreground: #0b1120;
@@ -181,7 +235,7 @@
  */
 @utility ticket-perforation {
   position: relative;
-  border-top: 1px dashed rgb(255 255 255 / 16%);
+  border-top: 1px dashed color-mix(in oklab, var(--line) 18%, transparent);
   &::before,
   &::after {
     content: '';
@@ -191,7 +245,7 @@
     height: 16px;
     border-radius: 9999px;
     background: var(--background);
-    border: 1px solid rgb(255 255 255 / 8%);
+    border: 1px solid color-mix(in oklab, var(--line) 10%, transparent);
   }
   &::before {
     left: calc(var(--stub-inset, 20px) * -1 - 9px);
@@ -212,6 +266,11 @@
   }
   html {
     @apply font-sans;
+  }
+  h1,
+  h2 {
+    font-family: var(--heading-font);
+    letter-spacing: -0.01em;
   }
   /* A page heading focused after a route change (app-layout useRouteFocus) or a panel swap: a
      starting point for the reader, not a control, so no focus ring. */
@@ -266,5 +325,12 @@
   }
   .print-sheet .print-page + .print-page {
     break-before: page;
+  }
+}
+
+/* The home page's red band (MarqueeBand): two equal halves, so sliding one half loops seamlessly. */
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
   }
 }

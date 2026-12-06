@@ -114,7 +114,7 @@ export function SepayTransferPanel({
           className="mx-auto size-[220px] rounded-xl bg-white p-2"
           data-testid="sepay-qr"
         />
-        <dl className="divide-y divide-white/10">
+        <dl className="divide-y divide-line/10">
           <div className="flex items-center justify-between gap-3 py-2">
             <dt className="text-sm text-muted-foreground">Ngân hàng</dt>
             <dd className="font-semibold text-cream">{payment.bankCode}</dd>
@@ -139,7 +139,7 @@ export function SepayTransferPanel({
 
       {/* The waiting line is a status; the clock is a timer beside it, outside the live region,
           so it is not read out again every second. */}
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 px-4 py-3">
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-line/10 px-4 py-3">
         <span role="status" className="flex items-center gap-2 text-sm text-cream">
           <Loader2 className="size-4 animate-spin text-brand" aria-hidden />
           Đang chờ ngân hàng báo nhận tiền… Trang sẽ tự cập nhật.

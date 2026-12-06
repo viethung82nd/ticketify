@@ -5,7 +5,7 @@ const KEY = 'ticketify.admin-theme';
 
 /**
  * Light/dark theme of the admin area, remembered per browser. It lives on <html> while an admin
- * page is mounted (dialogs portal to <body>), and leaving the area restores the customer's dark.
+ * page is mounted (dialogs portal to <body>), and leaving the area restores the customer's light theme.
  */
 export function useAdminTheme() {
   const [theme, setTheme] = useState<AdminTheme>(() =>
@@ -19,7 +19,7 @@ export function useAdminTheme() {
     localStorage.setItem(KEY, theme);
     return () => {
       delete root.dataset.adminTheme;
-      root.classList.add('dark');
+      root.classList.remove('dark');
     };
   }, [theme]);
 

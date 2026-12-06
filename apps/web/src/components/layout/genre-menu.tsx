@@ -21,14 +21,14 @@ export function GenreMenu({ triggerClassName }: { triggerClassName: string }) {
         <DropdownMenu.Content
           align="start"
           sideOffset={10}
-          className="z-50 w-80 rounded-xl border border-white/8 bg-popover p-2 shadow-[0_8px_24px_rgb(0_0_0/0.45)] data-[state=open]:animate-in data-[state=open]:fade-in-0"
+          className="z-50 w-80 rounded-xl border border-line/8 bg-popover p-2 shadow-[0_8px_24px_rgb(0_0_0/0.45)] data-[state=open]:animate-in data-[state=open]:fade-in-0"
         >
           <DropdownMenu.Item asChild>
             <Link to="/movies" className={cn(itemClass, 'font-medium text-cream')}>
               Tất cả phim
             </Link>
           </DropdownMenu.Item>
-          <DropdownMenu.Separator className="my-1 h-px bg-white/8" />
+          <DropdownMenu.Separator className="my-1 h-px bg-line/8" />
           {genres.isPending && <p className="px-3 py-2 text-sm text-muted-foreground">Đang tải…</p>}
           {genres.isError && (
             <p className="px-3 py-2 text-sm text-muted-foreground">Chưa tải được thể loại.</p>

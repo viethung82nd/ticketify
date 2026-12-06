@@ -34,7 +34,7 @@ function Stars({ value, size = 'size-4' }: { value: number; size?: string }) {
         <Star
           key={n}
           aria-hidden
-          className={cn(size, n <= Math.round(value) ? 'fill-brand text-brand' : 'text-white/20')}
+          className={cn(size, n <= Math.round(value) ? 'fill-brand text-brand' : 'text-line/20')}
         />
       ))}
     </span>
@@ -58,7 +58,7 @@ function ReviewForm({ slug, mine }: { slug: string; mine: Review | null }) {
     <form
       onSubmit={onSubmit}
       noValidate
-      className="space-y-3 rounded-xl border border-white/8 bg-surface p-5"
+      className="space-y-3 rounded-xl border border-line/8 bg-surface p-5"
     >
       <p className="font-semibold text-cream">{mine ? 'Sửa đánh giá của bạn' : 'Viết đánh giá'}</p>
       <div role="radiogroup" aria-label="Số sao" className="flex gap-1">
@@ -74,7 +74,7 @@ function ReviewForm({ slug, mine }: { slug: string; mine: Review | null }) {
           >
             <Star
               aria-hidden
-              className={cn('size-6', n <= rating ? 'fill-brand text-brand' : 'text-white/30')}
+              className={cn('size-6', n <= rating ? 'fill-brand text-brand' : 'text-line/30')}
             />
           </button>
         ))}
@@ -141,7 +141,7 @@ export function MovieReviewsSection({ slug }: { slug: string }) {
       {data && data.items.length > 0 && (
         <ul className="space-y-3">
           {data.items.map((review) => (
-            <li key={review.id} className="rounded-xl border border-white/8 bg-surface p-4">
+            <li key={review.id} className="rounded-xl border border-line/8 bg-surface p-4">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-semibold text-cream">{review.author}</span>
                 <Stars value={review.rating} size="size-3.5" />

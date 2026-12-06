@@ -37,7 +37,7 @@ function Card({ title, icon, children }: { title: string; icon: ReactNode; child
   return (
     <section
       aria-label={title}
-      className="space-y-4 rounded-xl border border-white/8 bg-surface p-5"
+      className="space-y-4 rounded-xl border border-line/8 bg-surface p-5"
     >
       <h2 className="flex items-center gap-2 text-lg font-semibold text-cream">
         {icon}
@@ -291,7 +291,7 @@ function PointsCard() {
       <div
         role="status"
         aria-label="Đang tải điểm"
-        className="h-40 animate-pulse rounded-xl bg-white/5"
+        className="h-40 animate-pulse rounded-xl bg-line/5"
       />
     );
   if (!data) return <ErrorState error={error} onRetry={() => void refetch()} />;
@@ -325,7 +325,7 @@ function PointsCard() {
           : 'Bạn đang ở hạng cao nhất.'}
       </p>
       {data.entries.length > 0 && (
-        <ul className="divide-y divide-white/5 text-sm">
+        <ul className="divide-y divide-line/5 text-sm">
           {data.entries.map((entry) => (
             <li key={entry.id} className="flex justify-between gap-3 py-2">
               <span className="text-muted-foreground">
@@ -363,7 +363,7 @@ export function ProfilePage() {
         <div
           role="status"
           aria-label="Đang tải hồ sơ"
-          className="h-64 animate-pulse rounded-xl bg-white/5"
+          className="h-64 animate-pulse rounded-xl bg-line/5"
         />
       ) : !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />

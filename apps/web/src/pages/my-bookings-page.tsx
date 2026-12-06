@@ -26,7 +26,7 @@ const STATUS: Record<BookingStatus, { label: string; className: string }> = {
   },
   [BookingStatus.EXPIRED]: {
     label: 'Đã hết hạn',
-    className: 'border-white/15 bg-white/5 text-muted-foreground',
+    className: 'border-line/15 bg-line/5 text-muted-foreground',
   },
 };
 
@@ -63,7 +63,7 @@ function BookingRow({ booking }: { booking: Booking }) {
   const seats = booking.seats.map((seat) => seat.label).join(', ');
 
   return (
-    <li className="rounded-xl border border-white/8 bg-surface p-5">
+    <li className="rounded-xl border border-line/8 bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -156,7 +156,7 @@ export function MyBookingsPage() {
         <div
           role="status"
           aria-label="Đang tải danh sách đơn"
-          className="h-64 animate-pulse rounded-xl bg-white/5"
+          className="h-64 animate-pulse rounded-xl bg-line/5"
         />
       )}
       {!isPending && !data && <ErrorState error={error} onRetry={() => void refetch()} />}

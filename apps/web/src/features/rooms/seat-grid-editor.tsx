@@ -55,7 +55,7 @@ const TYPE_CLASSES: Record<SeatType, string> = {
   COUPLE: 'bg-[#3d3d38] text-cream',
 };
 const OFF_CLASSES =
-  'bg-[#1c1c1a] text-white/40 after:pointer-events-none after:absolute after:top-1/2 after:left-[-3px] after:h-[2px] after:w-[calc(100%+6px)] after:-rotate-45 after:bg-white/45';
+  'bg-[#1c1c1a] text-line/40 after:pointer-events-none after:absolute after:top-1/2 after:left-[-3px] after:h-[2px] after:w-[calc(100%+6px)] after:-rotate-45 after:bg-line/45';
 
 function seatAriaLabel(seat: AdminSeat, seats: readonly AdminSeat[], flags: string[]): string {
   const parts = [

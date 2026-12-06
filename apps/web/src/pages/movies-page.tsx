@@ -76,7 +76,7 @@ export function MoviesPage() {
         <div
           role="tablist"
           aria-label="Trạng thái phim"
-          className="flex w-fit gap-1 rounded-lg border border-white/8 bg-surface p-1"
+          className="flex w-fit gap-1 rounded-lg border border-line/8 bg-surface p-1"
         >
           {TABS.map((tab) => {
             const active = query.status === tab.status;
@@ -91,7 +91,7 @@ export function MoviesPage() {
                   'h-8 rounded-md px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
                   active
                     ? 'bg-brand text-brand-foreground'
-                    : 'text-muted-foreground hover:bg-white/6 hover:text-cream',
+                    : 'text-muted-foreground hover:bg-line/6 hover:text-cream',
                 )}
               >
                 {tab.label}

@@ -47,7 +47,7 @@ function NotificationRow({
   const body = (
     <span className="flex items-start gap-2">
       <span
-        className={cn('mt-1.5 size-2 shrink-0 rounded-full', unread ? 'bg-brand' : 'bg-white/15')}
+        className={cn('mt-1.5 size-2 shrink-0 rounded-full', unread ? 'bg-brand' : 'bg-line/15')}
         aria-hidden
       />
       <span className="min-w-0">
@@ -65,7 +65,7 @@ function NotificationRow({
     </span>
   );
 
-  const className = 'block w-full rounded-lg p-3 text-left transition-colors hover:bg-white/5';
+  const className = 'block w-full rounded-lg p-3 text-left transition-colors hover:bg-line/5';
 
   return (
     <li>
@@ -110,7 +110,7 @@ export function NotificationBell() {
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
       <PopoverPrimitive.Trigger
         aria-label={label}
-        className="relative flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-white/8 hover:text-cream"
+        className="relative flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-line/8 hover:text-cream"
       >
         <Bell className="size-[18px]" strokeWidth={1.75} aria-hidden />
         {unread > 0 && (
@@ -126,7 +126,7 @@ export function NotificationBell() {
         <PopoverPrimitive.Content
           align="end"
           sideOffset={10}
-          className="z-50 w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-white/10 bg-surface p-2 shadow-xl outline-none"
+          className="z-50 w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-line/10 bg-surface p-2 shadow-xl outline-none"
         >
           <div className="flex items-center justify-between px-2 py-1">
             <h2 className="text-sm font-semibold text-cream">Thông báo</h2>

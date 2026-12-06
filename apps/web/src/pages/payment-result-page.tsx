@@ -95,7 +95,7 @@ function Panel({
     <div
       role="status"
       data-testid={testId}
-      className="flex flex-col items-center gap-4 rounded-xl border border-white/8 bg-surface px-6 py-12 text-center"
+      className="flex flex-col items-center gap-4 rounded-xl border border-line/8 bg-surface px-6 py-12 text-center"
     >
       {icon}
       <div className="space-y-2">
@@ -264,7 +264,7 @@ export function PaymentResultPage({
       <div
         role="status"
         aria-label="Đang kiểm tra kết quả thanh toán"
-        className="h-64 animate-pulse rounded-xl bg-white/5"
+        className="h-64 animate-pulse rounded-xl bg-line/5"
       />
     );
   } else if (!data) {

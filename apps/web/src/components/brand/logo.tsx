@@ -13,11 +13,14 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
+/** Wordmark: the name in serif italic, "cinema" small and spaced out beside it. */
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn('flex items-center gap-2 text-lg font-semibold', className)}>
-      <LogoMark className="text-brand" />
-      <span className="text-cream">Ticketify</span>
+    <span className={cn('flex items-baseline gap-2 text-cream', className)}>
+      <span className="font-serif text-[1.75rem] leading-none font-semibold tracking-[-0.02em] italic">
+        Ticketify
+      </span>
+      <span className="text-[0.625rem] font-medium tracking-[0.3em] uppercase">Cinema</span>
     </span>
   );
 }
