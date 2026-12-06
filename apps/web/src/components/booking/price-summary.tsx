@@ -68,7 +68,7 @@ export function PriceSummary({
           </Row>
         ))}
       </dl>
-      <dl className="space-y-2 border-t border-white/8 pt-4">
+      <dl className="space-y-2 border-t border-line/8 pt-4">
         {voucher && (
           <>
             <Row label="Tạm tính" testId="price-subtotal">

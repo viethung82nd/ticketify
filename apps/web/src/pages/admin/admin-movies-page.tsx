@@ -1,6 +1,6 @@
 import { type AdminMovie, AgeRating, MovieStatus } from '@ticketify/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CalendarPlus, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CalendarPlus, DownloadCloud, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { AdminShell } from '@/components/admin/admin-shell';
@@ -21,9 +21,10 @@ import { Select } from '@/components/ui/select';
 import { TableScroll } from '@/components/ui/table-scroll';
 import { cn } from '@/lib/utils';
 import { FormAlert } from '@/features/auth/auth-card';
-import { deleteMovie } from '@/features/catalog/catalog-api';
+import { deleteMovie, importTmdbMovies } from '@/features/catalog/catalog-api';
 import { catalogErrorMessage } from '@/features/catalog/catalog-errors';
 import { formatDuration, formatReleaseDate, STATUS_LABELS } from '@/features/catalog/movie-labels';
+import { TmdbImportSummary } from '@/features/catalog/tmdb-import-summary';
 import { catalogKeys, useAdminMovies } from '@/features/catalog/use-catalog';
 import { useMovieQuery } from '@/features/catalog/use-movie-query';
 
@@ -98,20 +99,46 @@ export function AdminMoviesPage() {
   const { data, isPending, error, refetch, isFetching } = useAdminMovies(query);
   const [toDelete, setToDelete] = useState<AdminMovie | null>(null);
   const [search, setSearch] = useState(query.q ?? '');
+  const queryClient = useQueryClient();
+  const tmdbImport = useMutation({
+    mutationFn: () => importTmdbMovies({}),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: catalogKeys.all }),
+  });
 
   return (
     <AdminShell
       title="Quản lý phim"
       description="Mọi trạng thái, mới khởi chiếu trước."
       actions={
-        <Button asChild className="h-10 rounded-xl px-4 font-semibold">
-          <Link to="/admin/movies/new">
-            <Plus aria-hidden />
-            Thêm phim
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            className="h-10 rounded-xl px-4 font-semibold"
+            disabled={tmdbImport.isPending}
+            onClick={() => tmdbImport.mutate()}
+          >
+            {tmdbImport.isPending ? (
+              <Loader2 className="animate-spin" aria-hidden />
+            ) : (
+              <DownloadCloud aria-hidden />
+            )}
+            Import từ TMDB
+          </Button>
+          <Button asChild className="h-10 rounded-xl px-4 font-semibold">
+            <Link to="/admin/movies/new">
+              <Plus aria-hidden />
+              Thêm phim
+            </Link>
+          </Button>
+        </div>
       }
     >
+      {tmdbImport.data && <TmdbImportSummary report={tmdbImport.data} />}
+      {tmdbImport.error && (
+        <div className="mb-4">
+          <FormAlert message={catalogErrorMessage(tmdbImport.error)} />
+        </div>
+      )}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <form
           role="search"

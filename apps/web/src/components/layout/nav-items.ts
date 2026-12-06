@@ -15,11 +15,7 @@ const moviesWithStatus = (status: MovieStatus) => (pathname: string, search: URL
 
 const PUBLIC_NAV: NavItem[] = [
   { to: '/', label: 'Trang chủ', isActive: (pathname) => pathname === '/' },
-  {
-    to: `/movies?status=${MovieStatus.NOW_SHOWING}`,
-    label: 'Đang chiếu',
-    isActive: moviesWithStatus(MovieStatus.NOW_SHOWING),
-  },
+  { to: '/showtimes', label: 'Lịch chiếu', isActive: (pathname) => pathname === '/showtimes' },
   {
     to: `/movies?status=${MovieStatus.COMING_SOON}`,
     label: 'Sắp chiếu',

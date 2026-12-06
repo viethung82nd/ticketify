@@ -168,6 +168,7 @@ erDiagram
         text subtitle "nullable"
         text trailer_url "nullable, https YouTube or Vimeo"
         movie_status status "COMING_SOON | NOW_SHOWING | ENDED"
+        int tmdb_id UK "nullable, TMDB movie id of an imported movie"
         timestamptz created_at
         int review_count "VISIBLE reviews; CHECK movies_rating_check"
         int rating_total "sum of their ratings; average = total / count"

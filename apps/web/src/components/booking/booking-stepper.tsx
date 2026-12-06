@@ -24,7 +24,7 @@ export function BookingStepper({ current }: { current: number }) {
                 aria-hidden
                 className={cn(
                   'absolute top-[9px] right-1/2 h-px w-full',
-                  done || active ? 'bg-brand/60' : 'bg-white/15',
+                  done || active ? 'bg-brand/60' : 'bg-line/15',
                 )}
               />
             )}
@@ -34,7 +34,7 @@ export function BookingStepper({ current }: { current: number }) {
                 'relative z-10 flex size-5 items-center justify-center rounded-full border-2',
                 active && 'border-brand bg-background',
                 done && 'border-brand bg-brand text-brand-foreground',
-                !active && !done && 'border-white/25 bg-background',
+                !active && !done && 'border-line/25 bg-background',
               )}
             >
               {active && <span className="size-2 rounded-full bg-brand" />}

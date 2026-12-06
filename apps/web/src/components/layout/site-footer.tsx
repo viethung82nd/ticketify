@@ -13,16 +13,12 @@ const COLUMNS: FooterColumn[] = [
     items: [
       { label: 'Đang chiếu', to: '/movies?status=NOW_SHOWING' },
       { label: 'Sắp chiếu', to: '/movies?status=COMING_SOON' },
-      { label: 'Lịch chiếu' },
+      { label: 'Lịch chiếu', to: '/showtimes' },
     ],
   },
   {
     title: 'Rạp',
-    items: [
-      { label: 'Thông tin rạp', to: '/#rap' },
-      { label: 'Giá vé' },
-      { label: 'Combo bắp nước' },
-    ],
+    items: [{ label: 'Thông tin rạp' }, { label: 'Giá vé' }, { label: 'Combo bắp nước' }],
   },
   {
     title: 'Công ty',
@@ -40,7 +36,7 @@ const COLUMNS: FooterColumn[] = [
 
 export function SiteFooter() {
   return (
-    <footer className="mt-24 border-t border-white/8 bg-sunken">
+    <footer className="theme-ink mt-24 bg-sunken">
       <div className="mx-auto grid max-w-7xl grid-cols-2 gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_repeat(4,1fr)]">
         <div className="col-span-2 space-y-3 md:col-span-1">
           <Logo />
@@ -67,9 +63,12 @@ export function SiteFooter() {
           </div>
         ))}
       </div>
-      <div className="border-t border-white/8">
-        <p className="mx-auto max-w-7xl px-4 py-6 text-xs sm:px-6 text-muted-foreground">
+      <div className="border-t border-line/8">
+        <p className="mx-auto max-w-7xl px-4 pt-6 pb-2 text-xs sm:px-6 text-muted-foreground">
           © 2026 Ticketify · Dự án portfolio, không phải dịch vụ bán vé thật.
+        </p>
+        <p className="mx-auto max-w-7xl px-4 pb-6 text-xs sm:px-6 text-muted-foreground" lang="en">
+          This product uses the TMDB API but is not endorsed or certified by TMDB.
         </p>
       </div>
     </footer>

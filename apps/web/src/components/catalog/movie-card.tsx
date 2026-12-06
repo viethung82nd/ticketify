@@ -1,4 +1,5 @@
 import { type AgeRating, type Movie, MovieStatus, type TrendingMovie } from '@ticketify/shared';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
   formatDuration,
@@ -9,7 +10,7 @@ import {
 import { cn } from '@/lib/utils';
 import { MoviePoster } from './movie-poster';
 
-/** Small rating chip (P, K, T13…): quiet text on dark glass, readable over any poster. */
+/** Small rating chip (P, K, T13…): light text on dark glass, readable over any poster. */
 export function AgeBadge({ rating, className }: { rating: AgeRating; className?: string }) {
   return (
     <span
@@ -42,21 +43,45 @@ function StatusBadge({ movie, className }: { movie: Movie; className?: string })
   );
 }
 
-/** The poster in a rounded frame, with the age rating and status in its corners. */
-function BadgedPoster({ movie }: { movie: Movie }) {
+/**
+ * A white card with a red top edge: the poster (age rating and status in its corners, an
+ * optional big italic number) over the title and one line of detail.
+ */
+function PosterCard({
+  movie,
+  rank,
+  children,
+}: {
+  movie: Movie;
+  rank?: number;
+  children: ReactNode;
+}) {
   return (
-    <div className="relative overflow-hidden rounded-xl ring-1 ring-white/8 transition-shadow group-hover:ring-white/30 group-focus-visible:ring-2 group-focus-visible:ring-ring">
-      <MoviePoster title={movie.title} posterUrl={movie.posterUrl} className="rounded-none" />
-      <AgeBadge rating={movie.ageRating} className="absolute top-2 left-2" />
-      <StatusBadge movie={movie} className="absolute top-2 right-2" />
-    </div>
+    <Link
+      to={`/movies/${movie.slug}`}
+      className="group block h-full overflow-hidden rounded-2xl border-t-4 border-brand-vivid bg-surface shadow-card transition-[box-shadow,transform] duration-200 ease-(--ease-out) outline-none hover:-translate-y-0.5 hover:shadow-lg focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <div className="relative">
+        <MoviePoster title={movie.title} posterUrl={movie.posterUrl} className="rounded-none" />
+        <AgeBadge rating={movie.ageRating} className="absolute top-2.5 left-2.5" />
+        {rank === undefined ? (
+          <StatusBadge movie={movie} className="absolute top-2.5 right-2.5" />
+        ) : (
+          <span
+            aria-hidden
+            className="absolute top-1 right-3 font-serif text-4xl font-semibold text-white italic tabular-nums [text-shadow:0_2px_12px_rgb(0_0_0/0.55)]"
+          >
+            {String(rank).padStart(2, '0')}
+          </span>
+        )}
+      </div>
+      <div className="space-y-1 px-4 pt-3 pb-4">{children}</div>
+    </Link>
   );
 }
 
-const cardLinkClass = 'group block h-full rounded-xl outline-none';
-
 const titleClass =
-  'line-clamp-1 text-[15px] font-medium text-cream transition-colors group-hover:text-brand';
+  'line-clamp-1 text-base font-semibold text-cream transition-colors group-hover:text-brand';
 
 /** Year · running time · first genre. */
 const movieMeta = (movie: Movie) =>
@@ -64,64 +89,42 @@ const movieMeta = (movie: Movie) =>
     .filter(Boolean)
     .join(' · ');
 
-/**
- * Poster card for grids and carousels: the poster carries the age rating and the status in its
- * corners, with the title, year, running time and first genre underneath.
- */
+/** Card for grids and carousels: poster, title, then year, running time and first genre. */
 export function MovieCard({ movie }: { movie: Movie }) {
   return (
-    <Link to={`/movies/${movie.slug}`} className={cardLinkClass}>
-      <BadgedPoster movie={movie} />
-      <div className="space-y-1 px-0.5 pt-3">
-        <h3 className={titleClass}>{movie.title}</h3>
-        <p className="line-clamp-1 text-xs text-muted-foreground">{movieMeta(movie)}</p>
-      </div>
-    </Link>
+    <PosterCard movie={movie}>
+      <h3 className={titleClass}>{movie.title}</h3>
+      <p className="line-clamp-1 text-sm text-muted-foreground">{movieMeta(movie)}</p>
+    </PosterCard>
   );
 }
 
 /**
- * Card of the top list: the same poster, then a large "01" beside the title and the tickets
- * sold (or year and length for a movie that only fills the list).
+ * Card of the top list: the rank as a big italic number on the poster, then the title and the
+ * tickets sold (or year and length for a movie that only fills the list).
  */
 export function RankedMovieCard({ item }: { item: TrendingMovie }) {
   const { movie, rank, ticketsSold } = item;
   return (
-    <Link to={`/movies/${movie.slug}`} className={cardLinkClass}>
-      <BadgedPoster movie={movie} />
-      <div className="flex items-center gap-3 px-0.5 pt-3">
-        <span
-          aria-hidden
-          className={cn(
-            'w-12 shrink-0 text-4xl leading-none font-medium tracking-[-0.02em] tabular-nums',
-            rank === 1 ? 'text-brand' : 'text-cream/45',
-          )}
-        >
-          {String(rank).padStart(2, '0')}
-        </span>
-        <div className="min-w-0 space-y-1">
-          <h3 className={titleClass}>
-            <span className="sr-only">Hạng {rank}: </span>
-            {movie.title}
-          </h3>
-          <p className="line-clamp-1 text-xs text-muted-foreground">
-            {ticketsSold > 0
-              ? `${ticketsSold.toLocaleString('vi-VN')} vé đã bán`
-              : movieMeta(movie)}
-          </p>
-        </div>
-      </div>
-    </Link>
+    <PosterCard movie={movie} rank={rank}>
+      <h3 className={titleClass}>
+        <span className="sr-only">Hạng {rank}: </span>
+        {movie.title}
+      </h3>
+      <p className="line-clamp-1 text-sm text-muted-foreground">
+        {ticketsSold > 0 ? `${ticketsSold.toLocaleString('vi-VN')} vé đã bán` : movieMeta(movie)}
+      </p>
+    </PosterCard>
   );
 }
 
 export function MovieCardSkeleton() {
   return (
-    <div aria-hidden>
-      <div className="aspect-[2/3] animate-pulse rounded-xl bg-white/5" />
-      <div className="space-y-2 px-0.5 pt-3">
-        <div className="h-4 w-3/4 animate-pulse rounded bg-white/10" />
-        <div className="h-3 w-1/2 animate-pulse rounded bg-white/5" />
+    <div aria-hidden className="overflow-hidden rounded-2xl bg-surface shadow-card">
+      <div className="aspect-[2/3] animate-pulse bg-line/5" />
+      <div className="space-y-2 px-4 pt-3 pb-4">
+        <div className="h-4 w-3/4 animate-pulse rounded bg-line/10" />
+        <div className="h-3 w-1/2 animate-pulse rounded bg-line/5" />
       </div>
     </div>
   );

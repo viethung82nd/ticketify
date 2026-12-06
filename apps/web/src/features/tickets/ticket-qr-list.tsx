@@ -13,7 +13,7 @@ const REASON_LABELS: Record<QrUnavailableReason, string> = {
 function TicketCard({ ticket }: { ticket: MyTicket }) {
   const reason = ticket.qrUnavailableReason;
   return (
-    <li className="relative flex flex-col items-center gap-4 rounded-xl border border-white/8 bg-surface p-5 text-center">
+    <li className="relative flex flex-col items-center gap-4 rounded-xl border border-line/8 bg-surface p-5 text-center">
       <p className="text-base font-medium text-cream">Ghế {ticket.seatLabel}</p>
       {/* Signature: each ticket is a stub, torn along a dashed line above its QR code. */}
       <div aria-hidden className="ticket-perforation w-full" />
@@ -28,7 +28,7 @@ function TicketCard({ ticket }: { ticket: MyTicket }) {
       ) : (
         <div
           role="status"
-          className="flex size-[180px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-white/15 text-sm text-muted-foreground"
+          className="flex size-[180px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line/15 text-sm text-muted-foreground"
         >
           <QrCode className="size-8 opacity-40" strokeWidth={1.5} aria-hidden />
           {reason ? REASON_LABELS[reason] : 'Không có mã QR'}
@@ -54,7 +54,7 @@ export function TicketQrList({ bookingId }: { bookingId: string }) {
       <div
         role="status"
         aria-label="Đang tải vé"
-        className="h-56 animate-pulse rounded-xl bg-white/5"
+        className="h-56 animate-pulse rounded-xl bg-line/5"
       />
     );
   }

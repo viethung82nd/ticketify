@@ -20,78 +20,126 @@ import { useCarouselPosition } from './use-carousel-position';
 const LATEST_QUERY = { pageSize: 10 };
 
 /** Tall enough to be the first screen, short enough that the next row peeks in. */
-const HERO_HEIGHT = 'h-[min(72svh,640px)] min-h-[480px]';
+const HERO_HEIGHT = 'min-h-[560px] lg:h-[min(76svh,680px)]';
 
 const ARROW =
-  'flex size-10 items-center justify-center rounded-lg border border-white/12 bg-black/40 text-cream transition-colors hover:bg-black/70 disabled:pointer-events-none disabled:opacity-35';
+  'flex size-11 items-center justify-center rounded-full bg-surface text-cream shadow-card transition-[background-color,transform] hover:bg-background active:scale-95 disabled:pointer-events-none disabled:opacity-40';
 
 /** `7` → `07`. */
 const twoDigits = (n: number) => String(n).padStart(2, '0');
 
+/** The last word of the title, set apart: it gets the italic and the hand-drawn red underline. */
+function splitTitle(title: string) {
+  const at = title.trimEnd().lastIndexOf(' ');
+  return at < 0
+    ? { head: '', tail: title }
+    : { head: title.slice(0, at + 1), tail: title.slice(at + 1) };
+}
+
+/** A loose brush stroke under the italic word. */
+function Underline() {
+  return (
+    <svg
+      viewBox="0 0 300 14"
+      preserveAspectRatio="none"
+      aria-hidden
+      className="absolute -bottom-2 left-0 h-3 w-full text-brand-vivid"
+    >
+      <path
+        d="M3 9c60-6 150-8 294-3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="4"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 /**
- * One film as the whole first screen: its backdrop edge to edge, darkened on the left and at the
- * bottom so the title sits on calm dark space. Without a backdrop the poster stands on the right.
+ * One film as the first screen, in a rounded frame: a sage panel on the left with the title in
+ * serif, and the backdrop on the right melting into the sage. Without a backdrop the poster
+ * stands on the right instead.
  */
 function HeroSlide({ movie, first }: { movie: Movie; first: boolean }) {
   const meta = [releaseYear(movie.releaseDate), formatDuration(movie.duration)];
   if (movie.genres.length > 0) meta.push(movie.genres.map((g) => g.name).join(', '));
+  const { head, tail } = splitTitle(movie.title);
   return (
-    <article className={`relative isolate flex items-end overflow-hidden bg-sunken ${HERO_HEIGHT}`}>
-      {movie.backdropUrl && (
-        <>
-          <img
-            src={movie.backdropUrl}
-            alt=""
-            loading={first ? 'eager' : 'lazy'}
-            className="absolute inset-0 -z-20 size-full object-cover"
-          />
-          <div
-            aria-hidden
-            className="absolute inset-0 -z-10 bg-gradient-to-r from-background via-background/75 to-background/0 max-md:via-background/60"
-          />
-          <div
-            aria-hidden
-            className="absolute inset-x-0 bottom-0 -z-10 h-2/3 bg-gradient-to-t from-background to-background/0"
-          />
-        </>
-      )}
-      <div className="mx-auto flex w-full max-w-7xl items-end justify-between gap-12 px-4 pb-24 sm:px-6 sm:pb-20">
-        <div className="max-w-xl space-y-4">
-          <div className="flex flex-wrap items-center gap-2 text-sm text-cream/80">
-            <AgeBadge rating={movie.ageRating} />
-            <span>{STATUS_LABELS[movie.status]}</span>
-            <span aria-hidden className="text-cream/40">
-              ·
+    <article
+      className={`relative isolate grid overflow-hidden rounded-[2rem] bg-sage lg:grid-cols-[1.15fr_1fr] ${HERO_HEIGHT}`}
+    >
+      <div className="relative order-2 flex flex-col justify-center gap-6 px-6 py-10 sm:px-12 lg:order-1 lg:py-12 lg:pl-14">
+        <p className="flex items-center gap-4 text-xs font-semibold tracking-[0.25em] text-cream/85 uppercase">
+          <span aria-hidden className="h-px w-8 bg-cream/70" />
+          {STATUS_LABELS[movie.status]} · {releaseYear(movie.releaseDate)}
+        </p>
+        <div className="space-y-3">
+          <h3 className="font-serif text-5xl leading-[1.02] font-semibold tracking-[-0.02em] text-cream sm:text-7xl">
+            {head}
+            <span className="relative inline-block font-medium italic">
+              {tail}
+              <Underline />
             </span>
-            <span className="tabular-nums">{meta.join(' · ')}</span>
-          </div>
-          <div className="space-y-2">
-            <h3 className="text-4xl leading-[1.05] font-semibold tracking-[-0.02em] text-cream sm:text-6xl sm:tracking-[-0.03em]">
-              {movie.title}
-            </h3>
-            {movie.originalTitle && <p className="text-lg text-cream/70">{movie.originalTitle}</p>}
-          </div>
-          {movie.synopsis && (
-            <p className="line-clamp-2 max-w-lg text-base leading-relaxed text-cream/75">
-              {movie.synopsis}
-            </p>
-          )}
-          <div className="pt-2">
-            <Link
-              to={`/movies/${movie.slug}`}
-              aria-label={`Đặt vé ${movie.title}`}
-              className="inline-flex h-11 items-center rounded-lg bg-brand px-5 text-sm font-medium text-brand-foreground transition-[background-color,transform] outline-none hover:bg-brand/90 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.98]"
-            >
-              Đặt vé
-            </Link>
-          </div>
+          </h3>
+          {movie.originalTitle && <p className="text-lg text-cream/90">{movie.originalTitle}</p>}
         </div>
-        {!movie.backdropUrl && (
-          <MoviePoster
-            title={movie.title}
-            posterUrl={movie.posterUrl}
-            className="hidden w-56 shrink-0 rounded-xl ring-1 ring-white/10 md:block"
-          />
+        {movie.synopsis && (
+          <p className="line-clamp-2 max-w-lg text-lg leading-relaxed text-cream/90">
+            {movie.synopsis}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-3 pt-1">
+          <Link
+            to={`/movies/${movie.slug}`}
+            aria-label={`Đặt vé ${movie.title}`}
+            className="inline-flex h-13 items-center rounded-full bg-brand px-7 text-base font-semibold text-brand-foreground transition-[background-color,transform] outline-none hover:bg-brand/90 focus-visible:ring-3 focus-visible:ring-cream/40 active:scale-[0.98]"
+          >
+            Đặt vé
+          </Link>
+          <Link
+            to={`/movies?status=${movie.status}`}
+            className="inline-flex h-13 items-center rounded-full border-2 border-cream/60 px-7 text-base font-semibold text-cream transition-colors outline-none hover:border-cream hover:bg-cream/5 focus-visible:ring-3 focus-visible:ring-cream/40"
+          >
+            Xem phim {STATUS_LABELS[movie.status].toLowerCase()}
+          </Link>
+        </div>
+        <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-3 text-sm font-medium text-cream tabular-nums">
+          <li>
+            <AgeBadge rating={movie.ageRating} />
+          </li>
+          {meta.map((item) => (
+            <li key={item} className="flex items-center gap-4">
+              <span aria-hidden className="size-1 rounded-full bg-brand-vivid" />
+              {item}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="relative order-1 h-56 sm:h-72 lg:order-2 lg:h-auto">
+        {movie.backdropUrl ? (
+          <>
+            <img
+              src={movie.backdropUrl}
+              alt=""
+              loading={first ? 'eager' : 'lazy'}
+              className="absolute inset-0 size-full object-cover"
+            />
+            {/* The photo melts into the sage: leftwards on wide screens, downwards when stacked. */}
+            <div
+              aria-hidden
+              className="absolute inset-0 bg-gradient-to-t from-sage via-sage/20 to-sage/0 lg:bg-gradient-to-r lg:from-sage lg:via-sage/10 lg:to-sage/0"
+            />
+          </>
+        ) : (
+          <div className="flex h-full items-center justify-center p-8">
+            <MoviePoster
+              title={movie.title}
+              posterUrl={movie.posterUrl}
+              className="w-36 rotate-2 rounded-2xl shadow-2xl ring-8 ring-surface sm:w-48 lg:w-60"
+            />
+          </div>
         )}
       </div>
     </article>
@@ -104,8 +152,8 @@ function Toolbar({ api }: { api: CarouselApi }) {
   if (total < 2) return null;
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0">
-      <div className="mx-auto flex max-w-7xl items-center justify-end gap-2 px-4 pb-8 sm:px-6">
-        <p className="mr-2 text-sm text-cream/70 tabular-nums">
+      <div className="flex items-center justify-end gap-2 px-6 pb-6 sm:px-8">
+        <p className="mr-2 rounded-full bg-surface/90 px-3 py-1.5 text-sm text-cream/70 tabular-nums">
           <span className="sr-only">Đang xem </span>
           <span className="text-cream">{twoDigits(current)}</span> / {twoDigits(total)}
         </p>
@@ -144,18 +192,18 @@ export function LatestSlider() {
       <div
         role="status"
         aria-label="Đang tải phim mới"
-        className={`animate-pulse bg-surface ${HERO_HEIGHT}`}
+        className={`animate-pulse rounded-[2rem] bg-sage/40 ${HERO_HEIGHT}`}
       />
     );
   } else if (error) {
     body = (
-      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+      <div className="py-16">
         <ErrorState error={error} onRetry={() => void refetch()} />
       </div>
     );
   } else if (!movies || movies.length === 0) {
     body = (
-      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+      <div className="py-16">
         <EmptyState title="Chưa có phim mới" />
       </div>
     );
@@ -163,7 +211,7 @@ export function LatestSlider() {
     body = (
       <>
         <Carousel aria-label="Phim mới nhất" setApi={setApi} opts={{ align: 'start' }}>
-          <CarouselContent className="ml-0">
+          <CarouselContent className="ml-0 rounded-[2rem]">
             {movies.map((movie, index) => (
               <CarouselItem
                 key={movie.id}
@@ -181,16 +229,14 @@ export function LatestSlider() {
   }
 
   return (
-    <section aria-labelledby="phim-moi" className="relative scroll-mt-24">
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10">
-        <h2
-          id="phim-moi"
-          className="mx-auto max-w-7xl px-4 pt-6 text-sm font-medium text-cream/70 sm:px-6"
-        >
-          Phim mới nhất
-        </h2>
-      </div>
-      {body}
+    <section
+      aria-labelledby="phim-moi"
+      className="mx-auto max-w-7xl scroll-mt-24 px-4 pt-2 sm:px-6"
+    >
+      <h2 id="phim-moi" className="sr-only">
+        Phim mới nhất
+      </h2>
+      <div className="relative">{body}</div>
     </section>
   );
 }

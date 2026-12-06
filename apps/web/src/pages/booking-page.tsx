@@ -71,7 +71,7 @@ function LiveBand({ live }: { live: LiveState }) {
         'flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm',
         failed
           ? 'border-destructive/40 bg-destructive/10 text-destructive'
-          : 'border-white/8 bg-surface text-cream',
+          : 'border-line/8 bg-surface text-cream',
       )}
     >
       {failed ? (
@@ -295,7 +295,7 @@ export function BookingPage() {
         <div
           role="status"
           aria-label="Đang tải sơ đồ ghế"
-          className="h-96 animate-pulse rounded-2xl bg-white/5"
+          className="h-96 animate-pulse rounded-2xl bg-line/5"
         />
       </div>
     );
@@ -366,7 +366,7 @@ export function BookingPage() {
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <section
           aria-label="Sơ đồ ghế"
-          className="space-y-8 overflow-x-auto rounded-2xl border border-white/8 bg-sunken p-5 sm:p-8"
+          className="theme-ink space-y-8 overflow-x-auto rounded-3xl bg-background p-5 sm:p-8"
         >
           <SeatMap
             rows={showtime.room.rows}
@@ -389,7 +389,7 @@ export function BookingPage() {
 
         <aside
           aria-label="Tóm tắt đơn"
-          className="relative flex h-fit flex-col gap-5 rounded-2xl border border-white/8 bg-surface p-5"
+          className="relative flex h-fit flex-col gap-5 rounded-2xl border border-line/8 bg-surface p-5"
         >
           <div>
             <h2 className="flex items-baseline justify-between font-medium text-cream">
@@ -415,7 +415,7 @@ export function BookingPage() {
             )}
           </div>
 
-          <div className="border-t border-white/10 pt-4">
+          <div className="border-t border-line/10 pt-4">
             <h2 className="font-medium text-cream">Đồ ăn & uống</h2>
             {combos.isPending ? (
               <p className="mt-2 text-sm text-muted-foreground">Đang tải combo…</p>
@@ -448,7 +448,7 @@ export function BookingPage() {
             )}
           </div>
 
-          <div className="border-t border-white/10 pt-4">
+          <div className="border-t border-line/10 pt-4">
             <FormField
               label="Mã giảm giá"
               error={voucherError ? { type: 'voucher', message: voucherError } : undefined}
@@ -531,7 +531,7 @@ export function BookingPage() {
           <div className="space-y-2">
             <Button
               type="button"
-              className="h-11 w-full rounded-xl text-base font-semibold disabled:bg-white/10 disabled:text-muted-foreground disabled:opacity-100"
+              className="h-11 w-full rounded-xl text-base font-semibold disabled:bg-line/10 disabled:text-muted-foreground disabled:opacity-100"
               disabled={!canContinue}
               aria-describedby={blockedReason ? 'continue-hint' : undefined}
               onClick={submit}

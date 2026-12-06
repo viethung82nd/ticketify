@@ -28,6 +28,7 @@ import { BookingPage } from '@/pages/booking-page';
 import { HomePage } from '@/pages/home-page';
 import { LoginPage } from '@/pages/login-page';
 import { MovieDetailPage } from '@/pages/movie-detail-page';
+import { ShowtimesPage } from '@/pages/showtimes-page';
 import { MoviesPage } from '@/pages/movies-page';
 import { MyBookingsPage } from '@/pages/my-bookings-page';
 import { ProfilePage } from '@/pages/profile-page';
@@ -46,6 +47,7 @@ export const router = createBrowserRouter([
       { index: true, element: <HomePage /> },
       { path: 'movies', element: <MoviesPage /> },
       { path: 'movies/:slug', element: <MovieDetailPage /> },
+      { path: 'showtimes', element: <ShowtimesPage /> },
       { path: 'status', element: <StatusPage /> },
       { path: 'forbidden', element: <ForbiddenPage /> },
       {

@@ -348,6 +348,8 @@ model Movie {
   /// https link to the trailer on YouTube or Vimeo.
   trailerUrl    String?     @map("trailer_url")
   status        MovieStatus @default(COMING_SOON)
+  /// TMDB movie id when the movie was imported from TMDB; the import upserts by it.
+  tmdbId        Int?        @unique @map("tmdb_id")
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 

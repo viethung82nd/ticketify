@@ -28,6 +28,10 @@ const MESSAGES: Record<string, string> = {
     'Phim còn suất chiếu đang mở bán sau thời điểm kết thúc này.',
   [CatalogErrorCode.STORAGE_UNAVAILABLE]:
     'Kho lưu trữ ảnh đang tạm thời gián đoạn. Vui lòng thử lại sau.',
+  [CatalogErrorCode.TMDB_NOT_CONFIGURED]:
+    'Máy chủ chưa cấu hình TMDB (thiếu TMDB_READ_ACCESS_TOKEN) nên chưa thể import.',
+  [CatalogErrorCode.TMDB_UNAVAILABLE]:
+    'Không lấy được dữ liệu từ TMDB (token bị từ chối, quá giới hạn hoặc TMDB lỗi). Thử lại sau.',
   // Rooms & seat layout (admin).
   [RoomErrorCode.ROOM_NOT_FOUND]: 'Không tìm thấy phòng. Có thể phòng đã bị xóa.',
   [RoomErrorCode.ROOM_NAME_TAKEN]: 'Tên phòng này đã được dùng.',

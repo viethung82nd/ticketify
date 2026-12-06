@@ -10,19 +10,19 @@ import { groupOf, isSelectable, seatAriaLabel } from './seat-selection';
  * colour AND its own mark or border, so it never relies on colour alone.
  */
 const TYPE_CLASSES: Record<SeatType, string> = {
-  [SeatType.STANDARD]: 'bg-[#3b3d44] text-cream/75 border-t border-white/15',
-  [SeatType.VIP]: 'bg-[#5b5232] text-[#f6efc4] border-t border-white/15',
-  [SeatType.COUPLE]: 'bg-[#5c3438] text-[#f7dfe0] border-t border-white/15',
+  [SeatType.STANDARD]: 'bg-[#3b3d44] text-cream/75 border-t border-line/15',
+  [SeatType.VIP]: 'bg-[#5b5232] text-[#f6efc4] border-t border-line/15',
+  [SeatType.COUPLE]: 'bg-[#5c3438] text-[#f7dfe0] border-t border-line/15',
 };
 const TYPE_MARKS: Record<SeatType, string> = {
   [SeatType.STANDARD]: '',
   [SeatType.VIP]: 'V',
   [SeatType.COUPLE]: 'Đ',
 };
-const HELD_CLASSES = 'bg-transparent text-white/55 border border-dashed border-white/35';
-const SOLD_CLASSES = 'bg-white/[0.04] text-white/40 border border-white/8';
+const HELD_CLASSES = 'bg-transparent text-line/55 border border-dashed border-line/35';
+const SOLD_CLASSES = 'bg-line/[0.04] text-line/40 border border-line/8';
 const OFF_CLASSES =
-  'bg-transparent text-white/30 border border-white/8 overflow-hidden after:pointer-events-none after:absolute after:top-1/2 after:left-[-3px] after:h-[2px] after:w-[calc(100%+6px)] after:-rotate-45 after:bg-white/25';
+  'bg-transparent text-line/30 border border-line/8 overflow-hidden after:pointer-events-none after:absolute after:top-1/2 after:left-[-3px] after:h-[2px] after:w-[calc(100%+6px)] after:-rotate-45 after:bg-line/25';
 const SELECTED_CLASSES = 'bg-brand text-brand-foreground border-transparent';
 
 type Look = 'free' | 'held' | 'sold' | 'off';
@@ -138,7 +138,7 @@ export function SeatMap({ rows, cols, seats, selected, onToggle, label }: SeatMa
             vectorEffect="non-scaling-stroke"
           />
         </svg>
-        <div className="pointer-events-none absolute inset-x-0 top-3 h-32 bg-gradient-to-b from-white/[0.06] to-white/0 [mask-image:linear-gradient(to_right,transparent,black_25%,black_75%,transparent)]" />
+        <div className="pointer-events-none absolute inset-x-0 top-3 h-32 bg-gradient-to-b from-line/[0.06] to-line/0 [mask-image:linear-gradient(to_right,transparent,black_25%,black_75%,transparent)]" />
         <p aria-hidden className="mt-1 text-center text-xs text-muted-foreground">
           Màn hình
         </p>
@@ -191,7 +191,7 @@ export function SeatMap({ rows, cols, seats, selected, onToggle, label }: SeatMa
                       joinsLeft && 'rounded-l-none border-l-0',
                       isSelected && SELECTED_CLASSES,
                       isSelectable(seat) || isSelected
-                        ? 'cursor-pointer hover:ring-1 hover:ring-white/60'
+                        ? 'cursor-pointer hover:ring-1 hover:ring-line/60'
                         : 'cursor-not-allowed',
                     )}
                   >
@@ -206,7 +206,7 @@ export function SeatMap({ rows, cols, seats, selected, onToggle, label }: SeatMa
                           ? 'border-transparent bg-brand'
                           : lookOf(seat) === 'free'
                             ? 'border-transparent bg-[#5c3438]'
-                            : 'border-white/8 bg-white/[0.04]',
+                            : 'border-line/8 bg-line/[0.04]',
                       )}
                     />
                   )}

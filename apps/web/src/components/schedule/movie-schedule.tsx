@@ -51,16 +51,14 @@ function ShowtimeCard({ showtime }: { showtime: ShowtimeListItem }) {
     <li data-showtime={showtime.id}>
       {soldOut ? (
         // No name on a plain div (it would be ignored): its visible text says it all.
-        <div className={cn(card, 'border-white/5 bg-white/[0.03] text-muted-foreground')}>
-          {body}
-        </div>
+        <div className={cn(card, 'border-line/5 bg-line/[0.03] text-muted-foreground')}>{body}</div>
       ) : (
         <Link
           to={`/showtimes/${showtime.id}/book`}
           aria-label={label}
           className={cn(
             card,
-            'border-white/8 bg-surface text-cream outline-none hover:border-white/25 hover:bg-surface-raised focus-visible:ring-3 focus-visible:ring-ring/50',
+            'border-line/8 bg-surface text-cream outline-none hover:border-line/25 hover:bg-surface-raised focus-visible:ring-3 focus-visible:ring-ring/50',
           )}
         >
           {body}
@@ -96,7 +94,7 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
     body = (
       <div role="status" aria-label="Đang tải lịch chiếu" className="grid gap-3 sm:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-28 animate-pulse rounded-xl bg-white/5" />
+          <div key={i} className="h-28 animate-pulse rounded-xl bg-line/5" />
         ))}
       </div>
     );
@@ -105,7 +103,7 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
   } else if (showtimes.data.length === 0) {
     const nearest = nearestDate(dates.data?.dates ?? [], selected);
     body = (
-      <div className="rounded-xl border border-dashed border-white/15 px-6 py-10 text-center">
+      <div className="rounded-xl border border-dashed border-line/15 px-6 py-10 text-center">
         <p className="font-medium text-cream">Không có suất chiếu vào {longDayLabel(selected)}.</p>
         {nearest ? (
           <p className="mt-2 text-sm text-muted-foreground">

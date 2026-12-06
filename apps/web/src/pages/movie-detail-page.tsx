@@ -22,7 +22,7 @@ function Fact({ icon, label, children }: { icon: ReactNode; label: string; child
   return (
     // A <dl> may only hold <div>s of <dt>/<dd> (axe definition-list): the icon goes inside the
     // <dt>, placed in the left gutter.
-    <div className="relative rounded-xl border border-white/8 bg-surface py-3 pr-4 pl-11">
+    <div className="relative rounded-xl border border-line/8 bg-surface py-3 pr-4 pl-11">
       <dt className="text-xs text-muted-foreground">
         <span className="absolute top-3.5 left-4 text-muted-foreground">{icon}</span>
         {label}
@@ -48,13 +48,13 @@ function Backdrop({ url }: { url: string }) {
 function DetailSkeleton() {
   return (
     <div role="status" aria-label="Đang tải phim" className="grid gap-8 md:grid-cols-[280px_1fr]">
-      <div className="aspect-[2/3] animate-pulse rounded-xl bg-white/5" />
+      <div className="aspect-[2/3] animate-pulse rounded-xl bg-line/5" />
       <div className="space-y-4">
-        <div className="h-10 w-2/3 animate-pulse rounded bg-white/10" />
-        <div className="h-5 w-1/3 animate-pulse rounded bg-white/5" />
+        <div className="h-10 w-2/3 animate-pulse rounded bg-line/10" />
+        <div className="h-5 w-1/3 animate-pulse rounded bg-line/5" />
         <div className="grid gap-3 sm:grid-cols-3">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-16 animate-pulse rounded-xl bg-white/5" />
+            <div key={i} className="h-16 animate-pulse rounded-xl bg-line/5" />
           ))}
         </div>
       </div>
@@ -93,7 +93,7 @@ function MovieTrailer({ title, url }: { title: string; url: string | null }) {
         Trailer
       </h2>
       {embed ? (
-        <div className="aspect-video overflow-hidden rounded-xl border border-white/8 bg-black">
+        <div className="aspect-video overflow-hidden rounded-xl border border-line/8 bg-black">
           <iframe
             src={embed}
             title={`Trailer ${title}`}
@@ -141,7 +141,7 @@ export function MovieDetailPage() {
           <MoviePoster
             title={movie.title}
             posterUrl={movie.posterUrl}
-            className="rounded-xl ring-1 ring-white/8"
+            className="rounded-xl ring-1 ring-line/8"
           />
           <div className="space-y-6">
             <div className="space-y-3">
@@ -163,7 +163,7 @@ export function MovieDetailPage() {
                     <li key={genre.id}>
                       <Link
                         to={`/movies?genre=${genre.slug}`}
-                        className="flex h-8 items-center rounded-lg border border-white/10 px-3 text-sm text-cream transition-colors hover:bg-white/8"
+                        className="flex h-8 items-center rounded-lg border border-line/10 px-3 text-sm text-cream transition-colors hover:bg-line/8"
                       >
                         {genre.name}
                       </Link>

@@ -486,5 +486,45 @@ export const CatalogErrorCode = {
    * are still on sale; `details` = { openShowtimeCount, firstStartsAt }. Send `force: true` to save.
    */
   MOVIE_HAS_OPEN_SHOWTIMES: 'MOVIE_HAS_OPEN_SHOWTIMES',
+  /** 503: the TMDB import needs TMDB_READ_ACCESS_TOKEN, which is not set. */
+  TMDB_NOT_CONFIGURED: 'TMDB_NOT_CONFIGURED',
+  /** 502: TMDB refused the token (401), kept rate limiting, timed out or failed. */
+  TMDB_UNAVAILABLE: 'TMDB_UNAVAILABLE',
 } as const;
 export type CatalogErrorCode = (typeof CatalogErrorCode)[keyof typeof CatalogErrorCode];
+
+// ─── TMDB import (admin) ───
+
+export const TMDB_IMPORT_LIMITS = { limitMax: 20, pageMax: 500 } as const;
+
+/** `POST /admin/movies/import-tmdb`: one movie by TMDB id, or now-playing page 1 (up to `limit`). */
+export const tmdbImportRequestSchema = z.object({
+  tmdbId: z.number().int().positive().optional(),
+  dryRun: z.boolean().optional(),
+  limit: z.number().int().min(1).max(TMDB_IMPORT_LIMITS.limitMax).optional(),
+});
+export type TmdbImportRequest = z.infer<typeof tmdbImportRequestSchema>;
+
+export const tmdbImportActionSchema = z.enum(['created', 'updated', 'skipped']);
+export type TmdbImportAction = z.infer<typeof tmdbImportActionSchema>;
+
+export const tmdbImportReportSchema = z.object({
+  dryRun: z.boolean(),
+  created: z.number().int(),
+  updated: z.number().int(),
+  skipped: z.number().int(),
+  failed: z.array(z.object({ tmdbId: z.number().int(), reason: z.string() })),
+  movies: z.array(
+    z.object({
+      tmdbId: z.number().int(),
+      slug: z.string(),
+      title: z.string(),
+      action: tmdbImportActionSchema,
+      /** No Vietnamese certification on TMDB: the age rating is a default an admin should check. */
+      needsReview: z.boolean(),
+      /** What was kept, skipped or left without an image, in plain words. */
+      notes: z.array(z.string()),
+    }),
+  ),
+});
+export type TmdbImportReport = z.infer<typeof tmdbImportReportSchema>;
