@@ -94,6 +94,9 @@ pnpm test:integration
   - quét tuần tự, không dùng index. Đủ cho danh mục vài trăm phim của một rạp; nếu cần nhanh hơn thì thêm `unaccent` + index `pg_trgm` bằng migration.
 - **Top bán chạy** (`GET /movies/trending?window=day|week&limit=1..20`): xếp phim theo số vé của đơn `CONFIRMED` có `confirmed_at` trong 24 giờ hoặc 7 ngày gần nhất (bỏ vé `VOID` và phim `ENDED`), thiếu thì bù phim mới phát hành với `ticketsSold: 0`. Thứ hạng được cache trong Redis 60 giây (fail-open sang Postgres); slug `trending` được giữ chỗ cho route này.
 - Poster và ảnh nền cũ bị xóa khi đổi ảnh hoặc xóa phim, sau khi transaction đã commit. Xóa lỗi chỉ ghi log cảnh báo, nên có thể còn object mồ côi trên storage (chưa có job dọn).
+- **Nhập phim thật từ TMDB** (chỉ danh mục, không có suất chiếu, phòng hay giá): đặt `TMDB_READ_ACCESS_TOKEN` trong `.env` (token chỉ dùng phía server), rồi `pnpm --filter @ticketify/api import:tmdb -- --dry-run --limit=3` để xem trước, bỏ `--dry-run` để ghi. Admin cũng có nút "Import từ TMDB" (`POST /admin/movies/import-tmdb`, body `{ tmdbId?, dryRun?, limit? }`). Lấy `now_playing` vùng VN, chi tiết, đạo diễn và 5 diễn viên, phân loại tuổi Việt Nam (không có thì để T13 và báo cần kiểm tra), poster `w500` và ảnh nền `w1280` tải về rồi lưu vào RustFS như ảnh admin tải lên. Upsert theo `tmdb_id` nên chạy lại không tạo phim trùng; phim đã có chỉ được làm mới thông tin của TMDB (thời lượng, tên gốc, đạo diễn, diễn viên, phân loại thật) và điền các trường còn trống, không ghi đè tên, mô tả, ngày, thể loại hay ảnh admin đã đặt.
+
+  This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ## Suất chiếu và lịch chiếu (API)
 
