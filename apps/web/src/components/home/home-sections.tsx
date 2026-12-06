@@ -1,8 +1,9 @@
 import { MovieStatus } from '@ticketify/shared';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
-import { BookingStepper } from '@/components/booking/booking-stepper';
 import { MovieCarousel } from '@/components/catalog/movie-carousel';
+import { MovieShowtimeCard } from '@/components/catalog/movie-showtime-card';
+import { EmptyState, ErrorState } from '@/components/catalog/query-states';
 import { SectionPanel } from '@/components/layout/section-panel';
 import { useMovies } from '@/features/catalog/use-catalog';
 
@@ -55,15 +56,52 @@ function StatusCarousel({
   );
 }
 
+/** Now showing, each movie as a card with its next days' showtimes. */
 export function NowShowing() {
+  const { data, isPending, error, refetch } = useMovies({
+    status: MovieStatus.NOW_SHOWING,
+    pageSize: 6,
+  });
+  const movies = data?.items ?? [];
+
+  let body;
+  if (isPending) {
+    body = (
+      <div
+        role="status"
+        aria-label="Đang tải phim đang chiếu"
+        className="grid gap-6 lg:grid-cols-2"
+      >
+        {[0, 1].map((i) => (
+          <div key={i} className="h-96 animate-pulse rounded-3xl bg-line/5" />
+        ))}
+      </div>
+    );
+  } else if (error) {
+    body = <ErrorState error={error} onRetry={() => void refetch()} />;
+  } else if (movies.length === 0) {
+    body = <EmptyState title="Hiện chưa có phim đang chiếu. Hãy quay lại sau nhé." />;
+  } else {
+    body = (
+      <div className="grid gap-6 lg:grid-cols-2">
+        {movies.map((movie) => (
+          <MovieShowtimeCard key={movie.id} movie={movie} />
+        ))}
+      </div>
+    );
+  }
+
   return (
-    <StatusCarousel
-      id="dang-chieu"
-      status={MovieStatus.NOW_SHOWING}
-      title="Đang chiếu"
-      description="Chọn phim để xem lịch chiếu và chọn ghế"
-      empty="Hiện chưa có phim đang chiếu. Hãy quay lại sau nhé."
-    />
+    <div className="mx-auto max-w-7xl px-4 pt-16 sm:px-6">
+      <SectionPanel
+        id="dang-chieu"
+        title="Đang chiếu"
+        description="Chọn giờ chiếu để chọn ghế ngay"
+        action={<SeeAll status={MovieStatus.NOW_SHOWING} />}
+      >
+        {body}
+      </SectionPanel>
+    </div>
   );
 }
 
@@ -76,44 +114,5 @@ export function ComingSoon() {
       description="Xem trước ngày khởi chiếu"
       empty="Chưa có phim nào sắp chiếu."
     />
-  );
-}
-
-/** Facts about how Ticketify works (PLAN §1), not marketing numbers. */
-const FACTS = [
-  { value: '10 phút', label: 'Giữ ghế trong khi thanh toán' },
-  { value: '6 ghế', label: 'Tối đa cho mỗi đơn' },
-  { value: '0 vé trùng', label: 'Mỗi ghế chỉ bán một lần' },
-];
-
-export function HowItWorks() {
-  return (
-    <div className="mx-auto max-w-7xl px-4 pt-16 sm:px-6">
-      <SectionPanel
-        id="rap"
-        title="Đặt vé trong 4 bước"
-        description="Một rạp, nhiều phòng chiếu. Ghế được giữ cho bạn trong lúc thanh toán."
-      >
-        <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-          <div className="space-y-6">
-            <BookingStepper current={0} />
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Chọn suất chiếu, chọn ghế trên sơ đồ (Thường, VIP hoặc ghế Đôi), thêm combo nếu muốn,
-              thanh toán qua VNPay và nhận vé có mã QR qua email.
-            </p>
-          </div>
-          <dl className="grid gap-4 rounded-xl border border-white/8 p-5 sm:grid-cols-3 lg:grid-cols-1">
-            {FACTS.map((fact) => (
-              <div key={fact.label} className="flex flex-col-reverse gap-1">
-                <dt className="text-xs text-muted-foreground sm:text-sm">{fact.label}</dt>
-                <dd className="text-xl font-medium text-cream tabular-nums sm:text-2xl">
-                  {fact.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </SectionPanel>
-    </div>
   );
 }
