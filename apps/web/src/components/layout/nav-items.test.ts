@@ -14,13 +14,13 @@ const activeAt = (url: string, role: Role | undefined = Role.ADMIN) => {
 
 describe('navItemsFor', () => {
   it('adds links by role', () => {
-    expect(labels(undefined)).toEqual(['Trang chủ', 'Đang chiếu', 'Sắp chiếu']);
-    expect(labels(Role.USER)).toEqual(['Trang chủ', 'Đang chiếu', 'Sắp chiếu', 'Vé của tôi']);
+    expect(labels(undefined)).toEqual(['Trang chủ', 'Lịch chiếu', 'Sắp chiếu']);
+    expect(labels(Role.USER)).toEqual(['Trang chủ', 'Lịch chiếu', 'Sắp chiếu', 'Vé của tôi']);
     expect(labels(Role.STAFF)).toContain('Nhân viên');
     expect(labels(Role.STAFF)).not.toContain('Quản trị');
     expect(labels(Role.ADMIN)).toEqual([
       'Trang chủ',
-      'Đang chiếu',
+      'Lịch chiếu',
       'Sắp chiếu',
       'Vé của tôi',
       'Nhân viên',
@@ -30,7 +30,8 @@ describe('navItemsFor', () => {
 
   it('marks exactly the page on screen, status tabs included', () => {
     expect(activeAt('/')).toEqual(['Trang chủ']);
-    expect(activeAt('/movies?status=NOW_SHOWING&page=2')).toEqual(['Đang chiếu']);
+    expect(activeAt('/showtimes?date=2026-12-07')).toEqual(['Lịch chiếu']);
+    expect(activeAt('/movies?status=NOW_SHOWING&page=2')).toEqual([]);
     expect(activeAt('/movies?status=COMING_SOON')).toEqual(['Sắp chiếu']);
     expect(activeAt('/movies')).toEqual([]);
     expect(activeAt('/me/bookings')).toEqual(['Vé của tôi']);
