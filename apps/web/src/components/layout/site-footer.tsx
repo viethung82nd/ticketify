@@ -64,8 +64,11 @@ export function SiteFooter() {
         ))}
       </div>
       <div className="border-t border-line/8">
-        <p className="mx-auto max-w-7xl px-4 py-6 text-xs sm:px-6 text-muted-foreground">
+        <p className="mx-auto max-w-7xl px-4 pt-6 pb-2 text-xs sm:px-6 text-muted-foreground">
           © 2026 Ticketify · Dự án portfolio, không phải dịch vụ bán vé thật.
+        </p>
+        <p className="mx-auto max-w-7xl px-4 pb-6 text-xs sm:px-6 text-muted-foreground" lang="en">
+          This product uses the TMDB API but is not endorsed or certified by TMDB.
         </p>
       </div>
     </footer>

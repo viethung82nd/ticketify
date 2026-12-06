@@ -10,6 +10,9 @@ import {
   genreSchema,
   type Movie,
   type MovieListQuery,
+  type TmdbImportReport,
+  tmdbImportReportSchema,
+  type TmdbImportRequest,
   movieSchema,
   type Page,
   pageSchema,
@@ -102,6 +105,12 @@ export async function updateMovie(id: string, body: UpdateMovieRequest): Promise
 
 export async function deleteMovie(id: string): Promise<void> {
   await apiClient.delete(`/admin/movies/${id}`);
+}
+
+/** Imports TMDB now-playing movies (catalog only); the token stays on the server. */
+export async function importTmdbMovies(body: TmdbImportRequest): Promise<TmdbImportReport> {
+  const res = await apiClient.post<unknown>('/admin/movies/import-tmdb', body);
+  return tmdbImportReportSchema.parse(res.data);
 }
 
 // ─── Admin: genres ───
