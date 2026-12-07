@@ -3,6 +3,7 @@ import {
   ADMIN_USER_LIMITS,
   type AdminUser,
   AdminUserErrorCode,
+  CinemaErrorCode,
   type Page,
   Role,
   SCOPED_ROLES,
@@ -97,6 +98,17 @@ export class AdminUsersService {
       const user = await this.lockUser(tx, id);
       if (user.role === role) return toView(await this.read(tx, id));
       if (user.role === Role.ADMIN) await this.assertOtherAdmin(tx, id);
+      // Only a CINEMA_MANAGER may manage a cinema: unassign them first (docs/MULTI_CINEMA.md).
+      // The assignment side locks this user row too (CinemasService.assignManager).
+      const managed = await tx.cinemaManager.count({ where: { userId: id, unassignedAt: null } });
+      if (managed > 0) {
+        throw apiException(
+          HttpStatus.CONFLICT,
+          CinemaErrorCode.USER_MANAGES_CINEMA,
+          'This user manages a cinema; assign another manager there first',
+          { cinemaCount: managed },
+        );
+      }
       await tx.user.update({ where: { id }, data: { role } });
       // A role without a scope keeps none: the rooms only mean something to scoped roles.
       if (!SCOPED_ROLES.includes(role))
@@ -126,7 +138,7 @@ export class AdminUsersService {
         throw apiException(
           HttpStatus.UNPROCESSABLE_ENTITY,
           AdminUserErrorCode.NOT_SCOPED_ROLE,
-          'Only CINEMA_MANAGER, POS_STAFF and TICKET_CHECKER have a room scope',
+          'Only POS_STAFF and TICKET_CHECKER have a room scope; a manager is scoped by cinema',
         );
       }
       const rooms = await tx.room.findMany({ where: { id: { in: unique } }, select: { id: true } });

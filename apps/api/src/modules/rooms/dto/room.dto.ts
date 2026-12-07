@@ -41,6 +41,15 @@ export class RenameRoomDto {
 
 /** Mirrors `createRoomRequestSchema`. */
 export class CreateRoomDto extends RenameRoomDto {
+  @ApiPropertyOptional({
+    description:
+      'Cinema of the room. May be left out only while there is one cinema; ignored by the ' +
+      'manager route, which takes the cinema from its path',
+  })
+  @IsOptional()
+  @IsUUID('all')
+  cinemaId?: string;
+
   @ApiProperty({
     minimum: ROOM_LIMITS.rowsMin,
     maximum: ROOM_LIMITS.rowsMax,

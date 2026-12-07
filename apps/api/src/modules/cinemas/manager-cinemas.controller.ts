@@ -1,0 +1,221 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiTags,
+  ApiUnprocessableEntityResponse,
+} from '@nestjs/swagger';
+import {
+  type AdminBooking,
+  type AdminCinema,
+  type AdminRoom,
+  type AdminRoomSummary,
+  type AdminShowtime,
+  type CinemaReport,
+  type CreatedShowtime,
+  type Page,
+  Role,
+  type ShowtimePreview,
+} from '@ticketify/shared';
+import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { AdminBookingsService } from '../reports/admin-bookings.service';
+import { DashboardService } from '../reports/dashboard.service';
+import { AdminBookingsQueryDto } from '../reports/dto/admin-report.dto';
+import { CreateRoomDto, RenameRoomDto, UpdateSeatsDto } from '../rooms/dto/room.dto';
+import { RoomsService } from '../rooms/rooms.service';
+import {
+  AdminShowtimesQueryDto,
+  CreateShowtimeDto,
+  PreviewShowtimeQueryDto,
+} from '../showtimes/dto/showtime.dto';
+import { ShowtimesService } from '../showtimes/showtimes.service';
+import { CinemaAccessGuard } from './cinema-access.guard';
+import { CinemasService } from './cinemas.service';
+import { CinemaReportQueryDto } from './dto/cinema.dto';
+
+const uuid = new ParseUUIDPipe();
+
+/** The cinemas the caller manages (docs/MULTI_CINEMA.md). */
+@ApiTags('manager: cinemas')
+@ApiBearerAuth()
+@ApiForbiddenResponse({ description: 'FORBIDDEN: CINEMA_MANAGER (or ADMIN)' })
+@Roles(Role.CINEMA_MANAGER, Role.ADMIN)
+@Controller('manager/cinemas')
+export class ManagerCinemasController {
+  constructor(private readonly cinemas: CinemasService) {}
+
+  @Get()
+  @ApiOkResponse({ description: 'Cinemas the caller manages now, any status (none for ADMIN)' })
+  list(@CurrentUser() actor: AuthUser): Promise<AdminCinema[]> {
+    return this.cinemas.listManagedBy(actor.id);
+  }
+}
+
+/**
+ * Everything a manager runs in one cinema. `CinemaAccessGuard` lets the request through only when
+ * the caller manages `:cinemaId` now (404 otherwise); every service call below is then scoped to
+ * that cinema, so a room, showtime or booking id of another cinema answers 404 too. Nothing here
+ * reads a cinema id from the body or the query.
+ */
+@ApiTags('manager: cinemas')
+@ApiBearerAuth()
+@ApiForbiddenResponse({ description: 'FORBIDDEN: CINEMA_MANAGER (or ADMIN)' })
+@ApiNotFoundResponse({ description: 'CINEMA_NOT_FOUND: no such cinema, or not yours' })
+@Roles(Role.CINEMA_MANAGER, Role.ADMIN)
+@UseGuards(CinemaAccessGuard)
+@Controller('manager/cinemas/:cinemaId')
+export class ManagerCinemaController {
+  constructor(
+    private readonly cinemas: CinemasService,
+    private readonly rooms: RoomsService,
+    private readonly showtimes: ShowtimesService,
+    private readonly bookings: AdminBookingsService,
+    private readonly dashboard: DashboardService,
+  ) {}
+
+  @Get()
+  @ApiOkResponse({ description: 'The cinema, its status and manager' })
+  get(@Param('cinemaId') cinemaId: string): Promise<AdminCinema> {
+    return this.cinemas.get(cinemaId);
+  }
+
+  // ─── Rooms ───
+
+  @Get('rooms')
+  @ApiOkResponse({ description: "The cinema's rooms by name" })
+  listRooms(@Param('cinemaId') cinemaId: string): Promise<AdminRoomSummary[]> {
+    return this.rooms.list(cinemaId);
+  }
+
+  @Post('rooms')
+  @ApiOkResponse({ description: 'Room created in this cinema (a cinemaId in the body is ignored)' })
+  @ApiConflictResponse({ description: 'ROOM_NAME_TAKEN' })
+  createRoom(@Param('cinemaId') cinemaId: string, @Body() dto: CreateRoomDto): Promise<AdminRoom> {
+    return this.rooms.create(dto, cinemaId);
+  }
+
+  @Get('rooms/:roomId')
+  @ApiNotFoundResponse({ description: 'ROOM_NOT_FOUND (also a room of another cinema)' })
+  getRoom(
+    @Param('cinemaId') cinemaId: string,
+    @Param('roomId', uuid) roomId: string,
+  ): Promise<AdminRoom> {
+    return this.rooms.get(roomId, cinemaId);
+  }
+
+  @Patch('rooms/:roomId')
+  @ApiNotFoundResponse({ description: 'ROOM_NOT_FOUND (also a room of another cinema)' })
+  @ApiConflictResponse({ description: 'ROOM_NAME_TAKEN' })
+  renameRoom(
+    @Param('cinemaId') cinemaId: string,
+    @Param('roomId', uuid) roomId: string,
+    @Body() dto: RenameRoomDto,
+  ): Promise<AdminRoom> {
+    return this.rooms.rename(roomId, dto, cinemaId);
+  }
+
+  @Delete('rooms/:roomId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNotFoundResponse({ description: 'ROOM_NOT_FOUND (also a room of another cinema)' })
+  @ApiConflictResponse({ description: 'ROOM_HAS_SHOWTIMES' })
+  removeRoom(
+    @Param('cinemaId') cinemaId: string,
+    @Param('roomId', uuid) roomId: string,
+  ): Promise<void> {
+    return this.rooms.remove(roomId, cinemaId);
+  }
+
+  @Patch('rooms/:roomId/seats')
+  @ApiNotFoundResponse({ description: 'ROOM_NOT_FOUND (also a room of another cinema)' })
+  @ApiUnprocessableEntityResponse({
+    description: 'Seat layout rules, as PATCH /admin/rooms/:id/seats',
+  })
+  updateSeats(
+    @Param('cinemaId') cinemaId: string,
+    @Param('roomId', uuid) roomId: string,
+    @Body() dto: UpdateSeatsDto,
+  ): Promise<AdminRoom> {
+    return this.rooms.updateSeats(roomId, dto, cinemaId);
+  }
+
+  // ─── Showtimes ───
+
+  @Get('showtimes')
+  @ApiOkResponse({ description: "The cinema's showtimes starting that cinema day, any status" })
+  listShowtimes(
+    @Param('cinemaId') cinemaId: string,
+    @Query() query: AdminShowtimesQueryDto,
+  ): Promise<AdminShowtime[]> {
+    return this.showtimes.listByDate(query.date, cinemaId);
+  }
+
+  @Get('showtimes/preview')
+  @ApiNotFoundResponse({ description: 'MOVIE_NOT_FOUND, ROOM_NOT_FOUND (also another cinema)' })
+  previewShowtime(
+    @Param('cinemaId') cinemaId: string,
+    @Query() query: PreviewShowtimeQueryDto,
+  ): Promise<ShowtimePreview> {
+    return this.showtimes.preview(query, cinemaId);
+  }
+
+  @Post('showtimes')
+  @ApiNotFoundResponse({ description: 'MOVIE_NOT_FOUND, ROOM_NOT_FOUND (also another cinema)' })
+  @ApiConflictResponse({ description: 'SHOWTIME_OVERLAP' })
+  @ApiUnprocessableEntityResponse({ description: 'MOVIE_ENDED' })
+  createShowtime(
+    @Param('cinemaId') cinemaId: string,
+    @Body() dto: CreateShowtimeDto,
+  ): Promise<CreatedShowtime> {
+    return this.showtimes.create(dto, cinemaId);
+  }
+
+  /** Showtimes are not edited in place: prices are locked at creation. Cancel, then create. */
+  @Post('showtimes/:showtimeId/cancel')
+  @HttpCode(HttpStatus.OK)
+  @ApiNotFoundResponse({ description: 'SHOWTIME_NOT_FOUND (also a showtime of another cinema)' })
+  @ApiConflictResponse({ description: 'SHOWTIME_STARTED, SHOWTIME_HAS_BOOKINGS' })
+  cancelShowtime(
+    @Param('cinemaId') cinemaId: string,
+    @Param('showtimeId', uuid) showtimeId: string,
+  ): Promise<AdminShowtime> {
+    return this.showtimes.cancel(showtimeId, cinemaId);
+  }
+
+  // ─── Bookings and report ───
+
+  @Get('bookings')
+  @ApiOkResponse({ description: "Bookings of the cinema's showtimes, newest first" })
+  listBookings(
+    @Param('cinemaId') cinemaId: string,
+    @Query() query: AdminBookingsQueryDto,
+  ): Promise<Page<AdminBooking>> {
+    // The path decides the cinema; a cinemaId in the query is overridden, never trusted.
+    return this.bookings.list({ ...query, cinemaId });
+  }
+
+  @Get('reports')
+  @ApiOkResponse({ description: 'Bookings, revenue, showtimes and occupancy over cinema days' })
+  report(
+    @Param('cinemaId') cinemaId: string,
+    @Query() query: CinemaReportQueryDto,
+  ): Promise<CinemaReport> {
+    return this.dashboard.cinemaReport(cinemaId, query);
+  }
+}

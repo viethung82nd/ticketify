@@ -85,6 +85,9 @@ interface AdminShowtimeRow {
   movie_title: string;
   movie_slug: string;
   movie_duration: number;
+  cinema_id: string;
+  cinema_code: string;
+  cinema_name: string;
   room_id: string;
   room_name: string;
   seat_count: number;
@@ -100,6 +103,7 @@ const toAdminShowtime = (row: AdminShowtimeRow): AdminShowtime => ({
     slug: row.movie_slug,
     duration: row.movie_duration,
   },
+  cinema: { id: row.cinema_id, code: row.cinema_code, name: row.cinema_name },
   room: { id: row.room_id, name: row.room_name },
   startsAt: row.starts_at.toISOString(),
   endsAt: row.ends_at.toISOString(),
@@ -120,6 +124,10 @@ const toAdminShowtime = (row: AdminShowtimeRow): AdminShowtime => ({
  * Seat edits (`RoomsService.updateSeats`) take `rooms` FOR UPDATE; holds (phase 2) take
  * `showtime_seats` FOR UPDATE NOWAIT ORDER BY seat_id, and their booking insert only needs a
  * key-share lock on the showtime, which FOR NO KEY UPDATE does not block.
+ *
+ * Every method takes an optional `cinemaId` (docs/MULTI_CINEMA.md): the manager routes pass the
+ * cinema from their path, and a room or showtime of another cinema is then answered 404 like a
+ * missing one, checked inside the same statement that locks it.
  */
 @Injectable()
 export class ShowtimesService {
@@ -138,19 +146,23 @@ export class ShowtimesService {
   // ─── Reads ───
 
   /** Every showtime (any status) starting on `date` in the cinema time zone (default: today). */
-  async listByDate(date?: string): Promise<AdminShowtime[]> {
+  async listByDate(date?: string, cinemaId?: string): Promise<AdminShowtime[]> {
     const day = date ?? this.pricing.cinemaDay(this.clock.now()).date;
     const { from, to } = this.pricing.cinemaDayRange(day);
     const rows = await this.adminRows(
       Prisma.sql`s.starts_at >= ${from}::timestamptz AND s.starts_at < ${to}::timestamptz`,
+      cinemaId,
     );
     return rows.sort(
-      (a, b) => a.startsAt.localeCompare(b.startsAt) || byName.compare(a.room.name, b.room.name),
+      (a, b) =>
+        a.startsAt.localeCompare(b.startsAt) ||
+        byName.compare(a.cinema.name, b.cinema.name) ||
+        byName.compare(a.room.name, b.room.name),
     );
   }
 
-  async getAdmin(id: string): Promise<AdminShowtime> {
-    const [row] = await this.adminRows(Prisma.sql`s.id = ${id}::uuid`);
+  async getAdmin(id: string, cinemaId?: string): Promise<AdminShowtime> {
+    const [row] = await this.adminRows(Prisma.sql`s.id = ${id}::uuid`, cinemaId);
     if (!row) throw showtimeNotFound();
     return row;
   }
@@ -160,11 +172,11 @@ export class ShowtimesService {
    * come from, and the showtimes it overlaps right now. Same validation and errors as `create`.
    * Advisory only: the exclusion constraint decides when the showtime is actually created.
    */
-  async preview(dto: CreateShowtimeDto): Promise<ShowtimePreview> {
+  async preview(dto: CreateShowtimeDto, cinemaId?: string): Promise<ShowtimePreview> {
     const startsAt = new Date(dto.startsAt);
     assertStartsInFuture(startsAt, this.clock.now());
-    const room = await this.prisma.room.findUnique({
-      where: { id: dto.roomId },
+    const room = await this.prisma.room.findFirst({
+      where: { id: dto.roomId, cinemaId },
       select: { id: true, format: true },
     });
     if (!room) throw roomNotFound();
@@ -207,7 +219,7 @@ export class ShowtimesService {
    * transaction, each seat priced `SeatPrice[seat type × dayType(startsAt)]` at this moment.
    * The prices are a snapshot: later SeatPrice or Holiday edits never change them.
    */
-  async create(dto: CreateShowtimeDto): Promise<CreatedShowtime> {
+  async create(dto: CreateShowtimeDto, cinemaId?: string): Promise<CreatedShowtime> {
     const startsAt = new Date(dto.startsAt);
     assertStartsInFuture(startsAt, this.clock.now());
 
@@ -230,7 +242,7 @@ export class ShowtimesService {
         //    end as nine deadlocks instead of nine 409s. Serialized, each later insert sees the
         //    earlier one committed and fails at once with 23P01 → 409 SHOWTIME_OVERLAP.
         // FOR NO KEY UPDATE does not block the key-share locks foreign keys to rooms take.
-        const roomFormat = await this.lockRoom(tx, dto.roomId);
+        const roomFormat = await this.lockRoom(tx, dto.roomId, cinemaId);
         // FOR SHARE on the movie: it cannot be ENDED or change duration until we commit.
         const movie = await this.lockMovieForShare(tx, dto.movieId);
         if (movie.status === MovieStatus.ENDED) throw movieEnded();
@@ -313,12 +325,16 @@ export class ShowtimesService {
    * Its AVAILABLE seats are left as they are; a cancelled showtime no longer blocks its time
    * slot (the exclusion constraint ignores CANCELLED) and no longer locks the room layout.
    */
-  async cancel(id: string): Promise<AdminShowtime> {
+  async cancel(id: string, cinemaId?: string): Promise<AdminShowtime> {
     await this.prisma.$transaction(async (tx) => {
       // NO KEY UPDATE, not UPDATE: a booking insert (phase 2) only takes a key-share lock on its
       // showtime, so it does not wait on this lock while holding seat locks (no deadlock).
+      // The room's cinema never changes once it has a showtime, so reading it unlocked is safe.
       const [showtime] = await tx.$queryRaw<{ status: ShowtimeStatus; starts_at: Date }[]>`
-        SELECT status, starts_at FROM showtimes WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
+        SELECT s.status, s.starts_at FROM showtimes s JOIN rooms r ON r.id = s.room_id
+        WHERE s.id = ${id}::uuid
+          AND (${cinemaId ?? null}::uuid IS NULL OR r.cinema_id = ${cinemaId ?? null}::uuid)
+        FOR NO KEY UPDATE OF s`;
       if (!showtime) throw showtimeNotFound();
 
       // Lock every seat of the showtime in the hold flow's order (seat_id), so a hold either
@@ -352,32 +368,38 @@ export class ShowtimesService {
       }
       await tx.showtime.update({ where: { id }, data: { status: ShowtimeStatus.CANCELLED } });
     });
-    return this.getAdmin(id);
+    return this.getAdmin(id, cinemaId);
   }
 
   // ─── Helpers ───
 
-  private async adminRows(where: Prisma.Sql): Promise<AdminShowtime[]> {
+  private async adminRows(where: Prisma.Sql, cinemaId?: string): Promise<AdminShowtime[]> {
     const rows = await this.prisma.$queryRaw<AdminShowtimeRow[]>`
       SELECT s.id, s.starts_at, s.ends_at, s.status::text AS status, s.created_at,
              m.id AS movie_id, m.title AS movie_title, m.slug AS movie_slug,
              m.duration AS movie_duration, r.id AS room_id, r.name AS room_name,
+             c.id AS cinema_id, c.code AS cinema_code, c.name AS cinema_name,
              count(ss.seat_id)::int AS seat_count,
              (count(ss.seat_id) FILTER (WHERE ss.status = 'SOLD'))::int AS sold_count,
              (count(ss.seat_id) FILTER (WHERE ss.status = 'HELD'))::int AS held_count
       FROM showtimes s
       JOIN movies m ON m.id = s.movie_id
       JOIN rooms r ON r.id = s.room_id
+      JOIN cinemas c ON c.id = r.cinema_id
       LEFT JOIN showtime_seats ss ON ss.showtime_id = s.id
       WHERE ${where}
-      GROUP BY s.id, m.id, r.id`;
+        AND (${cinemaId ?? null}::uuid IS NULL OR r.cinema_id = ${cinemaId ?? null}::uuid)
+      GROUP BY s.id, m.id, r.id, c.id`;
     return rows.map(toAdminShowtime);
   }
 
   /** Locks the room (see `create`) and returns its format, which the prices depend on. */
-  private async lockRoom(tx: Tx, id: string): Promise<RoomFormat> {
+  private async lockRoom(tx: Tx, id: string, cinemaId?: string): Promise<RoomFormat> {
     const rows = await tx.$queryRaw<{ format: RoomFormat }[]>`
-      SELECT format::text AS format FROM rooms WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
+      SELECT format::text AS format FROM rooms
+      WHERE id = ${id}::uuid
+        AND (${cinemaId ?? null}::uuid IS NULL OR cinema_id = ${cinemaId ?? null}::uuid)
+      FOR NO KEY UPDATE`;
     const row = rows[0];
     if (!row) throw roomNotFound();
     return row.format;

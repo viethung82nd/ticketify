@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { seatTypePriceSchema } from './price-rule.js';
 import { AgeRating, DayType, SeatType, ShowtimeStatus, TimeSlot } from '../enums.js';
+import { cinemaRefSchema } from './cinema.js';
 import { isIsoDate } from './movie.js';
 
 const ISO_INSTANT_PATTERN =
@@ -55,6 +56,7 @@ const roomRefSchema = z.object({ id: z.uuid(), name: z.string() });
 export const adminShowtimeSchema = z.object({
   id: z.uuid(),
   movie: movieRefSchema,
+  cinema: cinemaRefSchema,
   room: roomRefSchema,
   startsAt: z.string(),
   /** startsAt + movie duration + cleaning time. */
@@ -124,6 +126,7 @@ export const showtimeListItemSchema = z.object({
   id: z.uuid(),
   startsAt: z.string(),
   endsAt: z.string(),
+  cinema: cinemaRefSchema,
   room: roomRefSchema,
   /** Seats that can be booked now (AVAILABLE, or HELD with an expired hold). */
   availableSeats: z.number().int(),
@@ -175,6 +178,7 @@ export const showtimeSeatMapSchema = z.object({
     endsAt: z.string(),
     status: z.enum(ShowtimeStatus),
     movie: movieRefSchema.extend({ ageRating: z.enum(AgeRating) }),
+    cinema: cinemaRefSchema.extend({ address: z.string() }),
     room: roomRefSchema.extend({ rows: z.number().int(), cols: z.number().int() }),
   }),
   seats: z.array(showtimeSeatSchema),

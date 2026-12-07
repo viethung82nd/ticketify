@@ -43,6 +43,7 @@ export const adminBookingsQuerySchema = z
     to: cinemaDateSchema.optional(),
     page: z.coerce.number().int().min(1).optional(),
     pageSize: z.coerce.number().int().min(1).max(ADMIN_REPORT_LIMITS.listPageSizeMax).optional(),
+    cinemaId: z.uuid().optional(),
   })
   .refine((query) => !query.from || !query.to || query.from <= query.to, {
     path: ['to'],
@@ -69,6 +70,7 @@ export const adminBookingSchema = z.object({
     startsAt: z.string(),
     movieTitle: z.string(),
     roomName: z.string(),
+    cinemaName: z.string(),
   }),
   /** Seat labels, e.g. `["A1", "A2"]`; kept after the seats were released. */
   seatLabels: z.array(z.string()),

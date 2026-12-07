@@ -66,6 +66,7 @@ interface BookingView {
   user: { fullName: string };
   movie: { title: string };
   showtime: { startsAt: string };
+  cinema: { name: string; address: string };
   room: { name: string };
   bookingUrl: string;
 }
@@ -75,6 +76,7 @@ const viewOf = (booking: DeliveryBooking, timeZone: string, webBaseUrl: string):
   user: { fullName: booking.user.fullName },
   movie: { title: booking.movie.title },
   showtime: { startsAt: cinemaMoment(booking.showtime.startsAt, timeZone) },
+  cinema: { name: booking.cinema.name, address: booking.cinema.address },
   room: { name: booking.room.name },
   bookingUrl: `${webBaseUrl.replace(/\/$/, '')}/bookings/${booking.id}`,
 });
@@ -109,6 +111,7 @@ export function confirmedEmail(context: EmailContext): RenderedEmail {
     '',
     `Phim: ${booking.movie.title}`,
     `Suất chiếu: ${view.showtime.startsAt}`,
+    `Rạp: ${booking.cinema.name} — ${booking.cinema.address}`,
     `Phòng: ${booking.room.name}`,
     `Ghế: ${seats}`,
     `Tổng tiền: ${money(booking.total)}`,
@@ -141,6 +144,7 @@ export function needsReviewEmail(
     '',
     `Phim: ${booking.movie.title}`,
     `Suất chiếu: ${view.showtime.startsAt}`,
+    `Rạp: ${booking.cinema.name} — ${booking.cinema.address}`,
     `Phòng: ${booking.room.name}`,
     `Số tiền đã nhận: ${amount}`,
     '',

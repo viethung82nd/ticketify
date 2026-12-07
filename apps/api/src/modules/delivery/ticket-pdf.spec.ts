@@ -29,6 +29,7 @@ const booking = (tickets: DeliveryTicket[]): DeliveryBooking => ({
     startsAt: new Date('2026-11-05T12:30:00.000Z'),
     endsAt: new Date('2026-11-05T14:30:00.000Z'),
   },
+  cinema: { name: 'Ticketify Trung tâm', address: '12 Lê Lợi, Bến Nghé, Quận 1' },
   room: { name: 'Phòng chiếu số 2' },
   seats: [
     { seatId: 'c1', label: 'A1', type: 'STANDARD', price: 90_000 },

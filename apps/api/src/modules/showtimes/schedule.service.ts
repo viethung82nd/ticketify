@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   type AgeRating,
+  CinemaStatus,
   type SeatType,
   type ShowtimeSeatStatus,
   seatLabel,
@@ -20,6 +21,9 @@ interface ListRow {
   id: string;
   starts_at: Date;
   ends_at: Date;
+  cinema_id: string;
+  cinema_code: string;
+  cinema_name: string;
   room_id: string;
   room_name: string;
   available_seats: number;
@@ -37,6 +41,10 @@ interface SeatMapRow {
   movie_slug: string;
   movie_duration: number;
   movie_age_rating: AgeRating;
+  cinema_id: string;
+  cinema_code: string;
+  cinema_name: string;
+  cinema_address: string;
   room_id: string;
   room_name: string;
   room_rows: number;
@@ -67,9 +75,13 @@ export class ScheduleService {
 
   /**
    * SCHEDULED showtimes of a movie that start on `date` (cinema time zone, default today) and
-   * have not started yet, by start time.
+   * have not started yet, by start time; at ACTIVE cinemas only, or only at `cinemaId`.
    */
-  async listForMovie(movieId: string, date?: string): Promise<ShowtimeListItem[]> {
+  async listForMovie(
+    movieId: string,
+    date?: string,
+    cinemaId?: string,
+  ): Promise<ShowtimeListItem[]> {
     const now = this.clock.now();
     const day = date ?? this.pricing.cinemaDay(now).date;
     // `date` is a day on the cinema's calendar: [00:00, 24:00) there, converted to UTC.
@@ -78,6 +90,7 @@ export class ScheduleService {
     // AVAILABLE, or HELD with an expired hold.
     const rows = await this.prisma.$queryRaw<ListRow[]>`
       SELECT s.id, s.starts_at, s.ends_at, r.id AS room_id, r.name AS room_name,
+             c.id AS cinema_id, c.code AS cinema_code, c.name AS cinema_name,
              (count(ss.seat_id) FILTER (
                WHERE seat.is_active
                  AND (ss.status = 'AVAILABLE'
@@ -86,6 +99,7 @@ export class ScheduleService {
              (count(ss.seat_id) FILTER (WHERE seat.is_active))::int AS total_seats
       FROM showtimes s
       JOIN rooms r ON r.id = s.room_id
+      JOIN cinemas c ON c.id = r.cinema_id AND c.status = 'ACTIVE'
       LEFT JOIN showtime_seats ss ON ss.showtime_id = s.id
       LEFT JOIN seats seat ON seat.id = ss.seat_id
       WHERE s.movie_id = ${movieId}::uuid
@@ -93,12 +107,14 @@ export class ScheduleService {
         AND s.starts_at > ${now}::timestamptz
         AND s.starts_at >= ${from}::timestamptz
         AND s.starts_at < ${to}::timestamptz
-      GROUP BY s.id, r.id
-      ORDER BY s.starts_at, r.name`;
+        AND (${cinemaId ?? null}::uuid IS NULL OR r.cinema_id = ${cinemaId ?? null}::uuid)
+      GROUP BY s.id, r.id, c.id
+      ORDER BY s.starts_at, c.name, r.name`;
     return rows.map((row) => ({
       id: row.id,
       startsAt: row.starts_at.toISOString(),
       endsAt: row.ends_at.toISOString(),
+      cinema: { id: row.cinema_id, code: row.cinema_code, name: row.cinema_name },
       room: { id: row.room_id, name: row.room_name },
       availableSeats: row.available_seats,
       totalSeats: row.total_seats,
@@ -109,9 +125,14 @@ export class ScheduleService {
    * Cinema-calendar days that have at least one upcoming SCHEDULED showtime of the movie, so the
    * movie page can point to the nearest day with showtimes when the chosen one has none.
    */
-  async datesForMovie(movieId: string): Promise<ShowtimeDates> {
+  async datesForMovie(movieId: string, cinemaId?: string): Promise<ShowtimeDates> {
     const showtimes = await this.prisma.showtime.findMany({
-      where: { movieId, status: ShowtimeStatus.SCHEDULED, startsAt: { gt: this.clock.now() } },
+      where: {
+        movieId,
+        status: ShowtimeStatus.SCHEDULED,
+        startsAt: { gt: this.clock.now() },
+        room: { cinemaId, cinema: { status: CinemaStatus.ACTIVE } },
+      },
       select: { startsAt: true },
       orderBy: { startsAt: 'asc' },
     });
@@ -137,6 +158,8 @@ export class ScheduleService {
              m.id AS movie_id, m.title AS movie_title, m.slug AS movie_slug,
              m.duration AS movie_duration, m.age_rating::text AS movie_age_rating,
              r.id AS room_id, r.name AS room_name, r.rows AS room_rows, r.cols AS room_cols,
+             c.id AS cinema_id, c.code AS cinema_code, c.name AS cinema_name,
+             c.address AS cinema_address,
              seat.id AS seat_id, seat.row AS seat_row, seat.number AS seat_number,
              -- The showtime's own copy of the layout (UC-A02); a seat it does not sell (no row)
              -- shows the room's current type and is unavailable.
@@ -148,6 +171,7 @@ export class ScheduleService {
       FROM showtimes s
       JOIN movies m ON m.id = s.movie_id
       JOIN rooms r ON r.id = s.room_id
+      JOIN cinemas c ON c.id = r.cinema_id
       LEFT JOIN seats seat ON seat.room_id = r.id
       LEFT JOIN showtime_seats ss ON ss.showtime_id = s.id AND ss.seat_id = seat.id
       WHERE s.id = ${id}::uuid
@@ -174,6 +198,12 @@ export class ScheduleService {
           slug: head.movie_slug,
           duration: head.movie_duration,
           ageRating: head.movie_age_rating,
+        },
+        cinema: {
+          id: head.cinema_id,
+          code: head.cinema_code,
+          name: head.cinema_name,
+          address: head.cinema_address,
         },
         room: {
           id: head.room_id,

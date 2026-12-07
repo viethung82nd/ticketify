@@ -49,7 +49,7 @@ export class AdminShowtimesController {
     description: 'Showtimes (any status) starting that day in the cinema time zone, by start',
   })
   list(@Query() query: AdminShowtimesQueryDto): Promise<AdminShowtime[]> {
-    return this.showtimes.listByDate(query.date);
+    return this.showtimes.listByDate(query.date, query.cinemaId);
   }
 
   @Get('preview')

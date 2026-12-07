@@ -29,7 +29,13 @@ const VIEW_INCLUDE = {
       startsAt: true,
       endsAt: true,
       movie: { select: { id: true, title: true, slug: true } },
-      room: { select: { id: true, name: true } },
+      room: {
+        select: {
+          id: true,
+          name: true,
+          cinema: { select: { id: true, code: true, name: true, address: true } },
+        },
+      },
     },
   },
   seats: {
@@ -151,7 +157,8 @@ export class BookingViews {
         startsAt: showtime.startsAt.toISOString(),
         endsAt: showtime.endsAt.toISOString(),
       },
-      room: showtime.room,
+      cinema: showtime.room.cinema,
+      room: { id: showtime.room.id, name: showtime.room.name },
       status: booking.status,
       expiresAt: booking.expiresAt.toISOString(),
       holdUntil: booking.holdUntil.toISOString(),

@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ADMIN_REPORT_LIMITS, BookingStatus, PaymentStatus } from '@ticketify/shared';
 import { Transform } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { blankToUndefined } from '../../../common/dto/transforms';
 import { IsIsoDate } from '../../../common/dto/validators';
 
@@ -47,6 +47,11 @@ export class AdminBookingsQueryDto {
   @IsOptional()
   @IsIsoDate()
   to?: string;
+
+  @ApiPropertyOptional({ description: 'Only bookings at this cinema' })
+  @IsOptional()
+  @IsUUID('all')
+  cinemaId?: string;
 
   @ApiPropertyOptional({ minimum: 1, default: 1 })
   @IsOptional()
