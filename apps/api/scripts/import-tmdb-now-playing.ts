@@ -12,39 +12,13 @@
  * This product uses the TMDB API but is not endorsed or certified by TMDB.
  */
 import { join } from 'node:path';
-import { cinemaDateOf, TMDB_IMPORT_LIMITS } from '@ticketify/shared';
+import { TMDB_IMPORT_LIMITS } from '@ticketify/shared';
 import { config as loadEnv } from 'dotenv';
-import type { AppConfig } from '../src/config/app-config.service';
-import { type Env, validateEnv } from '../src/config/env.schema';
-import { SystemClock } from '../src/infra/clock/system-clock';
-import { PrismaService } from '../src/infra/prisma/prisma.service';
-import { S3ObjectStorage } from '../src/infra/storage/s3-object-storage';
-import { TmdbClient, TmdbError } from '../src/modules/movies/tmdb/tmdb-client';
-import { TmdbImportService } from '../src/modules/movies/tmdb/tmdb-import.service';
+import { validateEnv } from '../src/config/env.schema';
+import { TmdbError } from '../src/modules/movies/tmdb/tmdb-client';
+import { buildTmdbImport } from './tmdb-standalone';
 
 loadEnv({ path: join(__dirname, '..', '..', '..', '.env'), quiet: true });
-
-/**
- * The API's own config, Prisma client and object storage, built by hand: tsx does not emit the
- * decorator metadata Nest's injector needs, so this script wires the same classes directly.
- */
-function build(env: Env) {
-  const config = { get: <K extends keyof Env>(key: K) => env[key] } as AppConfig;
-  const clock = new SystemClock();
-  const prisma = new PrismaService(config);
-  const storage = new S3ObjectStorage(config, clock);
-  const service = new TmdbImportService(
-    prisma,
-    storage,
-    new TmdbClient({ token: env.TMDB_READ_ACCESS_TOKEN, baseUrl: env.TMDB_BASE_URL }),
-    () => cinemaDateOf(clock.now(), env.CINEMA_TZ),
-  );
-  const close = async () => {
-    storage.onModuleDestroy();
-    await prisma.$disconnect();
-  };
-  return { service, close };
-}
 
 function parseArgs(argv: string[]): { dryRun: boolean; limit: number; page: number } {
   const value = (name: string) =>
@@ -66,7 +40,7 @@ function parseArgs(argv: string[]): { dryRun: boolean; limit: number; page: numb
 
 async function main(): Promise<number> {
   const args = parseArgs(process.argv.slice(2));
-  const { service, close } = build(validateEnv(process.env));
+  const { service, close } = buildTmdbImport(validateEnv(process.env));
   try {
     if (!service.configured) {
       console.error(

@@ -2,7 +2,6 @@ import { addDays, cinemaDateOf, cinemaInstantOf } from '@ticketify/shared';
 import type { PrismaClient } from '../../src/generated/prisma/client';
 import { CinemaCalendar, classifyDay } from '../../src/modules/pricing/cinema-calendar';
 import { showtimeEndsAt } from '../../src/modules/showtimes/showtime-rules';
-import type { SeedMovie } from './data';
 
 /** The seed keeps this many days of showtimes ahead, starting today (cinema wall clock). */
 export const SHOWTIME_DAYS = 7;
@@ -21,7 +20,13 @@ export interface PlannedShowtime {
   endsAt: Date;
 }
 
-type PlanMovie = Pick<SeedMovie, 'slug' | 'duration' | 'releaseDate' | 'status'>;
+/** `releaseDate` is a cinema day (YYYY-MM-DD). */
+export interface PlanMovie {
+  slug: string;
+  duration: number;
+  releaseDate: string;
+  status: 'COMING_SOON' | 'NOW_SHOWING' | 'ENDED';
+}
 
 const hhmm = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
@@ -78,7 +83,7 @@ export async function seedShowtimes(
     timeZone: string;
     cleanupMinutes: number;
     rooms: string[];
-    movies: SeedMovie[];
+    movies: PlanMovie[];
   },
 ): Promise<string> {
   const calendar = new CinemaCalendar(options.timeZone);

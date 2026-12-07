@@ -1,24 +1,29 @@
 /**
  * Development seed. Idempotent: every write is an upsert keyed on a natural unique key,
  * so it can run any number of times.  Run: pnpm db:seed
+ *
+ * Movies are real ones from TMDB "now playing", imported only when TMDB_READ_ACCESS_TOKEN is
+ * set; without it the seed creates no movie and no showtime.
  */
 import { hash } from '@node-rs/argon2';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { cinemaDateOf, TMDB_IMPORT_LIMITS } from '@ticketify/shared';
 import { config as loadEnv } from 'dotenv';
+import { buildTmdbImport } from '../scripts/tmdb-standalone';
+import { validateEnv } from '../src/config/env.schema';
 import { PrismaClient } from '../src/generated/prisma/client';
 import { DayType, SeatType } from '../src/generated/prisma/enums';
+import { TmdbError } from '../src/modules/movies/tmdb/tmdb-client';
 import {
   buildRoomLayout,
-  GENRES,
-  MOVIES,
   CINEMAS,
+  GENRES,
   ROOMS,
   SEAT_PRICES,
   type SeedRoom,
   USERS,
 } from './seed/data';
-import { loadSeedEnv, type SeedEnv, seedStorageOf } from './seed/env';
-import { seedMovieImages } from './seed/images';
+import { loadSeedEnv, type SeedEnv } from './seed/env';
 import { seedShowtimes } from './seed/showtimes';
 
 loadEnv({ path: ['.env', '../../.env'], quiet: true });
@@ -111,32 +116,52 @@ async function seedRoom(prisma: PrismaClient, spec: SeedRoom, cinemaId: string):
   );
 }
 
-async function seedCatalog(prisma: PrismaClient): Promise<void> {
-  const genreIds = new Map<string, string>();
+async function seedGenres(prisma: PrismaClient): Promise<void> {
   for (const genre of GENRES) {
-    const row = await prisma.genre.upsert({
+    await prisma.genre.upsert({
       where: { slug: genre.slug },
       update: { name: genre.name },
       create: genre,
     });
-    genreIds.set(genre.slug, row.id);
   }
+}
 
-  // `art` only drives scripts/render-seed-images.ts; images are uploaded by seedMovieImages.
-  for (const { genres, releaseDate, art: _art, originalTitle, ...movie } of MOVIES) {
-    const links = genres.map((slug) => ({ genreId: genreIds.get(slug)! }));
-    const data = {
-      ...movie,
-      originalTitle: originalTitle ?? null,
-      releaseDate: new Date(releaseDate),
-    };
-    await prisma.movie.upsert({
-      where: { slug: movie.slug },
-      // Replace genre links so the movie always matches the seed definition.
-      update: { ...data, genres: { deleteMany: {}, create: links } },
-      create: { ...data, genres: { create: links } },
-    });
+/**
+ * TMDB "now playing" (region VN) through the API's own import, which needs the API's full
+ * configuration (database, object storage for the posters). A TMDB failure is reported, not
+ * fatal: users, rooms and prices are still seeded.
+ */
+async function importTmdbMovies(): Promise<string> {
+  if (!process.env.TMDB_READ_ACCESS_TOKEN?.trim()) {
+    return 'no TMDB_READ_ACCESS_TOKEN: no movies imported';
   }
+  const { service, close } = buildTmdbImport(validateEnv(process.env));
+  try {
+    const report = await service.importNowPlaying({
+      dryRun: false,
+      limit: TMDB_IMPORT_LIMITS.limitMax,
+      page: 1,
+    });
+    return (
+      `TMDB: ${report.created} movies created, ${report.updated} updated, ` +
+      `${report.failed.length} failed`
+    );
+  } catch (error) {
+    if (error instanceof TmdbError) return `TMDB import stopped: ${error.message}`;
+    throw error;
+  } finally {
+    await close();
+  }
+}
+
+/** The imported movies still on show or coming: the ones the week of showtimes is made of. */
+async function plannedMovies(prisma: PrismaClient) {
+  const movies = await prisma.movie.findMany({
+    where: { tmdbId: { not: null }, status: { not: 'ENDED' } },
+    select: { slug: true, duration: true, releaseDate: true, status: true },
+  });
+  // A release date is stored as midnight UTC of its day.
+  return movies.map((movie) => ({ ...movie, releaseDate: cinemaDateOf(movie.releaseDate, 'UTC') }));
 }
 
 async function main(): Promise<void> {
@@ -149,8 +174,8 @@ async function main(): Promise<void> {
     await seedPrices(prisma);
     await seedRooms(prisma, await seedCinemas(prisma));
     await seedStaffScopes(prisma);
-    await seedCatalog(prisma);
-    const images = await seedMovieImages(prisma, seedStorageOf(env));
+    await seedGenres(prisma);
+    const imported = await importTmdbMovies();
     const showtimes = await seedShowtimes(prisma, {
       // A standalone script has no ClockService: the plan starts from the real now.
       // eslint-disable-next-line no-restricted-syntax
@@ -158,7 +183,7 @@ async function main(): Promise<void> {
       timeZone: env.CINEMA_TZ,
       cleanupMinutes: env.SHOWTIME_CLEANUP_MINUTES,
       rooms: ROOMS.map((room) => room.name),
-      movies: MOVIES,
+      movies: await plannedMovies(prisma),
     });
 
     const [users, seats, prices, movies] = await Promise.all([
@@ -169,7 +194,7 @@ async function main(): Promise<void> {
     ]);
     console.log(
       `Seed done: ${users} users, ${seats} seats, ${prices} prices, ${movies} movies; ` +
-        `${images}; ${showtimes}`,
+        `${imported}; ${showtimes}`,
     );
   } finally {
     await prisma.$disconnect();
