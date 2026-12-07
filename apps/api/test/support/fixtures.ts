@@ -27,7 +27,26 @@ export function createFixtures(prisma: PrismaClient) {
         },
       }),
 
-    room: () => prisma.room.create({ data: { name: `Room ${unique()}`, rows: 1, cols: 4 } }),
+    /** In the cinema the multi-cinema migration creates (code MAIN) unless one is given. */
+    room: (cinemaId?: string) =>
+      prisma.room.create({
+        data: {
+          name: `Room ${unique()}`,
+          rows: 1,
+          cols: 4,
+          cinema: cinemaId ? { connect: { id: cinemaId } } : { connect: { code: 'MAIN' } },
+        },
+      }),
+
+    cinema: (status: 'ACTIVE' | 'INACTIVE' = 'ACTIVE') =>
+      prisma.cinema.create({
+        data: {
+          code: `C-${unique().toUpperCase()}`,
+          name: `Cinema ${unique()}`,
+          address: '1 Test Street',
+          status,
+        },
+      }),
 
     seat: (roomId: string, number: number) =>
       prisma.seat.create({ data: { roomId, row: 'A', number } }),

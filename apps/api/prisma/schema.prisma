@@ -92,6 +92,14 @@ enum SalesChannel {
   @@map("sales_channel")
 }
 
+/// Whether customers can book at a cinema (docs/MULTI_CINEMA.md).
+enum CinemaStatus {
+  ACTIVE
+  INACTIVE
+
+  @@map("cinema_status")
+}
+
 enum ShowtimeStatus {
   SCHEDULED
   CANCELLED
@@ -236,6 +244,8 @@ model User {
   reviews Review[]
 
   roomScopes StaffRoomScope[]
+
+  cinemaAssignments CinemaManager[]
 
   seatIncidentsOpened   SeatIncident[]    @relation("SeatIncidentOpenedBy")
   seatIncidentsResolved SeatIncident[]    @relation("SeatIncidentResolvedBy")
@@ -385,21 +395,65 @@ model MovieGenre {
   @@map("movie_genres")
 }
 
+/// A cinema location (docs/MULTI_CINEMA.md). Movies, prices, combos and vouchers are shared by
+/// every cinema; rooms (and through them showtimes and bookings) belong to exactly one.
+model Cinema {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  /// Short code, upper-case A–Z, 0–9 and '-', 2–20 characters (CHECK cinemas_code_check).
+  code      String       @unique
+  name      String
+  address   String
+  phone     String?
+  email     String?
+  /// INACTIVE: hidden from customers and no new holds; bookings already made are unaffected.
+  status    CinemaStatus @default(INACTIVE)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  rooms    Room[]
+  managers CinemaManager[]
+
+  @@map("cinemas")
+}
+
+/// One CINEMA_MANAGER put in charge of one cinema. Active while unassigned_at is NULL; replacing or
+/// removing a manager closes the row, so the history stays. Partial unique index
+/// cinema_managers_one_active (raw SQL): at most one active manager per cinema.
+model CinemaManager {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  cinemaId     String    @map("cinema_id") @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  assignedAt   DateTime  @default(now()) @map("assigned_at") @db.Timestamptz(3)
+  unassignedAt DateTime? @map("unassigned_at") @db.Timestamptz(3)
+
+  cinema Cinema @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([cinemaId, assignedAt])
+  @@index([userId])
+  @@map("cinema_managers")
+}
+
 model Room {
   id        String     @id @default(uuid(7)) @db.Uuid
-  name      String     @unique
+  /// Never changes: trigger rooms_cinema_fixed refuses to move a room that has showtimes.
+  cinemaId  String     @map("cinema_id") @db.Uuid
+  name      String
   rows      Int
   cols      Int
   format    RoomFormat @default(F2D)
   createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  cinema    Cinema     @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
   seats     Seat[]
   showtimes Showtime[]
 
   staffScopes   StaffRoomScope[]
   seatIncidents SeatIncident[]
 
+  /// Room names are unique within a cinema.
+  @@unique([cinemaId, name])
   @@map("rooms")
 }
 
@@ -994,7 +1048,8 @@ model ReconciliationLine {
   @@map("reconciliation_lines")
 }
 
-/// Rooms a scoped staff member may act on (UC-A08, D1: one cinema, scope = rooms).
+/// Rooms a POS_STAFF or TICKET_CHECKER may act on (UC-A08). A CINEMA_MANAGER's scope is the rooms of
+/// the cinemas they manage (cinema_managers), not this table.
 model StaffRoomScope {
   userId    String   @map("user_id") @db.Uuid
   roomId    String   @map("room_id") @db.Uuid

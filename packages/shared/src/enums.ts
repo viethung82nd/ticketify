@@ -10,7 +10,8 @@ type ValueOf<T> = T[keyof T];
 
 /**
  * STAFF is the ticket checker from before the extended roles (UC-A08) and keeps the rights of
- * TICKET_CHECKER. CINEMA_MANAGER, POS_STAFF and TICKET_CHECKER act only on the rooms in their scope.
+ * TICKET_CHECKER. POS_STAFF and TICKET_CHECKER act only on the rooms in their scope, a CINEMA_MANAGER
+ * only on the cinemas they manage (docs/MULTI_CINEMA.md).
  */
 export const Role = {
   USER: 'USER',
@@ -55,6 +56,10 @@ export type RoomFormat = ValueOf<typeof RoomFormat>;
 /** Where a booking was sold (decision D4); everything before 12/2026 is WEB. */
 export const SalesChannel = { WEB: 'WEB', POS: 'POS', KIOSK: 'KIOSK' } as const;
 export type SalesChannel = ValueOf<typeof SalesChannel>;
+
+/** Whether customers can book at a cinema (docs/MULTI_CINEMA.md). */
+export const CinemaStatus = { ACTIVE: 'ACTIVE', INACTIVE: 'INACTIVE' } as const;
+export type CinemaStatus = ValueOf<typeof CinemaStatus>;
 
 export const ShowtimeStatus = { SCHEDULED: 'SCHEDULED', CANCELLED: 'CANCELLED' } as const;
 export type ShowtimeStatus = ValueOf<typeof ShowtimeStatus>;
