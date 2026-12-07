@@ -38,10 +38,18 @@ export async function createScene(request: APIRequestContext): Promise<Scene> {
   const movie = movies.items[0];
   expect(movie, 'the seed has at least one movie').toBeDefined();
 
+  // The seed has two cinemas, so the room must say which one: the seed's MAIN.
+  const cinemas = (await (await request.get(`${API_URL}/cinemas`)).json()) as {
+    id: string;
+    code: string;
+  }[];
+  const cinema = cinemas.find((c) => c.code === 'MAIN');
+  expect(cinema, 'the seed has the MAIN cinema, ACTIVE').toBeDefined();
+
   const tag = randomUUID().slice(0, 8);
   const roomRes = await request.post(`${API_URL}/admin/rooms`, {
     headers,
-    data: { name: `Phòng E2E ${tag}`, rows: 4, cols: 6 },
+    data: { name: `Phòng E2E ${tag}`, rows: 4, cols: 6, cinemaId: cinema!.id },
   });
   expect(roomRes.status()).toBe(201);
   const room = (await roomRes.json()) as Scene['room'];

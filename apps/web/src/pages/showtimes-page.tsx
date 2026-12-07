@@ -6,6 +6,8 @@ import { EmptyState, ErrorState } from '@/components/catalog/query-states';
 import { Select } from '@/components/ui/select';
 import { useMovies } from '@/features/catalog/use-catalog';
 import { groupByRoom } from '@/features/showtimes/group-by-room';
+import { useCinemas } from '@/features/cinemas/cinemas-api';
+import { roomLabel } from '@/features/showtimes/group-by-room';
 import { listMovieShowtimes, showtimeKeys } from '@/features/showtimes/showtimes-api';
 import { cinemaToday, longDayLabel, nextDays } from '@/lib/cinema-time';
 import { usePageTitle } from '@/lib/page-title';
@@ -85,8 +87,8 @@ function MovieDay({
 }
 
 /**
- * "Lịch chiếu": every now-showing movie's showtimes on one day, filtered by day, movie and room
- * (all three in the URL, so a filtered view can be shared).
+ * "Lịch chiếu": every now-showing movie's showtimes on one day, filtered by day, movie, cinema
+ * and room (all in the URL, so a filtered view can be shared).
  */
 export function ShowtimesPage() {
   usePageTitle('Lịch chiếu');
@@ -95,6 +97,11 @@ export function ShowtimesPage() {
   const days = nextDays(today, DAYS);
   const date = days.includes(params.get('date') ?? '') ? params.get('date')! : today;
   const movieFilter = params.get('movie') ?? '';
+  const cinemas = useCinemas();
+  // An unknown (or no longer ACTIVE) cinema in the URL falls back to every cinema.
+  const cinemaFilter = cinemas.data?.some((c) => c.id === params.get('cinema'))
+    ? params.get('cinema')!
+    : '';
   const roomFilter = params.get('room') ?? '';
 
   const setFilter = (key: string, value: string) =>
@@ -119,8 +126,8 @@ export function ShowtimesPage() {
   // GET /showtimes?date= across movies if the list of films grows large.
   const dayQueries = useQueries({
     queries: shown.map((movie) => ({
-      queryKey: showtimeKeys.movieDay(movie.id, date),
-      queryFn: () => listMovieShowtimes(movie.id, date),
+      queryKey: showtimeKeys.movieDay(movie.id, date, cinemaFilter),
+      queryFn: () => listMovieShowtimes(movie.id, date, cinemaFilter),
     })),
   });
 
@@ -128,13 +135,13 @@ export function ShowtimesPage() {
     .map((movie, i) => ({
       movie,
       showtimes: (dayQueries[i]?.data ?? []).filter(
-        (s) => !roomFilter || s.room.name === roomFilter,
+        (s) => !roomFilter || roomLabel(s) === roomFilter,
       ),
     }))
     .filter((row) => row.showtimes.length > 0);
-  const rooms = [
-    ...new Set(dayQueries.flatMap((q) => (q.data ?? []).map((s) => s.room.name))),
-  ].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
+  const rooms = [...new Set(dayQueries.flatMap((q) => (q.data ?? []).map(roomLabel)))].sort(
+    (a, b) => a.localeCompare(b, 'vi', { numeric: true }),
+  );
 
   const pending = movies.isPending || dayQueries.some((q) => q.isPending);
   const error = movies.error ?? dayQueries.find((q) => q.error)?.error;
@@ -178,7 +185,7 @@ export function ShowtimesPage() {
           Lịch chiếu
         </h1>
         <p className="text-base text-muted-foreground">
-          Chọn ngày, phim và phòng; bấm vào giờ chiếu để chọn ghế.
+          Chọn ngày, phim, rạp và phòng; bấm vào giờ chiếu để chọn ghế.
         </p>
       </header>
 
@@ -186,7 +193,7 @@ export function ShowtimesPage() {
         role="search"
         aria-label="Lọc lịch chiếu"
         onSubmit={(e) => e.preventDefault()}
-        className="grid gap-4 rounded-3xl bg-surface p-5 shadow-card sm:grid-cols-3"
+        className="grid gap-4 rounded-3xl bg-surface p-5 shadow-card sm:grid-cols-2 lg:grid-cols-4"
       >
         <Filter
           id="loc-ngay"
@@ -211,8 +218,19 @@ export function ShowtimesPage() {
           ]}
         />
         <Filter
-          id="loc-phong"
+          id="loc-rap"
           step={3}
+          label="Rạp"
+          value={cinemaFilter}
+          onChange={(value) => setFilter('cinema', value)}
+          options={[
+            { value: '', label: 'Tất cả rạp' },
+            ...(cinemas.data ?? []).map((c) => ({ value: c.id, label: c.name })),
+          ]}
+        />
+        <Filter
+          id="loc-phong"
+          step={4}
           label="Phòng"
           value={roomFilter}
           onChange={(value) => setFilter('room', value)}

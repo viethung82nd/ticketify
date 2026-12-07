@@ -40,7 +40,7 @@ export function TicketPrintSheet({ data }: { data: TicketPrint }) {
               {booking.movie.title}
             </p>
             <p>
-              {stamp(booking.showtime.startsAt)} · {booking.room.name}
+              {stamp(booking.showtime.startsAt)} · {booking.cinema.name}, {booking.room.name}
             </p>
             <p style={{ fontSize: '22pt', fontWeight: 700, margin: '2mm 0' }}>{ticket.seatLabel}</p>
             {seat && (
