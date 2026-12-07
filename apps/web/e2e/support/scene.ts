@@ -22,21 +22,15 @@ const tomorrowInVietnam = (): string =>
   new Date(Date.now() + (7 + 24) * 3_600_000).toISOString().slice(0, 10);
 
 /**
- * Everything the flow needs, made through the API as an admin would: a fresh 4 × 6 room (so a
- * rerun never meets an earlier run's showtime), one showtime in it tomorrow evening, and a new
- * customer account. The movie is the first one the catalogue lists.
+ * Everything the flow needs, made through the API as an admin would: a new movie (the seed has
+ * movies only when it can reach TMDB, and CI cannot), a fresh 4 × 6 room (so a rerun never meets
+ * an earlier run's showtime), one showtime in it tomorrow evening, and a new customer account.
  */
 export async function createScene(request: APIRequestContext): Promise<Scene> {
   const login = await request.post(`${API_URL}/auth/login`, { data: ADMIN });
   expect(login.status(), 'admin login (E2E_ADMIN_PASSWORD = the seed password)').toBe(200);
   const { accessToken } = (await login.json()) as { accessToken: string };
   const headers = { Authorization: `Bearer ${accessToken}` };
-
-  const movies = (await (await request.get(`${API_URL}/movies`)).json()) as {
-    items: Scene['movie'][];
-  };
-  const movie = movies.items[0];
-  expect(movie, 'the seed has at least one movie').toBeDefined();
 
   // The seed has two cinemas, so the room must say which one: the seed's MAIN.
   const cinemas = (await (await request.get(`${API_URL}/cinemas`)).json()) as {
@@ -47,6 +41,20 @@ export async function createScene(request: APIRequestContext): Promise<Scene> {
   expect(cinema, 'the seed has the MAIN cinema, ACTIVE').toBeDefined();
 
   const tag = randomUUID().slice(0, 8);
+  const movieRes = await request.post(`${API_URL}/admin/movies`, {
+    headers,
+    data: {
+      title: `Phim E2E ${tag}`,
+      duration: 100,
+      ageRating: 'P',
+      status: 'NOW_SHOWING',
+      releaseDate: '2026-01-01',
+      genreIds: [],
+    },
+  });
+  expect(movieRes.status()).toBe(201);
+  const movie = (await movieRes.json()) as Scene['movie'];
+
   const roomRes = await request.post(`${API_URL}/admin/rooms`, {
     headers,
     data: { name: `Phòng E2E ${tag}`, rows: 4, cols: 6, cinemaId: cinema!.id },
@@ -57,7 +65,7 @@ export async function createScene(request: APIRequestContext): Promise<Scene> {
   const date = tomorrowInVietnam();
   const showtimeRes = await request.post(`${API_URL}/admin/showtimes`, {
     headers,
-    data: { movieId: movie!.id, roomId: room.id, startsAt: `${date}T19:30:00+07:00` },
+    data: { movieId: movie.id, roomId: room.id, startsAt: `${date}T19:30:00+07:00` },
   });
   expect(showtimeRes.status()).toBe(201);
   const showtime = (await showtimeRes.json()) as Scene['showtime'];
@@ -70,5 +78,5 @@ export async function createScene(request: APIRequestContext): Promise<Scene> {
   const register = await request.post(`${API_URL}/auth/register`, { data: user });
   expect(register.status()).toBe(201);
 
-  return { movie: movie!, room, showtime, date, user };
+  return { movie, room, showtime, date, user };
 }

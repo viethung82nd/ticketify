@@ -1,6 +1,16 @@
 import { cinemaDateOf, cinemaTimeOf } from '@ticketify/shared';
-import { buildRoomLayout, MOVIES, ROOMS } from './data';
-import { planShowtimes } from './showtimes';
+import { buildRoomLayout, ROOMS } from './data';
+import { type PlanMovie, planShowtimes } from './showtimes';
+
+/** Every case the planner meets: on show, released mid-week, ended, released after the week. */
+const MOVIES: PlanMovie[] = [
+  { slug: 'dang-chieu', duration: 112, releaseDate: '2026-10-10', status: 'NOW_SHOWING' },
+  { slug: 'dai', duration: 168, releaseDate: '2026-11-20', status: 'NOW_SHOWING' },
+  { slug: 'ngan', duration: 85, releaseDate: '2026-11-28', status: 'NOW_SHOWING' },
+  { slug: 'giua-tuan', duration: 101, releaseDate: '2026-12-04', status: 'COMING_SOON' },
+  { slug: 'da-ket-thuc', duration: 95, releaseDate: '2026-08-01', status: 'ENDED' },
+  { slug: 'sau-tuan', duration: 120, releaseDate: '2026-12-20', status: 'COMING_SOON' },
+];
 
 const TZ = 'Asia/Ho_Chi_Minh';
 const ROOM_NAMES = ROOMS.map((room) => room.name);
