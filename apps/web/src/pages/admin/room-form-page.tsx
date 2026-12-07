@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  CinemaErrorCode,
   type CreateRoomRequest,
   createRoomRequestSchema,
   ROOM_LIMITS,
@@ -18,6 +19,8 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { FormAlert } from '@/features/auth/auth-card';
 import { catalogErrorMessage, errorCodeOf, errorFieldsOf } from '@/features/catalog/catalog-errors';
+import { useWorkspace } from '@/features/cinemas/workspace';
+import { useAdminCinemas } from '@/features/cinemas/cinemas-api';
 import { createRoom } from '@/features/rooms/rooms-api';
 import { roomKeys } from '@/features/rooms/use-rooms';
 import { ROOM_FORMAT_LABELS } from '@/features/rooms/room-format';
@@ -28,6 +31,7 @@ const isFormField = (field: string): field is FieldPath<CreateRoomRequest> =>
 
 /** Messages for fields the API refused with 400 (same limits as the zod schema). */
 const FIELD_MESSAGES: Record<FieldPath<CreateRoomRequest>, string> = {
+  cinemaId: 'Vui lòng chọn rạp',
   name: `Tên phòng từ 1 đến ${ROOM_LIMITS.nameMax} ký tự`,
   format: 'Định dạng phòng không hợp lệ',
   rows: `Số hàng từ ${ROOM_LIMITS.rowsMin} đến ${ROOM_LIMITS.rowsMax}`,
@@ -36,6 +40,9 @@ const FIELD_MESSAGES: Record<FieldPath<CreateRoomRequest>, string> = {
 
 export function NewRoomPage() {
   const navigate = useNavigate();
+  const { api, pages, cinemaId } = useWorkspace();
+  // The platform admin picks the cinema; a manager's cinema comes from the page address.
+  const cinemas = useAdminCinemas(!cinemaId);
   const queryClient = useQueryClient();
   const [formError, setFormError] = useState<string | null>(null);
   const {
@@ -54,10 +61,14 @@ export function NewRoomPage() {
   const onSubmit = async (values: CreateRoomRequest) => {
     setFormError(null);
     try {
-      const room = await createRoom(values);
+      const room = await createRoom(api, values);
       await queryClient.invalidateQueries({ queryKey: roomKeys.all });
-      await navigate(`/admin/rooms/${room.id}`);
+      await navigate(`${pages}/rooms/${room.id}`);
     } catch (error) {
+      if (errorCodeOf(error) === CinemaErrorCode.CINEMA_REQUIRED) {
+        setError('cinemaId', { message: FIELD_MESSAGES.cinemaId });
+        return;
+      }
       if (errorCodeOf(error) === RoomErrorCode.ROOM_NAME_TAKEN) {
         setError('name', { message: catalogErrorMessage(error) });
         return;
@@ -79,6 +90,18 @@ export function NewRoomPage() {
         className="max-w-xl space-y-5 rounded-2xl border border-line/10 bg-surface p-6"
       >
         <FormAlert message={formError} />
+        {!cinemaId && (
+          <FormField label="Rạp" error={errors.cinemaId}>
+            <Select {...register('cinemaId', { setValueAs: (v: string) => v || undefined })}>
+              <option value="">— Chọn rạp —</option>
+              {(cinemas.data ?? []).map((cinema) => (
+                <option key={cinema.id} value={cinema.id}>
+                  {cinema.name} ({cinema.code})
+                </option>
+              ))}
+            </Select>
+          </FormField>
+        )}
         <FormField label="Tên phòng" error={errors.name}>
           <Input
             placeholder="Ví dụ: Phòng 2"
@@ -140,7 +163,7 @@ export function NewRoomPage() {
             Tạo phòng
           </Button>
           <Button asChild variant="outline" className="h-11 rounded-xl px-5">
-            <Link to="/admin/rooms">Hủy</Link>
+            <Link to={`${pages}/rooms`}>Hủy</Link>
           </Button>
         </div>
       </form>

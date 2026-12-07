@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { TableScroll } from '@/components/ui/table-scroll';
 import { FormAlert } from '@/features/auth/auth-card';
 import { catalogErrorMessage } from '@/features/catalog/catalog-errors';
+import { useWorkspace } from '@/features/cinemas/workspace';
 import { deleteRoom } from '@/features/rooms/rooms-api';
 import { roomKeys, useRooms } from '@/features/rooms/use-rooms';
 
@@ -27,8 +28,9 @@ function DeleteRoomDialog({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const { api } = useWorkspace();
   const mutation = useMutation({
-    mutationFn: (id: string) => deleteRoom(id),
+    mutationFn: (id: string) => deleteRoom(api, id),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: roomKeys.all });
       onClose();
@@ -73,7 +75,8 @@ function DeleteRoomDialog({
 }
 
 export function AdminRoomsPage() {
-  const { data, isPending, error, refetch } = useRooms();
+  const { api, pages, cinemaId } = useWorkspace();
+  const { data, isPending, error, refetch } = useRooms(api);
   const [toDelete, setToDelete] = useState<AdminRoomSummary | null>(null);
 
   return (
@@ -82,7 +85,7 @@ export function AdminRoomsPage() {
       description="Sơ đồ ghế của từng phòng. Mở một phòng để sửa loại ghế, ghế đôi và ghế tắt."
       actions={
         <Button asChild className="h-10 rounded-xl px-4 font-semibold">
-          <Link to="/admin/rooms/new">
+          <Link to={`${pages}/rooms/new`}>
             <Plus aria-hidden />
             Thêm phòng
           </Link>
@@ -99,7 +102,7 @@ export function AdminRoomsPage() {
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : data.length === 0 ? (
         <EmptyState title="Chưa có phòng nào">
-          <Link to="/admin/rooms/new" className="font-semibold text-brand hover:underline">
+          <Link to={`${pages}/rooms/new`} className="font-semibold text-brand hover:underline">
             Thêm phòng đầu tiên
           </Link>
         </EmptyState>
@@ -109,6 +112,11 @@ export function AdminRoomsPage() {
             <caption className="sr-only">Danh sách phòng chiếu</caption>
             <thead className="border-b border-line/10 text-xs text-muted-foreground">
               <tr>
+                {!cinemaId && (
+                  <th scope="col" className="px-4 py-3">
+                    Rạp
+                  </th>
+                )}
                 <th scope="col" className="px-4 py-3">
                   Tên phòng
                 </th>
@@ -129,6 +137,7 @@ export function AdminRoomsPage() {
             <tbody className="divide-y divide-line/5">
               {data.map((room) => (
                 <tr key={room.id} className="hover:bg-line/[0.03]">
+                  {!cinemaId && <td className="px-4 py-3">{room.cinema.name}</td>}
                   <td className="px-4 py-3 font-medium text-cream">{room.name}</td>
                   <td className="px-4 py-3 text-muted-foreground tabular-nums">
                     {room.rows} hàng × {room.cols} cột
@@ -138,7 +147,7 @@ export function AdminRoomsPage() {
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1">
                       <Button asChild variant="ghost" size="sm" className="rounded-lg">
-                        <Link to={`/admin/rooms/${room.id}`} aria-label={`Sửa ${room.name}`}>
+                        <Link to={`${pages}/rooms/${room.id}`} aria-label={`Sửa ${room.name}`}>
                           <Pencil aria-hidden />
                           Sửa
                         </Link>

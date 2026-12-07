@@ -103,7 +103,7 @@ export function AdminSalesReportPage() {
   const [downloadError, setDownloadError] = useState(false);
   const { data, isPending, error, refetch, isFetching } = useSalesReport(query);
   const movies = useAdminMovies({ pageSize: 50 });
-  const rooms = useRooms();
+  const rooms = useRooms('/admin');
 
   const apply = (event: FormEvent) => {
     event.preventDefault();
@@ -167,7 +167,7 @@ export function AdminSalesReportPage() {
             <option value="">Tất cả</option>
             {(rooms.data ?? []).map((room) => (
               <option key={room.id} value={room.id}>
-                {room.name}
+                {room.cinema.name} · {room.name}
               </option>
             ))}
           </Select>

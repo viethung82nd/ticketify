@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   BarChart3,
+  Building2,
   CalendarClock,
   DoorOpen,
   Film,
@@ -9,6 +10,7 @@ import {
   Popcorn,
   Receipt,
   ShieldAlert,
+  Store,
   Tags,
   TicketPercent,
   Users,
@@ -22,9 +24,13 @@ interface AdminNavItem {
   icon: LucideIcon;
   /** Shows the open needs-review count next to the label. */
   pendingBadge?: boolean;
+  /** Active on this exact page only, not on the pages under it. */
+  end?: boolean;
 }
 
-export const ADMIN_NAV: { label: string; items: AdminNavItem[] }[] = [
+type Nav = { label: string; items: AdminNavItem[] }[];
+
+export const ADMIN_NAV: Nav = [
   {
     label: 'Tổng quan',
     items: [
@@ -37,6 +43,7 @@ export const ADMIN_NAV: { label: string; items: AdminNavItem[] }[] = [
     items: [
       { to: '/admin/movies', label: 'Phim', icon: Film },
       { to: '/admin/genres', label: 'Thể loại', icon: Tags },
+      { to: '/admin/cinemas', label: 'Rạp', icon: Building2 },
       { to: '/admin/rooms', label: 'Phòng chiếu', icon: DoorOpen },
     ],
   },
@@ -66,11 +73,44 @@ export const ADMIN_NAV: { label: string; items: AdminNavItem[] }[] = [
   },
 ];
 
+const MANAGER_PATH = /^\/manager\/cinemas\/([^/]+)/;
+
+/** The sidebar of a cinema manager (docs/MULTI_CINEMA.md): one cinema's pages, or the picker. */
+export function managerNav(cinemaId?: string): Nav {
+  const mine = { to: '/manager', label: 'Rạp của tôi', icon: Store, end: true };
+  if (!cinemaId) return [{ label: 'Quản lý rạp', items: [mine] }];
+  const base = `/manager/cinemas/${cinemaId}`;
+  return [
+    {
+      label: 'Rạp',
+      items: [
+        { to: base, label: 'Tổng quan', icon: LayoutDashboard, end: true },
+        { to: `${base}/rooms`, label: 'Phòng chiếu', icon: DoorOpen },
+        { to: `${base}/showtimes`, label: 'Suất chiếu', icon: CalendarClock },
+        { to: `${base}/bookings`, label: 'Đơn hàng', icon: Receipt },
+      ],
+    },
+    { label: 'Quản lý rạp', items: [mine] },
+  ];
+}
+
+/** The sidebar for a page: a manager's under `/manager`, the platform admin's elsewhere. */
+export function navOf(pathname: string): Nav {
+  if (!pathname.startsWith('/manager')) return ADMIN_NAV;
+  return managerNav(MANAGER_PATH.exec(pathname)?.[1]);
+}
+
 /** The group and item of the page on screen; sub-pages (`/admin/movies/new`) count as their list. */
 export function adminSectionOf(pathname: string) {
-  for (const group of ADMIN_NAV) {
-    const item = group.items.find(({ to }) => pathname === to || pathname.startsWith(`${to}/`));
-    if (item) return { group: group.label, item };
+  let found: { group: string; item: AdminNavItem } | null = null;
+  for (const group of navOf(pathname)) {
+    for (const item of group.items) {
+      const { to } = item;
+      const matches = pathname === to || (!item.end && pathname.startsWith(`${to}/`));
+      // The longest match wins: `/manager/cinemas/x/rooms` is "Phòng chiếu", not "Tổng quan".
+      if (matches && (!found || to.length > found.item.to.length))
+        found = { group: group.label, item };
+    }
   }
-  return null;
+  return found;
 }

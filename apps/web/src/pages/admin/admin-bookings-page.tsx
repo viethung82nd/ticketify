@@ -22,6 +22,7 @@ import {
   type AdminBookingsParams,
   useAdminBookings,
 } from '@/features/admin-reports/admin-reports-api';
+import { useWorkspace } from '@/features/cinemas/workspace';
 import { cinemaDate, cinemaTime } from '@/lib/cinema-time';
 import { cn } from '@/lib/utils';
 
@@ -69,7 +70,8 @@ function paramsOf(search: URLSearchParams): AdminBookingsParams {
   };
 }
 
-function BookingRow({ booking }: { booking: AdminBooking }) {
+/** `payments`: the transactions panel, admin only (its endpoints are not under a cinema). */
+function BookingRow({ booking, payments }: { booking: AdminBooking; payments: boolean }) {
   const status = STATUS[booking.status];
   const [open, setOpen] = useState(false);
   const panelId = `payments-${booking.id}`;
@@ -89,8 +91,8 @@ function BookingRow({ booking }: { booking: AdminBooking }) {
         <td className="px-4 py-3">
           <span className="block text-cream">{booking.showtime.movieTitle}</span>
           <span className="block text-xs text-muted-foreground">
-            {at(booking.showtime.startsAt)} · {booking.showtime.roomName} ·{' '}
-            {booking.seatLabels.join(', ')}
+            {at(booking.showtime.startsAt)} · {booking.showtime.cinemaName},{' '}
+            {booking.showtime.roomName} · {booking.seatLabels.join(', ')}
           </span>
         </td>
         <td className="px-4 py-3">
@@ -115,17 +117,22 @@ function BookingRow({ booking }: { booking: AdminBooking }) {
           )}
         </td>
         <td className="px-4 py-3 text-right">
-          <Button
-            size="sm"
-            variant="ghost"
-            className="rounded-lg"
-            aria-expanded={open}
-            aria-controls={panelId}
-            onClick={() => setOpen(!open)}
-          >
-            Giao dịch
-            <ChevronDown aria-hidden className={cn('transition-transform', open && 'rotate-180')} />
-          </Button>
+          {payments && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="rounded-lg"
+              aria-expanded={open}
+              aria-controls={panelId}
+              onClick={() => setOpen(!open)}
+            >
+              Giao dịch
+              <ChevronDown
+                aria-hidden
+                className={cn('transition-transform', open && 'rotate-180')}
+              />
+            </Button>
+          )}
         </td>
       </tr>
       {open && (
@@ -143,7 +150,8 @@ function BookingRow({ booking }: { booking: AdminBooking }) {
 export function AdminBookingsPage() {
   const [search, setSearch] = useSearchParams();
   const params = paramsOf(search);
-  const { data, isPending, error, refetch, isFetching } = useAdminBookings(params);
+  const { api, cinemaId } = useWorkspace();
+  const { data, isPending, error, refetch, isFetching } = useAdminBookings(api, params);
   const [draft, setDraft] = useState({
     q: params.q ?? '',
     status: params.status ?? '',
@@ -186,7 +194,12 @@ export function AdminBookingsPage() {
   );
 
   return (
-    <AdminShell title="Đơn hàng" description="Mọi đơn đặt vé, mới nhất trước.">
+    <AdminShell
+      title="Đơn hàng"
+      description={
+        cinemaId ? 'Đơn đặt vé của rạp này, mới nhất trước.' : 'Mọi đơn đặt vé, mới nhất trước.'
+      }
+    >
       <form
         onSubmit={apply}
         role="search"
@@ -313,7 +326,7 @@ export function AdminBookingsPage() {
               </thead>
               <tbody className="divide-y divide-line/5">
                 {data.items.map((booking) => (
-                  <BookingRow key={booking.id} booking={booking} />
+                  <BookingRow key={booking.id} booking={booking} payments={!cinemaId} />
                 ))}
               </tbody>
             </table>

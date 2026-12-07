@@ -10,32 +10,42 @@ import {
 import { z } from 'zod';
 import { apiClient } from '@/lib/api-client';
 
-export async function listRooms(): Promise<AdminRoomSummary[]> {
-  const res = await apiClient.get<unknown>('/admin/rooms');
+// `api` is the workspace prefix (features/cinemas/workspace.ts): `/admin` or a manager's cinema.
+
+export async function listRooms(api: string): Promise<AdminRoomSummary[]> {
+  const res = await apiClient.get<unknown>(`${api}/rooms`);
   return z.array(adminRoomSummarySchema).parse(res.data);
 }
 
-export async function getRoom(id: string): Promise<AdminRoom> {
-  const res = await apiClient.get<unknown>(`/admin/rooms/${id}`);
+export async function getRoom(api: string, id: string): Promise<AdminRoom> {
+  const res = await apiClient.get<unknown>(`${api}/rooms/${id}`);
   return adminRoomSchema.parse(res.data);
 }
 
-export async function createRoom(body: CreateRoomRequest): Promise<AdminRoom> {
-  const res = await apiClient.post<unknown>('/admin/rooms', body);
+export async function createRoom(api: string, body: CreateRoomRequest): Promise<AdminRoom> {
+  const res = await apiClient.post<unknown>(`${api}/rooms`, body);
   return adminRoomSchema.parse(res.data);
 }
 
-export async function renameRoom(id: string, body: RenameRoomRequest): Promise<AdminRoom> {
-  const res = await apiClient.patch<unknown>(`/admin/rooms/${id}`, body);
+export async function renameRoom(
+  api: string,
+  id: string,
+  body: RenameRoomRequest,
+): Promise<AdminRoom> {
+  const res = await apiClient.patch<unknown>(`${api}/rooms/${id}`, body);
   return adminRoomSchema.parse(res.data);
 }
 
-export async function deleteRoom(id: string): Promise<void> {
-  await apiClient.delete(`/admin/rooms/${id}`);
+export async function deleteRoom(api: string, id: string): Promise<void> {
+  await apiClient.delete(`${api}/rooms/${id}`);
 }
 
 /** All-or-nothing; returns the whole new grid. */
-export async function updateSeats(id: string, body: UpdateSeatsRequest): Promise<AdminRoom> {
-  const res = await apiClient.patch<unknown>(`/admin/rooms/${id}/seats`, body);
+export async function updateSeats(
+  api: string,
+  id: string,
+  body: UpdateSeatsRequest,
+): Promise<AdminRoom> {
+  const res = await apiClient.patch<unknown>(`${api}/rooms/${id}/seats`, body);
   return adminRoomSchema.parse(res.data);
 }

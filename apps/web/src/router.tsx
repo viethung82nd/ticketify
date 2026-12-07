@@ -6,6 +6,7 @@ import { StaffHome } from '@/components/staff/staff-home';
 import { StaffLayout } from '@/components/staff/staff-layout';
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards';
 import { AdminBookingsPage } from '@/pages/admin/admin-bookings-page';
+import { AdminCinemasPage } from '@/pages/admin/admin-cinemas-page';
 import { AdminCombosPage } from '@/pages/admin/admin-combos-page';
 import { AdminDashboardPage } from '@/pages/admin/admin-dashboard-page';
 import { AdminGenresPage } from '@/pages/admin/admin-genres-page';
@@ -27,6 +28,7 @@ import { BookingDetailPage } from '@/pages/booking-detail-page';
 import { BookingPage } from '@/pages/booking-page';
 import { HomePage } from '@/pages/home-page';
 import { LoginPage } from '@/pages/login-page';
+import { ManagerCinemaPage, ManagerHomePage } from '@/pages/manager/manager-pages';
 import { MovieDetailPage } from '@/pages/movie-detail-page';
 import { ShowtimesPage } from '@/pages/showtimes-page';
 import { MoviesPage } from '@/pages/movies-page';
@@ -111,6 +113,7 @@ export const router = createBrowserRouter([
           { path: 'admin/movies/new', element: <NewMoviePage /> },
           { path: 'admin/movies/:id/edit', element: <EditMoviePage /> },
           { path: 'admin/genres', element: <AdminGenresPage /> },
+          { path: 'admin/cinemas', element: <AdminCinemasPage /> },
           { path: 'admin/rooms', element: <AdminRoomsPage /> },
           { path: 'admin/rooms/new', element: <NewRoomPage /> },
           { path: 'admin/rooms/:id', element: <RoomEditorPage /> },
@@ -124,6 +127,27 @@ export const router = createBrowserRouter([
           { path: 'admin/reconciliation', element: <AdminReconciliationPage /> },
           { path: 'admin/users', element: <AdminUsersPage /> },
           { path: 'admin/reviews', element: <AdminReviewsPage /> },
+        ],
+      },
+    ],
+  },
+  {
+    // A cinema manager's area (docs/MULTI_CINEMA.md), in the admin frame. The room, showtime and
+    // booking screens are the admin's, sending requests to /manager/cinemas/:cinemaId instead
+    // (features/cinemas/workspace.ts); the server checks the assignment on each request.
+    element: <RequireAuth roles={[Role.CINEMA_MANAGER, Role.ADMIN]} />,
+    children: [
+      {
+        element: <AdminLayout />,
+        children: [
+          { path: 'manager', element: <ManagerHomePage /> },
+          { path: 'manager/cinemas/:cinemaId', element: <ManagerCinemaPage /> },
+          { path: 'manager/cinemas/:cinemaId/rooms', element: <AdminRoomsPage /> },
+          { path: 'manager/cinemas/:cinemaId/rooms/new', element: <NewRoomPage /> },
+          { path: 'manager/cinemas/:cinemaId/rooms/:id', element: <RoomEditorPage /> },
+          { path: 'manager/cinemas/:cinemaId/showtimes', element: <AdminShowtimesPage /> },
+          { path: 'manager/cinemas/:cinemaId/showtimes/new', element: <NewShowtimePage /> },
+          { path: 'manager/cinemas/:cinemaId/bookings', element: <AdminBookingsPage /> },
         ],
       },
     ],

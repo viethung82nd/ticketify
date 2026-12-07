@@ -4,8 +4,8 @@ import { getRoom, listRooms } from './rooms-api';
 
 export const roomKeys = {
   all: ['rooms'] as const,
-  list: ['rooms', 'list'] as const,
-  detail: (id: string) => ['rooms', 'detail', id] as const,
+  list: (api: string) => ['rooms', 'list', api] as const,
+  detail: (api: string, id: string) => ['rooms', 'detail', api, id] as const,
 };
 
 const retryUnlessClientError = (failureCount: number, error: unknown): boolean => {
@@ -13,16 +13,17 @@ const retryUnlessClientError = (failureCount: number, error: unknown): boolean =
   return failureCount < 1 && !(status !== undefined && status >= 400 && status < 500);
 };
 
-export const useRooms = () => useQuery({ queryKey: roomKeys.list, queryFn: listRooms });
+export const useRooms = (api: string) =>
+  useQuery({ queryKey: roomKeys.list(api), queryFn: () => listRooms(api) });
 
 /**
  * The seat editor diffs its draft against this snapshot, so it must not change behind the
  * user's back: no refetch on focus, refreshed only after a save or an explicit reload.
  */
-export const useRoom = (id: string) =>
+export const useRoom = (api: string, id: string) =>
   useQuery({
-    queryKey: roomKeys.detail(id),
-    queryFn: () => getRoom(id),
+    queryKey: roomKeys.detail(api, id),
+    queryFn: () => getRoom(api, id),
     retry: retryUnlessClientError,
     staleTime: Infinity,
     refetchOnWindowFocus: false,

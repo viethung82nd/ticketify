@@ -22,9 +22,15 @@ export interface AdminBookingsParams {
   page: number;
 }
 
-/** `GET /admin/bookings` (ROADMAP 5.5): every booking, newest first. */
-export async function listAdminBookings(params: AdminBookingsParams): Promise<Page<AdminBooking>> {
-  const res = await apiClient.get<unknown>('/admin/bookings', { params });
+/**
+ * `GET /admin/bookings` (ROADMAP 5.5): every booking, newest first. With a manager's `api`
+ * prefix (features/cinemas/workspace.ts) the server lists that cinema's bookings only.
+ */
+export async function listAdminBookings(
+  api: string,
+  params: AdminBookingsParams,
+): Promise<Page<AdminBooking>> {
+  const res = await apiClient.get<unknown>(`${api}/bookings`, { params });
   return adminBookingPageSchema.parse(res.data);
 }
 
@@ -41,16 +47,17 @@ export async function getOccupancy(date: string): Promise<OccupancyReport> {
 }
 
 export const adminReportKeys = {
-  bookings: (params: AdminBookingsParams) => ['admin', 'bookings', params] as const,
+  bookings: (api: string, params: AdminBookingsParams) =>
+    ['admin', 'bookings', api, params] as const,
   revenue: (from: string, to: string) => ['admin', 'dashboard', 'revenue', from, to] as const,
   occupancy: (date: string) => ['admin', 'dashboard', 'occupancy', date] as const,
 };
 
 /** The previous page stays on screen while the next one loads (no flash of the skeleton). */
-export const useAdminBookings = (params: AdminBookingsParams) =>
+export const useAdminBookings = (api: string, params: AdminBookingsParams) =>
   useQuery({
-    queryKey: adminReportKeys.bookings(params),
-    queryFn: () => listAdminBookings(params),
+    queryKey: adminReportKeys.bookings(api, params),
+    queryFn: () => listAdminBookings(api, params),
     placeholderData: keepPreviousData,
   });
 

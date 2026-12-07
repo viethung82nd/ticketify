@@ -13,7 +13,7 @@ import { useAuthStore } from '@/features/auth/auth-store';
 import { useNotificationStream } from '@/features/notifications/use-notification-stream';
 import { initials } from '@/lib/initials';
 import { cn } from '@/lib/utils';
-import { ADMIN_NAV, adminSectionOf } from './admin-nav';
+import { adminSectionOf, navOf } from './admin-nav';
 import { topbarIconButton as iconButton } from './admin-theme';
 import { ThemeToggle } from './theme-toggle';
 
@@ -50,6 +50,9 @@ function UserCard() {
 }
 
 function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }) {
+  const { pathname } = useLocation();
+  const manager = pathname.startsWith('/manager');
+  const nav = navOf(pathname);
   return (
     <aside
       id="admin-sidebar"
@@ -59,20 +62,30 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
       )}
     >
       <div className="mx-4 flex h-16 shrink-0 items-center gap-2 border-b border-border px-1">
-        <Link to="/admin/dashboard" onClick={onNavigate} aria-label="Ticketify – quản trị">
+        <Link
+          to={manager ? '/manager' : '/admin/dashboard'}
+          onClick={onNavigate}
+          aria-label={manager ? 'Ticketify – quản lý rạp' : 'Ticketify – quản trị'}
+        >
           <Logo />
         </Link>
-        <span className="text-xs text-muted-foreground">Quản trị</span>
+        <span className="text-xs text-muted-foreground">
+          {manager ? 'Quản lý rạp' : 'Quản trị'}
+        </span>
       </div>
-      <nav aria-label="Quản trị" className="flex-1 space-y-6 overflow-y-auto px-4 py-5">
-        {ADMIN_NAV.map((group) => (
+      <nav
+        aria-label={manager ? 'Quản lý rạp' : 'Quản trị'}
+        className="flex-1 space-y-6 overflow-y-auto px-4 py-5"
+      >
+        {nav.map((group) => (
           <div key={group.label}>
             <p className="px-3 pb-2 text-xs font-medium text-muted-foreground">{group.label}</p>
             <ul className="space-y-0.5">
-              {group.items.map(({ to, label, icon: Icon, pendingBadge }) => (
+              {group.items.map(({ to, label, icon: Icon, pendingBadge, end }) => (
                 <li key={to}>
                   <NavLink
                     to={to}
+                    end={end}
                     onClick={onNavigate}
                     className={({ isActive }) =>
                       cn(
@@ -164,7 +177,10 @@ function TopbarActions() {
   );
 }
 
-/** Frame of every `/admin/*` page: grouped sidebar, breadcrumb bar, full-width workspace. */
+/**
+ * Frame of every `/admin/*` and `/manager/*` page: grouped sidebar, breadcrumb bar, full-width
+ * workspace. The sidebar follows the path (components/admin/admin-nav.ts).
+ */
 export function AdminLayout() {
   useHashScroll();
   useRouteFocus();
