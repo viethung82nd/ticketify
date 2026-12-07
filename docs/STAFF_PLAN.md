@@ -6,7 +6,7 @@ Lập ngày 05/12/2026. Chủ dự án giao Claude tự quyết; các quyết đ
 
 | # | Vấn đề | Quyết định |
 |---|---|---|
-| S1 | Brief nói "cụm rạp" (`cinema_scope`) | Giữ D1: một rạp, phạm vi nhân viên tính theo **phòng** (`staff_room_scopes`). Chỉ báo "Đang trực" liệt kê phòng. ADMIN và `STAFF` cũ: mọi phòng |
+| S1 | Brief nói "cụm rạp" (`cinema_scope`) | Giữ D1: một rạp, phạm vi nhân viên tính theo **phòng** (`staff_room_scopes`). Chỉ báo "Đang trực" liệt kê phòng. ADMIN và `STAFF` cũ: mọi phòng. **Từ 07/12/2026 (8.11, `docs/MULTI_CINEMA.md`)**: có nhiều rạp; phạm vi của `CINEMA_MANAGER` là mọi phòng của các rạp được giao, `POS_STAFF` và `TICKET_CHECKER` vẫn theo phòng |
 | S2 | Màu `#FACC15`, nền `#0f1115` | Giữ token đã chốt 04/12 (brand `#fcfc65`, nền `#0e0f12`) như admin layout |
 | S3 | Quyền | Thêm `POS_SELL` (POS_STAFF, CINEMA_MANAGER) và `SEAT_INCIDENT` (TICKET_CHECKER, STAFF, CINEMA_MANAGER). ADMIN có mọi quyền. POS_STAFF không khóa ghế, không soát vé |
 | S4 | Khách vãng lai | Đơn quầy là booking thường với `channel = POS`, chủ đơn là nhân viên bán, `customer_phone` tùy chọn. Đơn POS **không** cộng điểm thưởng |

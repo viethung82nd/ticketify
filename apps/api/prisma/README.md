@@ -47,6 +47,42 @@
 | `vouchers_discount_check` | `vouchers` | `PERCENT` ⇒ `discount_value` 1–100 and `max_discount` NULL or > 0; `FIXED` ⇒ `discount_value` > 0 and `max_discount` NULL |
 | `vouchers_limits_check` | `vouchers` | `min_subtotal >= 0`; `usage_limit`, `per_user_limit` NULL (unlimited) or > 0 |
 | `vouchers_time_range_check` | `vouchers` | `ends_at > starts_at` |
+| `cinemas_code_check` | `cinemas` | `code ~ '^[A-Z0-9-]{2,20}
+Also relevant, but declared in `schema.prisma` (so Prisma manages them):
+
+- `payments_vnp_transaction_no_key` — plain `UNIQUE (vnp_transaction_no)`. Postgres' default `NULLS DISTINCT` lets any number of rows have `NULL`. VNPay may send the same placeholder number (e.g. `"0"`) for failed/cancelled attempts; phase 3 must only store a value that is unique per real transaction (to be checked against the sandbox).
+- `payments_provider_provider_transaction_id_key` — `UNIQUE (provider, provider_transaction_id)`, and `payments_provider_request_id_key` — `UNIQUE (provider_request_id)`. Both columns are nullable and `NULLS DISTINCT` applies, so attempts without a gateway transaction id (every PENDING or FAILED one) or without a requestId (every VNPay one) never collide. The transaction id is only written once a gateway reports the payment paid.
+- `outbox_events_status_next_retry_at_idx` — `(status, next_retry_at)`. It is a plain index, so it lives in the schema: if it were only in raw SQL, Prisma would see it as drift and generate a `DROP INDEX`.
+
+Every rule above is exercised by `test/integration/schema/db-constraints.int-spec.ts` (one rejected and one accepted case each).
+
+When the application catches violations, map them by **constraint name** (e.g. `showtimes_no_overlap` → `409`).
+
+## Does Prisma drift on these? (verified with Prisma 7.10.1)
+
+Prisma's migration engine does not model exclusion constraints, CHECK constraints or (without the `partialIndexes` preview feature) partial indexes, and it **ignores** them when diffing. Verified after applying both migrations:
+
+```bash
+cd apps/api
+# Live DB vs schema → must print "-- This is an empty migration."
+pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script
+# Must create an empty migration (delete it afterwards)
+pnpm exec prisma migrate dev --create-only --name drift_probe
+```
+
+Both are empty. Adding unrelated indexes to `tickets`, `payments` and `showtimes` produced only `CREATE INDEX` statements, never a `DROP` of the constraints above.
+
+## Rules
+
+1. **Never use `prisma db push`** against a real database: it skips migration files, so none of the constraints above would exist.
+2. **Do not enable the `partialIndexes` preview feature** without also declaring the partial unique indexes in `schema.prisma` with exactly the same names and predicates; otherwise Prisma will start diffing them and generate `DROP INDEX`.
+3. Changing one of these constraints = a **new** hand-written migration (`prisma migrate dev --create-only --name <name>`, then write SQL). Never edit an applied migration.
+4. After any schema change, run the two drift commands above; the CI integration tests also fail if a constraint disappears.
+5. `prisma db pull` does not round-trip these constraints; do not regenerate the schema from the database.
+`, stored upper-case (`*_multi_cinema` migration, docs/MULTI_CINEMA.md) |
+| `cinema_managers_one_active` | `cinema_managers` | `UNIQUE (cinema_id) WHERE unassigned_at IS NULL`: at most one active manager per cinema. "At least one while ACTIVE" is checked by the service under `cinemas … FOR UPDATE` |
+| `cinema_managers_period_check` | `cinema_managers` | `unassigned_at IS NULL OR unassigned_at >= assigned_at` |
+| `rooms_cinema_fixed` (trigger) | `rooms` | BEFORE UPDATE OF `cinema_id`: a room with any showtime cannot change cinema (a booking's cinema is read through its room). Exercised in `cinemas/multi-cinema.int-spec.ts` |
 
 Also relevant, but declared in `schema.prisma` (so Prisma manages them):
 

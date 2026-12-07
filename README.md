@@ -44,7 +44,7 @@ pnpm --filter @ticketify/api dev:worker   # worker BullMQ: hết hạn giữ gh�
 | http://localhost:8025 | Mailpit (hộp thư dev) |
 | http://localhost:9001 | RustFS console (đăng nhập bằng `S3_ACCESS_KEY` / `S3_SECRET_KEY`) |
 
-Tài khoản seed: `admin@ticketify.local`, `staff@ticketify.local`, `user@ticketify.local`, mật khẩu lấy từ `SEED_*_PASSWORD` trong `.env` (chỉ dùng cho dev). Khu nhân viên rạp `/staff` (bán vé và bắp nước tại quầy, in vé, soát vé, khóa ghế hỏng; xem `docs/STAFF_PLAN.md`) có thêm `quay@ticketify.local` (thu ngân) và `soatve@ticketify.local` (soát vé), dùng `SEED_STAFF_PASSWORD`, trực cả 3 phòng.
+Tài khoản seed: `admin@ticketify.local`, `staff@ticketify.local`, `user@ticketify.local`, mật khẩu lấy từ `SEED_*_PASSWORD` trong `.env` (chỉ dùng cho dev). Khu nhân viên rạp `/staff` (bán vé và bắp nước tại quầy, in vé, soát vé, khóa ghế hỏng; xem `docs/STAFF_PLAN.md`) có thêm `quay@ticketify.local` (thu ngân) và `soatve@ticketify.local` (soát vé), dùng `SEED_STAFF_PASSWORD`, trực mọi phòng của cả hai rạp. Seed có hai rạp (`MAIN` 3 phòng, `THUDUC` 1 phòng); quản lý rạp `quanly@ticketify.local` (Trung tâm) và `quanly.thuduc@ticketify.local` (Thủ Đức) đăng nhập vào `/manager`, cũng dùng `SEED_STAFF_PASSWORD`. Nhiều rạp, quản lý rạp và phân quyền theo rạp: `docs/MULTI_CINEMA.md`.
 
 Seed có 20 phim hư cấu (tên, nội dung và ảnh đều tự tạo) đủ ba trạng thái, kèm poster và ảnh nền vẽ bằng `apps/api/scripts/render-seed-images.ts` (ảnh JPEG đã commit trong `apps/api/prisma/seed/images/`). Seed chỉ tải ảnh lên RustFS cho phim **chưa có** ảnh, nên không ghi đè ảnh admin đã tải; thiếu biến `S3_*` hoặc RustFS chưa chạy thì seed bỏ qua phần ảnh và báo một dòng.
 
@@ -97,6 +97,10 @@ pnpm test:integration
 - **Nhập phim thật từ TMDB** (chỉ danh mục, không có suất chiếu, phòng hay giá): đặt `TMDB_READ_ACCESS_TOKEN` trong `.env` (token chỉ dùng phía server), rồi `pnpm --filter @ticketify/api import:tmdb -- --dry-run --limit=3` để xem trước, bỏ `--dry-run` để ghi. Admin cũng có nút "Import từ TMDB" (`POST /admin/movies/import-tmdb`, body `{ tmdbId?, dryRun?, limit? }`). Lấy `now_playing` vùng VN, chi tiết, đạo diễn và 5 diễn viên, phân loại tuổi Việt Nam (không có thì để T13 và báo cần kiểm tra), poster `w500` và ảnh nền `w1280` tải về rồi lưu vào RustFS như ảnh admin tải lên. Upsert theo `tmdb_id` nên chạy lại không tạo phim trùng; phim đã có chỉ được làm mới thông tin của TMDB (thời lượng, tên gốc, đạo diễn, diễn viên, phân loại thật) và điền các trường còn trống, không ghi đè tên, mô tả, ngày, thể loại hay ảnh admin đã đặt.
 
   This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+## Rạp (API)
+
+Rạp, quản lý rạp, route `/admin/cinemas`, `/manager/cinemas/:cinemaId/…`, `GET /cinemas` và cách chặn truy cập chéo rạp: `docs/MULTI_CINEMA.md`. Lịch chiếu cho khách nhận thêm `cinemaId` (không bắt buộc).
 
 ## Suất chiếu và lịch chiếu (API)
 
