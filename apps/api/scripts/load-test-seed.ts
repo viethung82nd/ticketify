@@ -195,8 +195,9 @@ async function main(): Promise<void> {
     await step(
       db,
       'rooms',
-      `INSERT INTO rooms (id, name, rows, cols, created_at, updated_at)
-       SELECT pg_temp.uuid7(now() - interval '200 days'), format('Phòng Load %s', r), $2, $3,
+      `INSERT INTO rooms (id, cinema_id, name, rows, cols, created_at, updated_at)
+       SELECT pg_temp.uuid7(now() - interval '200 days'),
+              (SELECT id FROM cinemas WHERE code = 'MAIN'), format('Phòng Load %s', r), $2, $3,
               now() - interval '200 days', now()
        FROM generate_series(1, $1) AS r`,
       [options.rooms, ROOM_ROWS, ROOM_COLS],

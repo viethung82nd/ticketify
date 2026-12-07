@@ -81,7 +81,7 @@ function BookingRow({ booking }: { booking: Booking }) {
           </div>
           <p className="text-sm text-muted-foreground">
             {cinemaTime(booking.showtime.startsAt)} · {cinemaDate(booking.showtime.startsAt)} ·{' '}
-            {booking.room.name}
+            {booking.cinema.name}, {booking.room.name}
           </p>
           <p className="text-sm text-muted-foreground">
             Ghế {seats} · {vnd(booking.total)} · mã đơn{' '}

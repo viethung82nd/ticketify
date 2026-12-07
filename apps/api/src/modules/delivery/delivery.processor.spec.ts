@@ -45,6 +45,7 @@ const booking: DeliveryBooking = {
     startsAt: new Date('2026-11-05T12:30:00.000Z'),
     endsAt: new Date('2026-11-05T14:30:00.000Z'),
   },
+  cinema: { name: 'Ticketify Trung tâm', address: '12 Lê Lợi, Quận 1' },
   room: { name: 'Phòng 1' },
   seats: [{ seatId: SEAT_A, label: 'A1', type: 'STANDARD', price: 90_000 }],
   tickets: [

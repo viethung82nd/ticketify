@@ -31,12 +31,22 @@ export class AdminShowtimesQueryDto {
   @IsOptional()
   @IsIsoDate()
   date?: string;
+
+  @ApiPropertyOptional({ description: 'Only this cinema' })
+  @IsOptional()
+  @IsUUID('all')
+  cinemaId?: string;
 }
 
 export class MovieDatesQueryDto {
   @ApiProperty()
   @IsUUID('all')
   movieId: string;
+
+  @ApiPropertyOptional({ description: 'Only this cinema' })
+  @IsOptional()
+  @IsUUID('all')
+  cinemaId?: string;
 }
 
 export class ListShowtimesQueryDto extends MovieDatesQueryDto {

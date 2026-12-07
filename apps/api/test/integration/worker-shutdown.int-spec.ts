@@ -204,8 +204,9 @@ describeSignal('Worker shutdown on SIGTERM (real process, Linux)', () => {
       INSERT INTO movies (id, title, slug, duration, age_rating, release_date)
       VALUES (${movie}::uuid, 'Shutdown Movie', ${`shutdown-${movie}`}, 100, 'P', '2026-10-01')`;
     await db.prisma.$executeRaw`
-      INSERT INTO rooms (id, name, rows, cols)
-      VALUES (${room}::uuid, ${`Phòng Shutdown ${room.slice(0, 8)}`}, 1, 2)`;
+      INSERT INTO rooms (id, cinema_id, name, rows, cols)
+      VALUES (${room}::uuid, (SELECT id FROM cinemas WHERE code = 'MAIN'),
+              ${`Phòng Shutdown ${room.slice(0, 8)}`}, 1, 2)`;
     for (const [i, seat] of seats.entries()) {
       await db.prisma.$executeRaw`
         INSERT INTO seats (id, room_id, row, number) VALUES (${seat}::uuid, ${room}::uuid, 'A', ${i + 1})`;

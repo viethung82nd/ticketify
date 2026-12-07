@@ -17,6 +17,7 @@ import { FormAlert } from '@/features/auth/auth-card';
 import { catalogErrorMessage, errorCodeOf } from '@/features/catalog/catalog-errors';
 import { apiErrorOf } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
+import { useWorkspace } from '@/features/cinemas/workspace';
 import { updateSeats } from './rooms-api';
 import {
   addedViolations,
@@ -178,12 +179,13 @@ export function SeatGridEditor({ room, locked }: { room: AdminRoom; locked: bool
   const flagged = useMemo(() => new Set(violations.flatMap((v) => v.seatIds)), [violations]);
   const tooMany = changes.length > ROOM_LIMITS.seatChangesMax;
 
+  const { api } = useWorkspace();
   const save = useMutation({
-    mutationFn: () => updateSeats(room.id, { changes }),
+    mutationFn: () => updateSeats(api, room.id, { changes }),
     onSuccess: async (saved) => {
       // New data → the page remounts this editor with a fresh draft.
-      queryClient.setQueryData(roomKeys.detail(room.id), saved);
-      await queryClient.invalidateQueries({ queryKey: roomKeys.list });
+      queryClient.setQueryData(roomKeys.detail(api, room.id), saved);
+      await queryClient.invalidateQueries({ queryKey: roomKeys.list(api) });
     },
     onError: async (error) => {
       const code = errorCodeOf(error);
@@ -192,7 +194,7 @@ export function SeatGridEditor({ room, locked }: { room: AdminRoom; locked: bool
         if (details.success) setServerViolations(details.data.violations);
       }
       if (code === RoomErrorCode.ROOM_IN_USE) {
-        await queryClient.invalidateQueries({ queryKey: roomKeys.detail(room.id) });
+        await queryClient.invalidateQueries({ queryKey: roomKeys.detail(api, room.id) });
       }
     },
   });

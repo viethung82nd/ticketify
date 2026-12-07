@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { RoomFormat, SeatType } from '../enums.js';
+import { cinemaRefSchema } from './cinema.js';
 
 /** Limits shared by the API DTOs and the web forms so both validate the same way. */
 export const ROOM_LIMITS = {
@@ -51,8 +52,13 @@ const gridSizeSchema = (label: string, min: number, max: number) =>
 /** Projection format, used by the pricing rules (UC-A06); F2D when not sent. */
 const roomFormatSchema = z.enum(RoomFormat, { error: 'Định dạng phòng không hợp lệ' });
 
-/** `POST /admin/rooms`: the room and its full seat grid (every seat STANDARD and active). */
+/**
+ * `POST /admin/rooms`: the room and its full seat grid (every seat STANDARD and active).
+ * `cinemaId` may be left out only while there is a single cinema (older clients); the manager
+ * route `POST /manager/cinemas/:cinemaId/rooms` takes the cinema from its path and ignores it.
+ */
 export const createRoomRequestSchema = z.object({
+  cinemaId: z.uuid({ error: 'Vui lòng chọn rạp' }).optional(),
   name: roomNameSchema,
   format: roomFormatSchema.optional(),
   rows: gridSizeSchema('hàng', ROOM_LIMITS.rowsMin, ROOM_LIMITS.rowsMax),
@@ -125,6 +131,7 @@ export type RoomLock = z.infer<typeof roomLockSchema>;
 /** `GET /admin/rooms`. */
 export const adminRoomSummarySchema = z.object({
   id: z.uuid(),
+  cinema: cinemaRefSchema,
   name: z.string(),
   rows: z.number().int(),
   cols: z.number().int(),
@@ -139,6 +146,7 @@ export type AdminRoomSummary = z.infer<typeof adminRoomSummarySchema>;
 /** `GET /admin/rooms/:id`: seats ordered by row, then number. */
 export const adminRoomSchema = z.object({
   id: z.uuid(),
+  cinema: cinemaRefSchema,
   name: z.string(),
   rows: z.number().int(),
   cols: z.number().int(),

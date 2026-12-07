@@ -711,6 +711,8 @@ describe('Showtimes, schedule and seat map (real Postgres + Redis)', () => {
         id: morningOn2nd.id,
         startsAt: morningOn2nd.startsAt,
         endsAt: morningOn2nd.endsAt,
+        // The migration's cinema: createRoom leaves cinemaId out while it is the only one.
+        cinema: room.cinema,
         room: { id: room.id, name: room.name },
         availableSeats: 2,
         totalSeats: 2,
@@ -799,6 +801,7 @@ describe('Showtimes, schedule and seat map (real Postgres + Redis)', () => {
           duration: DURATION,
           ageRating: film.ageRating,
         },
+        cinema: { ...room.cinema, address: 'Chưa cập nhật địa chỉ' },
         room: { id: room.id, name: room.name, rows: 3, cols: 4 },
       });
       // Every seat of the room (3 × 4), including B4 which was off when the showtime was created.

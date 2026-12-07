@@ -24,6 +24,7 @@ const booking: DeliveryBooking = {
     startsAt: new Date('2026-11-05T12:30:00.000Z'),
     endsAt: new Date('2026-11-05T14:45:00.000Z'),
   },
+  cinema: { name: 'Ticketify Trung tâm', address: '12 Lê Lợi, Bến Nghé, Quận 1, TP. Hồ Chí Minh' },
   room: { name: 'Phòng chiếu số 2 (IMAX)' },
   seats: [],
   tickets: [

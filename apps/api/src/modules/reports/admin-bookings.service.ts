@@ -21,7 +21,7 @@ const ROW_INCLUDE = {
       id: true,
       startsAt: true,
       movie: { select: { title: true } },
-      room: { select: { name: true } },
+      room: { select: { name: true, cinema: { select: { name: true } } } },
     },
   },
   seats: {
@@ -42,6 +42,8 @@ export interface AdminBookingsQuery {
   to?: string;
   page?: number;
   pageSize?: number;
+  /** Only bookings of showtimes at this cinema (booking → showtime → room → cinema). */
+  cinemaId?: string;
 }
 
 /**
@@ -66,6 +68,7 @@ export class AdminBookingsService {
     const timeZone = this.config.get('CINEMA_TZ');
 
     const where: Prisma.BookingWhereInput = {
+      ...(query.cinemaId ? { showtime: { room: { cinemaId: query.cinemaId } } } : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(query.paymentStatus ? { payments: { some: { status: query.paymentStatus } } } : {}),
       ...(query.from || query.to
@@ -126,6 +129,7 @@ export class AdminBookingsService {
         startsAt: row.showtime.startsAt.toISOString(),
         movieTitle: row.showtime.movie.title,
         roomName: row.showtime.room.name,
+        cinemaName: row.showtime.room.cinema.name,
       },
       seatLabels: row.seats
         .map((line) => seatLabel(line.showtimeSeat.seat))

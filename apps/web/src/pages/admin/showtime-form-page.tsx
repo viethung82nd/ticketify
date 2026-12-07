@@ -26,6 +26,7 @@ import { Select } from '@/components/ui/select';
 import { FormAlert } from '@/features/auth/auth-card';
 import { catalogErrorMessage, errorCodeOf, errorFieldsOf } from '@/features/catalog/catalog-errors';
 import { useAllCurrentMovies } from '@/features/catalog/use-catalog';
+import { useWorkspace } from '@/features/cinemas/workspace';
 import { useRooms } from '@/features/rooms/use-rooms';
 import {
   createShowtime,
@@ -110,7 +111,7 @@ function ConflictList({ conflicts }: { conflicts: ShowtimeConflict[] }) {
 
 /** Live preview of what would be created: end time, price day, overlaps. */
 function PreviewPanel({ params }: { params: CreateShowtimeRequest | null }) {
-  const preview = useShowtimePreview(params);
+  const preview = useShowtimePreview(useWorkspace().api, params);
 
   let content;
   if (!params) {
@@ -206,7 +207,8 @@ export function NewShowtimePage() {
   const initialDate = params.get('date') ?? '';
   // Every page: the select must offer all schedulable movies, not just the first 50.
   const movies = useAllCurrentMovies();
-  const rooms = useRooms();
+  const { api, pages, cinemaId } = useWorkspace();
+  const rooms = useRooms(api);
   const [formError, setFormError] = useState<string | null>(null);
   // The overlap error belongs to the values it was returned for; editing any field hides it.
   const [overlap, setOverlap] = useState<{ key: string; conflicts: ShowtimeConflict[] } | null>(
@@ -250,9 +252,9 @@ export function NewShowtimePage() {
     const iso = cinemaIso(values.date, normalizeTime(values.time) ?? '');
     if (!iso) return;
     try {
-      await createShowtime({ movieId: values.movieId, roomId: values.roomId, startsAt: iso });
+      await createShowtime(api, { movieId: values.movieId, roomId: values.roomId, startsAt: iso });
       await queryClient.invalidateQueries({ queryKey: showtimeKeys.all });
-      await navigate(`/admin/showtimes?date=${values.date}`);
+      await navigate(`${pages}/showtimes?date=${values.date}`);
     } catch (error) {
       const code = errorCodeOf(error);
       if (code === ShowtimeErrorCode.SHOWTIME_OVERLAP) {
@@ -319,6 +321,7 @@ export function NewShowtimePage() {
               <option value="">{rooms.isPending ? 'Đang tải…' : 'Chọn phòng…'}</option>
               {rooms.data?.map((room) => (
                 <option key={room.id} value={room.id}>
+                  {cinemaId ? '' : `${room.cinema.name} · `}
                   {room.name} ({room.activeSeatCount} ghế)
                 </option>
               ))}
@@ -365,7 +368,7 @@ export function NewShowtimePage() {
               Tạo suất chiếu
             </Button>
             <Button asChild variant="outline" className="h-11 rounded-xl px-5">
-              <Link to={`/admin/showtimes?date=${isIsoDate(date) ? date : cinemaToday()}`}>
+              <Link to={`${pages}/showtimes?date=${isIsoDate(date) ? date : cinemaToday()}`}>
                 Hủy
               </Link>
             </Button>

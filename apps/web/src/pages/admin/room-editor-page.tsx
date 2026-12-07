@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { catalogErrorMessage, errorCodeOf } from '@/features/catalog/catalog-errors';
+import { useWorkspace } from '@/features/cinemas/workspace';
 import { renameRoom } from '@/features/rooms/rooms-api';
 import { ROOM_FORMAT_LABELS } from '@/features/rooms/room-format';
 import { SeatGridEditor } from '@/features/rooms/seat-grid-editor';
@@ -49,16 +50,17 @@ function versionOf(seats: object): number {
 
 function RenameForm({ room }: { room: AdminRoom }) {
   const queryClient = useQueryClient();
+  const { api } = useWorkspace();
   const [name, setName] = useState(room.name);
   const [format, setFormat] = useState<RoomFormat>(room.format);
   const mutation = useMutation({
-    mutationFn: (body: RenameRoomRequest) => renameRoom(room.id, body),
+    mutationFn: (body: RenameRoomRequest) => renameRoom(api, room.id, body),
     onSuccess: async (saved) => {
       // Keep the seat editor's draft: only the name changed.
-      queryClient.setQueryData<AdminRoom>(roomKeys.detail(room.id), (old) =>
+      queryClient.setQueryData<AdminRoom>(roomKeys.detail(api, room.id), (old) =>
         old ? { ...old, name: saved.name, format: saved.format } : saved,
       );
-      await queryClient.invalidateQueries({ queryKey: roomKeys.list });
+      await queryClient.invalidateQueries({ queryKey: roomKeys.list(api) });
     },
   });
   const parsed = renameRoomRequestSchema.safeParse({ name, format });
@@ -144,7 +146,8 @@ function RenameForm({ room }: { room: AdminRoom }) {
 
 export function RoomEditorPage() {
   const { id = '' } = useParams();
-  const { data: room, error, refetch } = useRoom(id);
+  const { api, pages } = useWorkspace();
+  const { data: room, error, refetch } = useRoom(api, id);
 
   if (!room && !error) {
     return (
@@ -162,7 +165,7 @@ export function RoomEditorPage() {
       <AdminShell title="Sơ đồ ghế">
         {errorCodeOf(error) === RoomErrorCode.ROOM_NOT_FOUND ? (
           <EmptyState title="Không tìm thấy phòng">
-            <Link to="/admin/rooms" className="font-semibold text-brand hover:underline">
+            <Link to={`${pages}/rooms`} className="font-semibold text-brand hover:underline">
               Về danh sách phòng
             </Link>
           </EmptyState>
@@ -177,10 +180,10 @@ export function RoomEditorPage() {
   return (
     <AdminShell
       title={room.name}
-      description={`${room.rows} hàng × ${room.cols} cột · ${room.seats.length} ghế · ${active} ghế đang bật`}
+      description={`${room.cinema.name} · ${room.rows} hàng × ${room.cols} cột · ${room.seats.length} ghế · ${active} ghế đang bật`}
       actions={
         <Button asChild variant="ghost" className="h-10 rounded-xl">
-          <Link to="/admin/rooms">
+          <Link to={`${pages}/rooms`}>
             <ArrowLeft aria-hidden />
             Danh sách phòng
           </Link>

@@ -646,4 +646,52 @@ describe('database constraints (raw SQL migration)', () => {
       });
     });
   });
+
+  describe('cinemas and their managers (multi_cinema migration)', () => {
+    it.each(['x', 'lower', 'HAS SPACE', 'A'.repeat(21)])(
+      'rejects the cinema code %j (cinemas_code_check)',
+      async (code) => {
+        await expectViolation(
+          prisma.cinema.create({ data: { code, name: 'Rạp', address: 'Địa chỉ' } }),
+          { sqlState: SQLSTATE.checkViolation, constraint: 'cinemas_code_check' },
+        );
+      },
+    );
+
+    it('rejects an assignment that ends before it starts (cinema_managers_period_check)', async () => {
+      const [cinema, user] = await Promise.all([fx.cinema(), fx.user()]);
+      await expectViolation(
+        prisma.cinemaManager.create({
+          data: {
+            cinemaId: cinema.id,
+            userId: user.id,
+            assignedAt: new Date('2026-12-07T10:00:00Z'),
+            unassignedAt: new Date('2026-12-07T09:00:00Z'),
+          },
+        }),
+        { sqlState: SQLSTATE.checkViolation, constraint: 'cinema_managers_period_check' },
+      );
+    });
+
+    it('allows one active manager per cinema, and any number of past ones (cinema_managers_one_active)', async () => {
+      const [cinema, a, b] = await Promise.all([fx.cinema(), fx.user(), fx.user()]);
+      const assign = (userId: string, unassignedAt: Date | null = null) =>
+        prisma.cinemaManager.create({
+          data: {
+            cinemaId: cinema.id,
+            userId,
+            assignedAt: new Date('2026-12-01T00:00:00Z'),
+            unassignedAt,
+          },
+        });
+
+      await assign(a.id, new Date('2026-12-08T00:00:00Z'));
+      await assign(b.id, new Date('2026-12-08T00:00:00Z'));
+      await assign(a.id);
+      await expectViolation(assign(b.id), {
+        sqlState: SQLSTATE.uniqueViolation,
+        constraint: 'cinema_managers_one_active',
+      });
+    });
+  });
 });

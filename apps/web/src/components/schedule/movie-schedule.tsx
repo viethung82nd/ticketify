@@ -5,6 +5,8 @@ import { Link } from 'react-router';
 import { ErrorState } from '@/components/catalog/query-states';
 import { DateChips } from '@/components/schedule/date-chips';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
+import { useCinemas } from '@/features/cinemas/cinemas-api';
 import { useMovieShowtimeDates, useMovieShowtimes } from '@/features/showtimes/showtimes-api';
 import { cinemaTime, cinemaToday, longDayLabel, nextDays } from '@/lib/cinema-time';
 import { cn } from '@/lib/utils';
@@ -26,7 +28,7 @@ function nearestDate(dates: string[], selected: string): string | undefined {
 /** One showtime; opens its seat map (`/showtimes/:id/book`, sign-in required) unless sold out. */
 function ShowtimeCard({ showtime }: { showtime: ShowtimeListItem }) {
   const soldOut = showtime.availableSeats === 0;
-  const label = `${cinemaTime(showtime.startsAt)}, ${showtime.room.name}, ${
+  const label = `${cinemaTime(showtime.startsAt)}, ${showtime.cinema.name}, ${showtime.room.name}, ${
     soldOut ? 'hết chỗ' : `còn ${showtime.availableSeats} ghế, chọn ghế`
   }`;
   const body = (
@@ -40,6 +42,7 @@ function ShowtimeCard({ showtime }: { showtime: ShowtimeListItem }) {
         </span>
       </div>
       <p className="mt-1 text-sm font-medium">{showtime.room.name}</p>
+      <p className="text-xs text-muted-foreground">{showtime.cinema.name}</p>
       <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
         <Armchair className="size-4" strokeWidth={1.5} aria-hidden />
         {soldOut ? 'Hết chỗ' : `Còn ${showtime.availableSeats}/${showtime.totalSeats} ghế`}
@@ -68,12 +71,17 @@ function ShowtimeCard({ showtime }: { showtime: ShowtimeListItem }) {
   );
 }
 
-/** "Lịch chiếu" on the movie page: day chips and that day's showtimes, each opening its seat map. */
+/**
+ * "Lịch chiếu" on the movie page: a cinema (all by default), day chips and that day's showtimes,
+ * each opening its seat map.
+ */
 export function MovieSchedule({ movieId }: { movieId: string }) {
   const today = cinemaToday();
   const [selected, setSelected] = useState(today);
-  const showtimes = useMovieShowtimes(movieId, selected);
-  const dates = useMovieShowtimeDates(movieId);
+  const [cinemaId, setCinemaId] = useState('');
+  const cinemas = useCinemas();
+  const showtimes = useMovieShowtimes(movieId, selected, cinemaId);
+  const dates = useMovieShowtimeDates(movieId, cinemaId);
 
   const scheduled = new Set(dates.data?.dates ?? []);
   const chips = nextDays(today, CHIP_DAYS);
@@ -135,6 +143,21 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
 
   return (
     <div className="space-y-5">
+      {(cinemas.data?.length ?? 0) > 1 && (
+        <div className="max-w-sm space-y-2">
+          <label htmlFor="chon-rap" className="block text-sm font-medium text-cream">
+            Chọn rạp
+          </label>
+          <Select id="chon-rap" value={cinemaId} onChange={(e) => setCinemaId(e.target.value)}>
+            <option value="">Tất cả rạp</option>
+            {cinemas.data?.map((cinema) => (
+              <option key={cinema.id} value={cinema.id}>
+                {cinema.name} — {cinema.address}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
       <DateChips
         label="Chọn ngày chiếu"
         dates={chips}

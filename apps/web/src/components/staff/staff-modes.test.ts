@@ -15,6 +15,7 @@ describe('staff modes and landing page', () => {
 
   it('lands admins in the admin area, door staff at check-in, customers at home', () => {
     expect(homePathFor(Role.ADMIN)).toBe('/admin/dashboard');
+    expect(homePathFor(Role.CINEMA_MANAGER)).toBe('/manager');
     expect(homePathFor(Role.TICKET_CHECKER)).toBe('/staff/check-in');
     expect(homePathFor(Role.POS_STAFF)).toBe('/staff/pos');
     expect(homePathFor(Role.USER)).toBe('/');

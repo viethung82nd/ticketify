@@ -13,6 +13,7 @@ import { RedisModule } from './infra/redis/redis.module';
 import { StorageModule } from './infra/storage/storage.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
+import { CinemasModule } from './modules/cinemas/cinemas.module';
 import { CombosModule } from './modules/combos/combos.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { HealthModule } from './modules/health/health.module';
@@ -44,6 +45,7 @@ import { VouchersModule } from './modules/vouchers/vouchers.module';
     MoviesModule,
     ReviewsModule,
     RoomsModule,
+    CinemasModule,
     PricingModule,
     ShowtimesModule,
     StaffModule,

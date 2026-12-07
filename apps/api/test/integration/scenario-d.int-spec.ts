@@ -292,8 +292,9 @@ describeD('Scenario D — delivery survives a crash, SMTP and storage outages', 
       VALUES (${ids.movie}::uuid, 'Mắt Biếc — Người Đẹp Và Thủy Quái',
               ${`mat-biec-${ids.movie.slice(0, 8)}`}, 100, 'P', '2026-10-01')`;
     await db.prisma.$executeRaw`
-      INSERT INTO rooms (id, name, rows, cols)
-      VALUES (${ids.room}::uuid, ${`Phòng ${ids.room.slice(0, 4)}`}, 1, 2)`;
+      INSERT INTO rooms (id, cinema_id, name, rows, cols)
+      VALUES (${ids.room}::uuid, (SELECT id FROM cinemas WHERE code = 'MAIN'),
+              ${`Phòng ${ids.room.slice(0, 4)}`}, 1, 2)`;
     for (const [index, seat] of seats.entries()) {
       await db.prisma.$executeRaw`
         INSERT INTO seats (id, room_id, "row", number, type)

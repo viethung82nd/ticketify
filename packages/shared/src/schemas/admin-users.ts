@@ -44,12 +44,11 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
   [Role.TICKET_CHECKER]: [Permission.BOOK, Permission.CHECK_IN, Permission.SEAT_INCIDENT],
 };
 
-/** Roles that act only on the rooms of their scope (`staff_room_scopes`, D1). */
-export const SCOPED_ROLES: readonly Role[] = [
-  Role.CINEMA_MANAGER,
-  Role.POS_STAFF,
-  Role.TICKET_CHECKER,
-];
+/**
+ * Roles that act only on the rooms of their scope (`staff_room_scopes`). A CINEMA_MANAGER is
+ * scoped too, but by the cinemas they manage (`cinema_managers`, docs/MULTI_CINEMA.md).
+ */
+export const SCOPED_ROLES: readonly Role[] = [Role.POS_STAFF, Role.TICKET_CHECKER];
 
 export const can = (role: Role | undefined, permission: Permission): boolean =>
   role !== undefined && ROLE_PERMISSIONS[role].includes(permission);
@@ -70,7 +69,7 @@ export const ADMIN_USER_LIMITS = {
 export const updateUserRoleSchema = z.object({ role: z.enum(Role) });
 export type UpdateUserRole = z.infer<typeof updateUserRoleSchema>;
 
-/** `PUT /admin/users/:id/rooms`: the whole scope (empty = none). Scoped roles only. */
+/** `PUT /admin/users/:id/rooms`: the whole scope (empty = none). POS_STAFF and TICKET_CHECKER only. */
 export const setRoomScopeSchema = z.object({ roomIds: z.array(z.uuid()).max(100) });
 export type SetRoomScope = z.infer<typeof setRoomScopeSchema>;
 
@@ -106,9 +105,9 @@ export const AdminUserErrorCode = {
   LAST_ADMIN: 'LAST_ADMIN',
   /** 422: room ids that do not exist; `details.roomIds`. */
   INVALID_ROOMS: 'INVALID_ROOMS',
-  /** 422: only CINEMA_MANAGER, POS_STAFF and TICKET_CHECKER have a room scope. */
+  /** 422: only POS_STAFF and TICKET_CHECKER have a room scope (managers: by cinema). */
   NOT_SCOPED_ROLE: 'NOT_SCOPED_ROLE',
-  /** 403: the showtime's room is not in the staff member's scope. */
+  /** 403: the showtime's room is not in the staff member's scope (or managed cinemas). */
   ROOM_OUT_OF_SCOPE: 'ROOM_OUT_OF_SCOPE',
 } as const;
 export type AdminUserErrorCode = (typeof AdminUserErrorCode)[keyof typeof AdminUserErrorCode];

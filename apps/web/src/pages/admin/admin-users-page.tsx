@@ -1,4 +1,10 @@
-import { AdminUserErrorCode, type AdminUser, Role, SCOPED_ROLES } from '@ticketify/shared';
+import {
+  AdminUserErrorCode,
+  type AdminUser,
+  CinemaErrorCode,
+  Role,
+  SCOPED_ROLES,
+} from '@ticketify/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
@@ -26,12 +32,14 @@ const ERRORS: Record<string, string> = {
   [AdminUserErrorCode.LAST_ADMIN]: 'Không thể bỏ quản trị viên cuối cùng.',
   [AdminUserErrorCode.INVALID_ROOMS]: 'Có phòng không còn tồn tại. Hãy tải lại trang.',
   [AdminUserErrorCode.NOT_SCOPED_ROLE]: 'Vai trò này không có phạm vi phòng.',
+  [CinemaErrorCode.USER_MANAGES_CINEMA]:
+    'Người này đang quản lý rạp. Hãy giao rạp cho người khác (trang Rạp) trước khi đổi vai trò.',
 };
 const messageOf = (error: unknown) =>
   ERRORS[apiErrorOf(error)?.code ?? ''] ?? 'Không lưu được. Vui lòng thử lại.';
 
 function RoomsEditor({ user, onDone }: { user: AdminUser; onDone: () => void }) {
-  const rooms = useRooms();
+  const rooms = useRooms('/admin');
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState(() => new Set(user.rooms.map((room) => room.id)));
   const save = useMutation({
@@ -59,7 +67,7 @@ function RoomsEditor({ user, onDone }: { user: AdminUser; onDone: () => void }) 
                 })
               }
             />
-            {room.name}
+            {room.cinema.name} · {room.name}
           </label>
         ))}
       </fieldset>

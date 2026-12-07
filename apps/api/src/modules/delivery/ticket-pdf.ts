@@ -167,6 +167,8 @@ function drawTicket(doc: Doc, page: TicketPage): void {
   const startedAt = cinemaMoment(booking.showtime.startsAt, timeZone);
   rows(doc, [
     ['Suất chiếu', startedAt],
+    ['Rạp', booking.cinema.name],
+    ['Địa chỉ', booking.cinema.address],
     ['Phòng', booking.room.name],
     ['Ghế', `${ticket.seatLabel} (${seatTypeText(ticket.seatType)})`],
     ['Mã đơn', booking.code],
@@ -207,6 +209,8 @@ function drawNoTickets(doc: Doc, booking: DeliveryBooking, timeZone: string): vo
   doc.moveDown(0.8);
   rows(doc, [
     ['Suất chiếu', cinemaMoment(booking.showtime.startsAt, timeZone)],
+    ['Rạp', booking.cinema.name],
+    ['Địa chỉ', booking.cinema.address],
     ['Phòng', booking.room.name],
     ['Mã đơn', booking.code],
     ['Số tiền', money(booking.total)],

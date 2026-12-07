@@ -15,11 +15,11 @@ export class ShowtimesController {
   @ApiOkResponse({
     description:
       'Upcoming SCHEDULED showtimes of the movie on that cinema-time-zone day (default: today ' +
-      'there), by start, with the number of seats that can be booked now. A movieId that does ' +
-      'not exist gives 200 with an empty list, not 404',
+      'there) at ACTIVE cinemas (or only at cinemaId), by start, with the number of seats that ' +
+      'can be booked now. A movieId that does not exist gives 200 with an empty list, not 404',
   })
   list(@Query() query: ListShowtimesQueryDto): Promise<ShowtimeListItem[]> {
-    return this.schedule.listForMovie(query.movieId, query.date);
+    return this.schedule.listForMovie(query.movieId, query.date, query.cinemaId);
   }
 
   @Get('dates')
@@ -32,7 +32,7 @@ export class ShowtimesController {
   })
   @ApiOkResponse({ description: 'Days (YYYY-MM-DD, cinema time zone) with upcoming showtimes' })
   dates(@Query() query: MovieDatesQueryDto): Promise<ShowtimeDates> {
-    return this.schedule.datesForMovie(query.movieId);
+    return this.schedule.datesForMovie(query.movieId, query.cinemaId);
   }
 
   @Get(':id/seats')

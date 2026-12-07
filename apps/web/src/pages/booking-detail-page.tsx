@@ -275,8 +275,10 @@ export function BookingDetailPage() {
           <h2 className="text-lg font-medium text-cream">{booking.movie.title}</h2>
           <p className="text-sm text-muted-foreground">
             {cinemaTime(booking.showtime.startsAt)},{' '}
-            {longDayLabel(cinemaDate(booking.showtime.startsAt))} · {booking.room.name}
+            {longDayLabel(cinemaDate(booking.showtime.startsAt))} · {booking.cinema.name},{' '}
+            {booking.room.name}
           </p>
+          <p className="text-xs text-muted-foreground">{booking.cinema.address}</p>
         </div>
         <div className="ticket-perforation pt-5">
           <PriceSummary

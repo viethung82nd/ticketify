@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Audience, BookingStatus, SeatType } from '../enums.js';
+import { cinemaRefSchema } from './cinema.js';
 import { pageSchema } from './movie.js';
 import { voucherCodeSchema } from './voucher.js';
 
@@ -115,6 +116,8 @@ export const bookingShowtimeSchema = z.object({
   endsAt: z.string(),
 });
 export const bookingRoomSchema = z.object({ id: z.uuid(), name: z.string() });
+/** Where the showtime plays: resolved from showtime → room → cinema, never sent by the client. */
+export const bookingCinemaSchema = cinemaRefSchema.extend({ address: z.string() });
 
 /**
  * `201` (new) or `200` (same `Idempotency-Key` and payload again) body of `POST /bookings`; also
@@ -127,6 +130,7 @@ export const bookingSchema = z.object({
   showtimeId: z.uuid(),
   movie: bookingMovieSchema,
   showtime: bookingShowtimeSchema,
+  cinema: bookingCinemaSchema,
   room: bookingRoomSchema,
   status: z.enum(BookingStatus),
   /** Countdown shown to the customer; last moment to start a payment. */

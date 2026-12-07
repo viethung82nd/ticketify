@@ -3,6 +3,8 @@ import {
   type Booking as BookingView,
   type BookingAlreadyPendingDetails,
   BookingErrorCode,
+  CinemaErrorCode,
+  CinemaStatus,
   BookingStatus,
   CommonErrorCode,
   PaymentStatus,
@@ -247,6 +249,7 @@ interface ShowtimeRow {
   room_id: string;
   status: ShowtimeStatus;
   starts_at: Date;
+  cinema_status: CinemaStatus;
 }
 
 interface LockedRow {
@@ -382,11 +385,22 @@ export class BookingService {
     if (existing) return { kind: 'existing', ...existing };
 
     // 1. The showtime exists and can be booked (read without a lock; checked again after step 2).
+    // The cinema comes from the showtime's room, never from the request (docs/MULTI_CINEMA.md).
     const [showtime] = await tx.$queryRaw<ShowtimeRow[]>`
-      SELECT room_id, status::text AS status, starts_at FROM showtimes WHERE id = ${showtimeId}::uuid`;
+      SELECT s.room_id, s.status::text AS status, s.starts_at, c.status::text AS cinema_status
+      FROM showtimes s JOIN rooms r ON r.id = s.room_id JOIN cinemas c ON c.id = r.cinema_id
+      WHERE s.id = ${showtimeId}::uuid`;
     if (!showtime) throw showtimeNotFound();
     const early = showtimeRefusal({ status: showtime.status, startsAt: showtime.starts_at }, now);
     if (early) throw showtimeRefused(early);
+    // A closed cinema takes no new bookings; holds made before it closed run their course.
+    if (showtime.cinema_status !== CinemaStatus.ACTIVE) {
+      throw apiException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        CinemaErrorCode.CINEMA_INACTIVE,
+        'This cinema is not taking bookings',
+      );
+    }
 
     // One PENDING booking per user per showtime while it can still be paid: a booking past its
     // expiresAt can no longer start a payment (PLAN §5), so it no longer blocks a new one. It keeps

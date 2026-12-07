@@ -1,5 +1,6 @@
 import {
   CatalogErrorCode,
+  CinemaErrorCode,
   ComboErrorCode,
   fieldErrorSchema,
   PricingErrorCode,
@@ -32,6 +33,18 @@ const MESSAGES: Record<string, string> = {
     'Máy chủ chưa cấu hình TMDB (thiếu TMDB_READ_ACCESS_TOKEN) nên chưa thể import.',
   [CatalogErrorCode.TMDB_UNAVAILABLE]:
     'Không lấy được dữ liệu từ TMDB (token bị từ chối, quá giới hạn hoặc TMDB lỗi). Thử lại sau.',
+  // Cinemas and their managers.
+  [CinemaErrorCode.CINEMA_NOT_FOUND]: 'Không tìm thấy rạp, hoặc bạn không quản lý rạp này.',
+  [CinemaErrorCode.CINEMA_CODE_TAKEN]: 'Mã rạp này đã được dùng.',
+  [CinemaErrorCode.CINEMA_HAS_NO_MANAGER]: 'Rạp cần có người quản lý trước khi mở hoạt động.',
+  [CinemaErrorCode.CINEMA_MANAGER_REQUIRED]:
+    'Rạp đang hoạt động phải luôn có người quản lý. Hãy thay người khác, hoặc tạm ngưng rạp trước.',
+  [CinemaErrorCode.NOT_A_CINEMA_MANAGER]:
+    'Người này không phải Quản lý rạp đang hoạt động. Đổi vai trò ở trang Người dùng trước.',
+  [CinemaErrorCode.CINEMA_INACTIVE]: 'Rạp đang tạm ngưng hoạt động.',
+  [CinemaErrorCode.CINEMA_REQUIRED]: 'Vui lòng chọn rạp.',
+  [CinemaErrorCode.USER_MANAGES_CINEMA]:
+    'Người này đang quản lý rạp. Hãy giao rạp cho người khác trước khi đổi vai trò.',
   // Rooms & seat layout (admin).
   [RoomErrorCode.ROOM_NOT_FOUND]: 'Không tìm thấy phòng. Có thể phòng đã bị xóa.',
   [RoomErrorCode.ROOM_NAME_TAKEN]: 'Tên phòng này đã được dùng.',

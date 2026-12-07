@@ -24,6 +24,9 @@ erDiagram
     movies ||--o{ showtimes : "screened in"
     movies ||--o{ reviews : "reviewed in"
     users ||--o{ reviews : "writes"
+    cinemas ||--o{ rooms : "has"
+    cinemas ||--o{ cinema_managers : "managed by"
+    users ||--o{ cinema_managers : "manages"
     rooms ||--o{ seats : "contains"
     users ||--o{ staff_room_scopes : "may act in"
     rooms ||--o{ staff_room_scopes : ""
@@ -78,6 +81,26 @@ erDiagram
         int points_balance "CHECK >= 0"
         timestamptz created_at
         timestamptz updated_at
+    }
+
+    cinemas {
+        uuid id PK
+        text code UK "CHECK ^[A-Z0-9-]{2,20}$"
+        text name
+        text address
+        text phone "nullable"
+        text email "nullable"
+        cinema_status status "ACTIVE | INACTIVE (no new bookings)"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    cinema_managers {
+        uuid id PK
+        uuid cinema_id FK "partial UK while unassigned_at IS NULL: one active manager"
+        uuid user_id FK "a CINEMA_MANAGER"
+        timestamptz assigned_at
+        timestamptz unassigned_at "nullable; set = replaced or removed, row kept"
     }
 
     staff_room_scopes {
@@ -199,7 +222,8 @@ erDiagram
 
     rooms {
         uuid id PK
-        text name UK
+        uuid cinema_id FK "never changes once the room has a showtime (trigger)"
+        text name "UK(cinema_id, name)"
         int rows
         int cols
         room_format format "F2D | F3D | IMAX | F4DX, default F2D"

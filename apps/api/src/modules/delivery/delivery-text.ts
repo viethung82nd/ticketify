@@ -60,7 +60,7 @@ export interface NotificationText {
 
 const where = (booking: DeliveryBooking, timeZone: string): string =>
   `${booking.movie.title}, suất ${cinemaMoment(booking.showtime.startsAt, timeZone)} ` +
-  `tại ${booking.room.name}`;
+  `tại ${booking.cinema.name}, ${booking.room.name}`;
 
 const seatList = (booking: DeliveryBooking): string =>
   booking.seats.map((seat) => seat.label).join(', ');

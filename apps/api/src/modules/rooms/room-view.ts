@@ -20,6 +20,9 @@ export const SEAT_ORDER = [
 /** Row of the `GET /admin/rooms` aggregate query. */
 export interface RoomSummaryRow {
   id: string;
+  cinema_id: string;
+  cinema_code: string;
+  cinema_name: string;
   name: string;
   rows: number;
   cols: number;
@@ -32,6 +35,7 @@ export interface RoomSummaryRow {
 
 export const toRoomSummary = (row: RoomSummaryRow): AdminRoomSummary => ({
   id: row.id,
+  cinema: { id: row.cinema_id, code: row.cinema_code, name: row.cinema_name },
   name: row.name,
   rows: row.rows,
   cols: row.cols,
@@ -42,8 +46,13 @@ export const toRoomSummary = (row: RoomSummaryRow): AdminRoomSummary => ({
   updatedAt: row.updated_at.toISOString(),
 });
 
-export const toAdminRoom = (room: Room, seats: AdminSeat[], lock: RoomLock | null): AdminRoom => ({
+export const toAdminRoom = (
+  room: Room & { cinema: { id: string; code: string; name: string } },
+  seats: AdminSeat[],
+  lock: RoomLock | null,
+): AdminRoom => ({
   id: room.id,
+  cinema: { id: room.cinema.id, code: room.cinema.code, name: room.cinema.name },
   name: room.name,
   rows: room.rows,
   cols: room.cols,

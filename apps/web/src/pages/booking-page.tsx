@@ -357,7 +357,8 @@ export function BookingPage() {
         </div>
         <p className="text-sm text-muted-foreground">
           {showtime.movie.title} · {cinemaTime(showtime.startsAt)},{' '}
-          {longDayLabel(cinemaDate(showtime.startsAt))} · {showtime.room.name}
+          {longDayLabel(cinemaDate(showtime.startsAt))} · {showtime.cinema.name},{' '}
+          {showtime.room.name}
         </p>
       </header>
       <BookingStepper current={0} />

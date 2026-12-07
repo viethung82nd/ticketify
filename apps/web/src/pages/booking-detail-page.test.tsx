@@ -22,6 +22,12 @@ const bookingAnswer = (status: string) => ({
       startsAt: '2099-11-02T12:00:00.000Z',
       endsAt: '2099-11-02T13:55:00.000Z',
     },
+    cinema: {
+      id: '01a17e75-7100-7679-b8b1-0000000000c1',
+      code: 'MAIN',
+      name: 'Ticketify Trung tâm',
+      address: '12 Lê Lợi',
+    },
     room: { id: '01a17e75-7100-7679-b8b1-0000000000d1', name: 'Phòng 1' },
     status,
     expiresAt: '2099-11-01T10:10:00.000Z',

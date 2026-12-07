@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -23,6 +24,7 @@ import {
 } from '@nestjs/swagger';
 import { type AdminRoom, type AdminRoomSummary, Role } from '@ticketify/shared';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { CinemaFilterDto } from '../cinemas/dto/cinema.dto';
 import { CreateRoomDto, RenameRoomDto, UpdateSeatsDto } from './dto/room.dto';
 import { RoomsService } from './rooms.service';
 
@@ -38,13 +40,14 @@ export class AdminRoomsController {
 
   @Get()
   @ApiOkResponse({ description: 'Rooms by name, with total and active seat counts' })
-  list(): Promise<AdminRoomSummary[]> {
-    return this.rooms.list();
+  list(@Query() query: CinemaFilterDto): Promise<AdminRoomSummary[]> {
+    return this.rooms.list(query.cinemaId);
   }
 
   @Post()
   @ApiCreatedResponse({ description: 'Room with its rows×cols grid, every seat STANDARD and on' })
-  @ApiConflictResponse({ description: 'ROOM_NAME_TAKEN' })
+  @ApiConflictResponse({ description: 'ROOM_NAME_TAKEN (within the cinema)' })
+  @ApiUnprocessableEntityResponse({ description: 'CINEMA_REQUIRED: no such cinema, or none given' })
   create(@Body() dto: CreateRoomDto): Promise<AdminRoom> {
     return this.rooms.create(dto);
   }

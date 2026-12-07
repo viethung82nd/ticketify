@@ -11,6 +11,7 @@ import {
   buildRoomLayout,
   GENRES,
   MOVIES,
+  CINEMAS,
   ROOMS,
   SEAT_PRICES,
   type SeedRoom,
@@ -66,15 +67,38 @@ async function seedPrices(prisma: PrismaClient): Promise<void> {
   }
 }
 
-async function seedRooms(prisma: PrismaClient): Promise<void> {
-  for (const spec of ROOMS) await seedRoom(prisma, spec);
+/**
+ * Seeded cinemas, ACTIVE, each with its seed manager unless an admin already put someone in
+ * charge (an existing assignment is never replaced).
+ */
+async function seedCinemas(prisma: PrismaClient): Promise<Map<string, string>> {
+  const ids = new Map<string, string>();
+  for (const { managerEmail, ...cinema } of CINEMAS) {
+    const row = await prisma.cinema.upsert({
+      where: { code: cinema.code },
+      update: { ...cinema, status: 'ACTIVE' },
+      create: { ...cinema, status: 'ACTIVE' },
+    });
+    ids.set(cinema.code, row.id);
+    const active = await prisma.cinemaManager.findFirst({
+      where: { cinemaId: row.id, unassignedAt: null },
+    });
+    if (active) continue;
+    const manager = await prisma.user.findUniqueOrThrow({ where: { email: managerEmail } });
+    await prisma.cinemaManager.create({ data: { cinemaId: row.id, userId: manager.id } });
+  }
+  return ids;
 }
 
-async function seedRoom(prisma: PrismaClient, spec: SeedRoom): Promise<void> {
+async function seedRooms(prisma: PrismaClient, cinemaIds: Map<string, string>): Promise<void> {
+  for (const spec of ROOMS) await seedRoom(prisma, spec, cinemaIds.get(spec.cinemaCode)!);
+}
+
+async function seedRoom(prisma: PrismaClient, spec: SeedRoom, cinemaId: string): Promise<void> {
   const room = await prisma.room.upsert({
-    where: { name: spec.name },
+    where: { cinemaId_name: { cinemaId, name: spec.name } },
     update: { rows: spec.rows, cols: spec.cols },
-    create: { name: spec.name, rows: spec.rows, cols: spec.cols },
+    create: { cinemaId, name: spec.name, rows: spec.rows, cols: spec.cols },
   });
   await prisma.$transaction(
     buildRoomLayout(spec.rows, spec.cols).map((seat) =>
@@ -123,7 +147,7 @@ async function main(): Promise<void> {
   try {
     await seedUsers(prisma, env);
     await seedPrices(prisma);
-    await seedRooms(prisma);
+    await seedRooms(prisma, await seedCinemas(prisma));
     await seedStaffScopes(prisma);
     await seedCatalog(prisma);
     const images = await seedMovieImages(prisma, seedStorageOf(env));

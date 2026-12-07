@@ -1,0 +1,25 @@
+import { Module } from '@nestjs/common';
+import { ReportsModule } from '../reports/reports.module';
+import { RoomsModule } from '../rooms/rooms.module';
+import { ShowtimesModule } from '../showtimes/showtimes.module';
+import { AdminCinemasController } from './admin-cinemas.controller';
+import { CinemaAccessGuard } from './cinema-access.guard';
+import { CinemasController } from './cinemas.controller';
+import { CinemasService } from './cinemas.service';
+import { ManagerCinemaController, ManagerCinemasController } from './manager-cinemas.controller';
+
+/**
+ * Cinemas and their managers (docs/MULTI_CINEMA.md): the admin's cinema list, the public list,
+ * and the manager routes, which reuse the room, showtime and report services scoped to one cinema.
+ */
+@Module({
+  imports: [RoomsModule, ShowtimesModule, ReportsModule],
+  controllers: [
+    AdminCinemasController,
+    CinemasController,
+    ManagerCinemasController,
+    ManagerCinemaController,
+  ],
+  providers: [CinemasService, CinemaAccessGuard],
+})
+export class CinemasModule {}

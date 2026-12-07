@@ -40,6 +40,19 @@ export const USERS: SeedUser[] = [
     role: 'TICKET_CHECKER',
     passwordEnv: 'SEED_STAFF_PASSWORD',
   },
+  // One manager per seeded cinema (docs/MULTI_CINEMA.md); see CINEMAS.
+  {
+    email: 'quanly@ticketify.local',
+    fullName: 'Quản lý rạp Trung tâm',
+    role: 'CINEMA_MANAGER',
+    passwordEnv: 'SEED_STAFF_PASSWORD',
+  },
+  {
+    email: 'quanly.thuduc@ticketify.local',
+    fullName: 'Quản lý rạp Thủ Đức',
+    role: 'CINEMA_MANAGER',
+    passwordEnv: 'SEED_STAFF_PASSWORD',
+  },
   {
     email: 'user@ticketify.local',
     fullName: 'Khách hàng mẫu',
@@ -355,17 +368,47 @@ export const MOVIES: SeedMovie[] = [
   },
 ];
 
+export interface SeedCinema {
+  /** MAIN is the cinema the multi-cinema migration put every existing room in. */
+  code: string;
+  name: string;
+  address: string;
+  phone: string;
+  /** Seed user put in charge when the cinema has no active manager. */
+  managerEmail: string;
+}
+
+export const CINEMAS: SeedCinema[] = [
+  {
+    code: 'MAIN',
+    name: 'Ticketify Trung tâm',
+    address: '12 Lê Lợi, Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+    phone: '028 3822 0001',
+    managerEmail: 'quanly@ticketify.local',
+  },
+  {
+    code: 'THUDUC',
+    name: 'Ticketify Thủ Đức',
+    address: '216 Võ Văn Ngân, Bình Thọ, TP. Thủ Đức, TP. Hồ Chí Minh',
+    phone: '028 3822 0002',
+    managerEmail: 'quanly.thuduc@ticketify.local',
+  },
+];
+
 export interface SeedRoom {
+  cinemaCode: string;
+  /** Distinct across seeded cinemas too: the showtime seed finds rooms by name. */
   name: string;
   rows: number;
   cols: number;
 }
 
-/** Three rooms of different sizes; the layout of each comes from buildRoomLayout. */
+/** Rooms of different sizes; the layout of each comes from buildRoomLayout. */
 export const ROOMS: SeedRoom[] = [
-  { name: 'Phòng 1', rows: 10, cols: 12 },
-  { name: 'Phòng 2', rows: 9, cols: 10 },
-  { name: 'Phòng 3', rows: 10, cols: 14 },
+  { cinemaCode: 'MAIN', name: 'Phòng 1', rows: 10, cols: 12 },
+  { cinemaCode: 'MAIN', name: 'Phòng 2', rows: 9, cols: 10 },
+  { cinemaCode: 'MAIN', name: 'Phòng 3', rows: 10, cols: 14 },
+  { cinemaCode: 'THUDUC', name: 'Phòng A', rows: 9, cols: 12 },
 ];
 
 export interface SeatSpec {

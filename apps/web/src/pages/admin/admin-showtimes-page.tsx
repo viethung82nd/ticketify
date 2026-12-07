@@ -26,6 +26,7 @@ import {
 } from '@/features/showtimes/showtimes-api';
 import { apiErrorOf } from '@/lib/api-error';
 import { cinemaDate, cinemaTime, cinemaToday, longDayLabel, nextDays } from '@/lib/cinema-time';
+import { useWorkspace } from '@/features/cinemas/workspace';
 import { cn } from '@/lib/utils';
 
 const bookingCountsSchema = z.object({ heldCount: z.number(), soldCount: z.number() });
@@ -59,8 +60,9 @@ function CancelDialog({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const { api } = useWorkspace();
   const mutation = useMutation({
-    mutationFn: (id: string) => cancelShowtime(id),
+    mutationFn: (id: string) => cancelShowtime(api, id),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: showtimeKeys.all });
       onClose();
@@ -81,8 +83,8 @@ function CancelDialog({
         <AlertDialogDescription>
           Suất <strong className="text-cream">{showtime?.movie.title}</strong> lúc{' '}
           <strong className="text-cream">{showtime ? cinemaTime(showtime.startsAt) : ''}</strong>{' '}
-          tại {showtime?.room.name} sẽ bị hủy và không hiện với khách nữa. Chỉ hủy được suất chưa
-          bắt đầu và chưa có ghế nào được giữ hoặc bán.
+          tại {showtime?.cinema.name}, {showtime?.room.name} sẽ bị hủy và không hiện với khách nữa.
+          Chỉ hủy được suất chưa bắt đầu và chưa có ghế nào được giữ hoặc bán.
         </AlertDialogDescription>
         <FormAlert message={mutation.error ? cancelErrorMessage(mutation.error) : null} />
         <div className="flex justify-end gap-2 pt-2">
@@ -124,7 +126,8 @@ export function AdminShowtimesPage() {
   const [params, setParams] = useSearchParams();
   const requested = params.get('date') ?? '';
   const date = isIsoDate(requested) ? requested : today;
-  const { data, isPending, error, refetch, isFetching } = useAdminShowtimes(date);
+  const { api, pages, cinemaId } = useWorkspace();
+  const { data, isPending, error, refetch, isFetching } = useAdminShowtimes(api, date);
   const [toCancel, setToCancel] = useState<AdminShowtime | null>(null);
 
   const select = (next: string) => setParams(next === today ? {} : { date: next });
@@ -137,7 +140,7 @@ export function AdminShowtimesPage() {
       description="Theo ngày, giờ Việt Nam. Giờ kết thúc đã gồm thời gian dọn phòng."
       actions={
         <Button asChild className="h-10 rounded-xl px-4 font-semibold">
-          <Link to={`/admin/showtimes/new?date=${date}`}>
+          <Link to={`${pages}/showtimes/new?date=${date}`}>
             <Plus aria-hidden />
             Thêm suất chiếu
           </Link>
@@ -176,7 +179,7 @@ export function AdminShowtimesPage() {
       ) : data.length === 0 ? (
         <EmptyState title="Chưa có suất chiếu nào trong ngày này">
           <Link
-            to={`/admin/showtimes/new?date=${date}`}
+            to={`${pages}/showtimes/new?date=${date}`}
             className="font-semibold text-brand hover:underline"
           >
             Thêm suất chiếu
@@ -219,7 +222,14 @@ export function AdminShowtimesPage() {
                   className={cn(showtime.status === 'CANCELLED' && 'text-muted-foreground')}
                 >
                   <td className="px-4 py-3 font-medium text-cream">{showtime.movie.title}</td>
-                  <td className="px-4 py-3">{showtime.room.name}</td>
+                  <td className="px-4 py-3">
+                    {!cinemaId && (
+                      <span className="block text-xs text-muted-foreground">
+                        {showtime.cinema.name}
+                      </span>
+                    )}
+                    {showtime.room.name}
+                  </td>
                   <td className="px-4 py-3 font-semibold text-cream tabular-nums">
                     {cinemaTime(showtime.startsAt)}
                   </td>

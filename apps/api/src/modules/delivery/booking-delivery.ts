@@ -25,6 +25,8 @@ export interface DeliveryBooking {
   user: { id: string; email: string; fullName: string };
   movie: { title: string };
   showtime: { id: string; startsAt: Date; endsAt: Date };
+  /** Where the showtime plays (showtime → room → cinema). */
+  cinema: { name: string; address: string };
   room: { name: string };
   /** Seats of the booking, by row then number. */
   seats: { seatId: string; label: string; type: SeatType; price: number }[];
@@ -63,7 +65,7 @@ export class BookingDelivery {
             startsAt: true,
             endsAt: true,
             movie: { select: { title: true } },
-            room: { select: { name: true } },
+            room: { select: { name: true, cinema: { select: { name: true, address: true } } } },
           },
         },
         seats: {
@@ -122,7 +124,8 @@ export class BookingDelivery {
         startsAt: booking.showtime.startsAt,
         endsAt: booking.showtime.endsAt,
       },
-      room: booking.showtime.room,
+      cinema: booking.showtime.room.cinema,
+      room: { name: booking.showtime.room.name },
       seats,
       tickets,
     };
