@@ -155,7 +155,12 @@ async function main(): Promise<void> {
     const email = `smoke-${suffix}@ticketify.local`;
     const user = await call<{ accessToken: string; user: { id: string } }>('/auth/register', {
       method: 'POST',
-      body: { email, password: PASSWORD, fullName: 'Nguyễn Thị Hồng Nhung' },
+      body: {
+        email,
+        password: PASSWORD,
+        fullName: 'Nguyễn Thị Hồng Nhung',
+        acceptTerms: true,
+      },
     });
     const seatIds = room.seats
       .sort((a, b) => a.row.localeCompare(b.row) || a.number - b.number)

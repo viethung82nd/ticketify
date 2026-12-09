@@ -7,6 +7,7 @@ import { DateChips } from '@/components/schedule/date-chips';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { useCinemas } from '@/features/cinemas/cinemas-api';
+import { useFavoriteCinemaId } from '@/features/cinemas/favorite-cinema';
 import { useMovieShowtimeDates, useMovieShowtimes } from '@/features/showtimes/showtimes-api';
 import { cinemaTime, cinemaToday, longDayLabel, nextDays } from '@/lib/cinema-time';
 import { cn } from '@/lib/utils';
@@ -23,6 +24,24 @@ function nearestDate(dates: string[], selected: string): string | undefined {
   const distance = (date: string) =>
     Math.abs(new Date(`${date}T00:00:00Z`).getTime() - new Date(`${selected}T00:00:00Z`).getTime());
   return distance(later) <= distance(earlier) ? later : earlier;
+}
+
+/** Showtimes (already by start) grouped by city, then cinema, each in order of first showtime. */
+function groupByCityAndCinema(
+  showtimes: ShowtimeListItem[],
+  cityOf: (cinemaId: string) => string,
+): [string, [ShowtimeListItem['cinema'], ShowtimeListItem[]][]][] {
+  type Entry = [ShowtimeListItem['cinema'], ShowtimeListItem[]];
+  const cities = new Map<string, Map<string, Entry>>();
+  for (const showtime of showtimes) {
+    const city = cityOf(showtime.cinema.id);
+    const cinemas = cities.get(city) ?? new Map<string, Entry>();
+    const entry: Entry = cinemas.get(showtime.cinema.id) ?? [showtime.cinema, []];
+    entry[1].push(showtime);
+    cinemas.set(showtime.cinema.id, entry);
+    cities.set(city, cinemas);
+  }
+  return [...cities].map(([city, cinemas]) => [city, [...cinemas.values()]]);
 }
 
 /** One showtime; opens its seat map (`/showtimes/:id/book`, sign-in required) unless sold out. */
@@ -83,7 +102,10 @@ function ShowtimeCard({ showtime }: { showtime: ShowtimeListItem }) {
 export function MovieSchedule({ movieId }: { movieId: string }) {
   const today = cinemaToday();
   const [selected, setSelected] = useState(today);
-  const [cinemaId, setCinemaId] = useState('');
+  // Until the visitor picks one, their favourite cinema (if any) is the filter.
+  const favoriteCinemaId = useFavoriteCinemaId();
+  const [picked, setPicked] = useState<string | null>(null);
+  const cinemaId = picked ?? favoriteCinemaId;
   const cinemas = useCinemas();
   const showtimes = useMovieShowtimes(movieId, selected, cinemaId);
   const dates = useMovieShowtimeDates(movieId, cinemaId);
@@ -101,6 +123,8 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
       ? `Không có suất chiếu vào ${longDayLabel(selected)}.`
       : `${showtimes.data.length} suất chiếu ${longDayLabel(selected)}.`
     : '';
+
+  const cityOf = (cinemaId: string) => cinemas.data?.find((c) => c.id === cinemaId)?.city ?? 'Khác';
 
   let body;
   if (showtimes.isPending) {
@@ -138,11 +162,23 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
     );
   } else {
     body = (
-      <ul aria-label={`Suất chiếu ${longDayLabel(selected)}`} className="grid gap-3 sm:grid-cols-4">
-        {showtimes.data.map((showtime) => (
-          <ShowtimeCard key={showtime.id} showtime={showtime} />
+      <div aria-label={`Suất chiếu ${longDayLabel(selected)}`} className="space-y-6">
+        {groupByCityAndCinema(showtimes.data, cityOf).map(([city, cinemasOfCity]) => (
+          <section key={city} className="space-y-4">
+            <h3 className="font-serif text-xl font-semibold text-cream">{city}</h3>
+            {cinemasOfCity.map(([cinema, list]) => (
+              <div key={cinema.id} className="space-y-2">
+                <h4 className="text-sm font-semibold text-muted-foreground">{cinema.name}</h4>
+                <ul className="grid gap-3 sm:grid-cols-4">
+                  {list.map((showtime) => (
+                    <ShowtimeCard key={showtime.id} showtime={showtime} />
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </section>
         ))}
-      </ul>
+      </div>
     );
   }
 
@@ -153,12 +189,18 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
           <label htmlFor="chon-rap" className="block text-sm font-medium text-cream">
             Chọn rạp
           </label>
-          <Select id="chon-rap" value={cinemaId} onChange={(e) => setCinemaId(e.target.value)}>
+          <Select id="chon-rap" value={cinemaId} onChange={(e) => setPicked(e.target.value)}>
             <option value="">Tất cả rạp</option>
-            {cinemas.data?.map((cinema) => (
-              <option key={cinema.id} value={cinema.id}>
-                {cinema.name} — {cinema.address}
-              </option>
+            {[...new Set(cinemas.data?.map((c) => c.city))].map((city) => (
+              <optgroup key={city} label={city}>
+                {cinemas.data
+                  ?.filter((c) => c.city === city)
+                  .map((cinema) => (
+                    <option key={cinema.id} value={cinema.id}>
+                      {cinema.name} — {cinema.address}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </Select>
         </div>

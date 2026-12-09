@@ -4,9 +4,12 @@ import {
   adminCinemaDetailSchema,
   adminCinemaSchema,
   type CinemaReport,
+  type CinemaSpecialShowtime,
+  cinemaSpecialShowtimeSchema,
   cinemaReportSchema,
   type CinemaStatus,
   type CreateCinemaRequest,
+  priceRuleSchema,
   type PublicCinema,
   publicCinemaSchema,
   type UpdateCinemaRequest,
@@ -20,6 +23,20 @@ import { apiClient } from '@/lib/api-client';
 /** `GET /cinemas`: the ACTIVE cinemas, by name. */
 export async function listCinemas(): Promise<PublicCinema[]> {
   return z.array(publicCinemaSchema).parse((await apiClient.get<unknown>('/cinemas')).data);
+}
+
+export async function getCinema(id: string): Promise<PublicCinema> {
+  return publicCinemaSchema.parse((await apiClient.get<unknown>(`/cinemas/${id}`)).data);
+}
+
+export async function listSpecialShowtimes(id: string): Promise<CinemaSpecialShowtime[]> {
+  const res = await apiClient.get<unknown>(`/cinemas/${id}/special-showtimes`);
+  return z.array(cinemaSpecialShowtimeSchema).parse(res.data);
+}
+
+export async function listCinemaPriceRules(id: string) {
+  const res = await apiClient.get<unknown>(`/cinemas/${id}/price-rules`);
+  return z.array(priceRuleSchema).parse(res.data);
 }
 
 // ─── Admin ───
@@ -82,6 +99,23 @@ export const cinemaKeys = {
   report: (id: string, range: { from: string; to: string }) =>
     ['cinemas', 'report', id, range] as const,
 };
+
+export const useCinema = (id: string) =>
+  useQuery({ queryKey: ['cinemas', 'public', id], queryFn: () => getCinema(id) });
+
+export const useCinemaSpecialShowtimes = (id: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['cinemas', 'special', id],
+    queryFn: () => listSpecialShowtimes(id),
+    enabled,
+  });
+
+export const useCinemaPriceRules = (id: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['cinemas', 'prices', id],
+    queryFn: () => listCinemaPriceRules(id),
+    enabled,
+  });
 
 export const useCinemas = () => useQuery({ queryKey: cinemaKeys.public, queryFn: listCinemas });
 

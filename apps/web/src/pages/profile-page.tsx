@@ -5,6 +5,8 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { ErrorState } from '@/components/catalog/query-states';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { useCinemas } from '@/features/cinemas/cinemas-api';
 import { useAuthStore } from '@/features/auth/auth-store';
 import {
   changePassword,
@@ -77,6 +79,8 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const [fullName, setFullName] = useState(profile.fullName);
   const [dateOfBirth, setDateOfBirth] = useState(profile.dateOfBirth ?? '');
   const [phone, setPhone] = useState(profile.phone ?? '');
+  const [favoriteCinemaId, setFavoriteCinemaId] = useState(profile.favoriteCinemaId ?? '');
+  const cinemas = useCinemas();
   const [currentPassword, setCurrentPassword] = useState('');
   const phoneChanged = (phone.trim() || null) !== profile.phone;
   const save = useMutation({
@@ -84,6 +88,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
       updateProfile({
         fullName,
         dateOfBirth: dateOfBirth || null,
+        favoriteCinemaId: favoriteCinemaId || null,
         ...(phoneChanged ? { phone: phone.trim() || null, currentPassword } : {}),
       }),
     onSuccess: (updated) => {
@@ -102,6 +107,16 @@ function ProfileForm({ profile }: { profile: Profile }) {
       </Field>
       <Field label="Ngày sinh">
         <Input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+      </Field>
+      <Field label="Rạp yêu thích (lịch chiếu mặc định)">
+        <Select value={favoriteCinemaId} onChange={(e) => setFavoriteCinemaId(e.target.value)}>
+          <option value="">Không chọn</option>
+          {cinemas.data?.map((cinema) => (
+            <option key={cinema.id} value={cinema.id}>
+              {cinema.name}
+            </option>
+          ))}
+        </Select>
       </Field>
       <Field label="Số điện thoại">
         <Input inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />

@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AUTH_LIMITS, PHONE_PATTERN } from '@ticketify/shared';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { Equals, IsEmail, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import { normalizeEmailValue, trimValue } from '../../../common/dto/transforms';
 
 /** Mirrors `registerRequestSchema` in @ticketify/shared. */
@@ -28,4 +28,8 @@ export class RegisterDto {
   @IsOptional()
   @Matches(PHONE_PATTERN)
   phone?: string;
+
+  @ApiProperty({ enum: [true], description: 'The terms of use must be accepted' })
+  @Equals(true)
+  acceptTerms: true;
 }

@@ -26,6 +26,7 @@ import {
   ONLINE_SALES_CLOSED_MESSAGE,
   voucherErrorMessage,
 } from '@/features/bookings/booking-errors';
+import { ageNotices } from '@/features/bookings/age-notices';
 import { holdBooking, pendingBookingOf, seatIdsOf } from '@/features/bookings/bookings-api';
 import { errorCodeOf } from '@/features/catalog/catalog-errors';
 import { useCombos } from '@/features/combos/combos-api';
@@ -393,6 +394,19 @@ export function BookingPage() {
         </p>
       </header>
       <BookingStepper current={0} />
+      {ageNotices(showtime.movie.ageRating, showtime).length > 0 && (
+        <ul aria-label="Lưu ý về độ tuổi" className="space-y-2">
+          {ageNotices(showtime.movie.ageRating, showtime).map((text) => (
+            <li
+              key={text}
+              className="flex gap-2 rounded-xl border border-line/15 bg-surface px-4 py-2.5 text-sm text-cream"
+            >
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+              {text}
+            </li>
+          ))}
+        </ul>
+      )}
       <LiveBand live={live} />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">

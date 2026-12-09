@@ -18,7 +18,11 @@ const COLUMNS: FooterColumn[] = [
   },
   {
     title: 'Rạp',
-    items: [{ label: 'Thông tin rạp' }, { label: 'Giá vé' }, { label: 'Combo bắp nước' }],
+    items: [
+      { label: 'Thông tin rạp', to: '/cinemas' },
+      { label: 'Giá vé', to: '/cinemas' },
+      { label: 'Combo bắp nước' },
+    ],
   },
   {
     title: 'Công ty',
@@ -27,8 +31,9 @@ const COLUMNS: FooterColumn[] = [
   {
     title: 'Hỗ trợ',
     items: [
-      { label: 'Câu hỏi thường gặp' },
-      { label: 'Điều khoản sử dụng' },
+      { label: 'Quy định', to: '/rules' },
+      { label: 'Câu hỏi thường gặp', to: '/faq' },
+      { label: 'Điều khoản sử dụng', to: '/terms' },
       { label: 'Trạng thái hệ thống', to: '/status' },
     ],
   },

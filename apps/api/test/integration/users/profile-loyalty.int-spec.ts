@@ -222,6 +222,30 @@ describe('Profile, password, email OTP and loyalty points (real Postgres + Redis
       expect((await as(user.id, 'patch', '/me', { dateOfBirth: '20/05/1998' })).status).toBe(400);
     });
 
+    it('a favourite cinema must be ACTIVE; null clears it', async () => {
+      const user = await newUser();
+      const cinema = await db.prisma.cinema.create({
+        data: {
+          code: 'FAV-' + randomUUID().slice(0, 6).toUpperCase(),
+          name: 'Yêu thích',
+          address: '1 A',
+          status: 'ACTIVE',
+        },
+      });
+      const hidden = await db.prisma.cinema.create({
+        data: { code: 'HID-' + randomUUID().slice(0, 6).toUpperCase(), name: 'Ẩn', address: '1 B' },
+      });
+      const ok = await as(user.id, 'patch', '/me', { favoriteCinemaId: cinema.id });
+      expect(bodyOf<Profile>(ok).favoriteCinemaId).toBe(cinema.id);
+      const refused = await as(user.id, 'patch', '/me', { favoriteCinemaId: hidden.id });
+      expect(refused.status).toBe(404);
+      expect(errorOf(refused).code).toBe('CINEMA_NOT_FOUND');
+      const cleared = await as(user.id, 'patch', '/me', { favoriteCinemaId: null });
+      expect(bodyOf<Profile>(cleared).favoriteCinemaId).toBeNull();
+      // Other tests create rooms without naming a cinema, which needs exactly one ACTIVE cinema.
+      await db.prisma.cinema.deleteMany({ where: { id: { in: [cinema.id, hidden.id] } } });
+    });
+
     it('a new phone needs the current password: 422 PASSWORD_REQUIRED, WRONG_PASSWORD, then 200', async () => {
       const user = await newUser({ phone: '0912345678' });
       const none = await as(user.id, 'patch', '/me', { phone: '0987654321' });

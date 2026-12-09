@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AUTH_LIMITS, OTP_LIMITS, PHONE_PATTERN } from '@ticketify/shared';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { IsEmail, IsOptional, IsUUID, IsString, Length, Matches, MaxLength } from 'class-validator';
 import { normalizeEmailValue, trimNfcValue, trimValue } from '../../../common/dto/transforms';
 import { IsIsoDate, OptionalNotNull } from '../../../common/dto/validators';
 
@@ -28,6 +28,11 @@ export class UpdateProfileDto {
   @IsOptional()
   @Matches(PHONE_PATTERN)
   phone?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, description: 'An ACTIVE cinema; null clears it' })
+  @IsOptional()
+  @IsUUID()
+  favoriteCinemaId?: string | null;
 
   @ApiPropertyOptional({ description: 'Required when phone changes' })
   @OptionalNotNull()

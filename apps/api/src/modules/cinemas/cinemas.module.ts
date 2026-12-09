@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PricingModule } from '../pricing/pricing.module';
 import { ReportsModule } from '../reports/reports.module';
 import { RoomsModule } from '../rooms/rooms.module';
 import { ShowtimesModule } from '../showtimes/showtimes.module';
@@ -13,7 +14,7 @@ import { ManagerCinemaController, ManagerCinemasController } from './manager-cin
  * and the manager routes, which reuse the room, showtime and report services scoped to one cinema.
  */
 @Module({
-  imports: [RoomsModule, ShowtimesModule, ReportsModule],
+  imports: [PricingModule, RoomsModule, ShowtimesModule, ReportsModule],
   controllers: [
     AdminCinemasController,
     CinemasController,

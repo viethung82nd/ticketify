@@ -1,7 +1,17 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { AgeRating, CATALOG_LIMITS, MovieStatus, SLUG_PATTERN } from '@ticketify/shared';
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { blankToUndefined } from '../../../common/dto/transforms';
 
 const MOVIE_STATUSES = Object.values(MovieStatus);
@@ -36,6 +46,13 @@ export class ListMoviesQueryDto {
   @IsOptional()
   @IsIn(AGE_RATINGS)
   ageRating?: AgeRating;
+
+  @ApiPropertyOptional({
+    description: 'Only movies with an upcoming showtime on sale online at this cinema',
+  })
+  @IsOptional()
+  @IsUUID()
+  cinemaId?: string;
 
   @ApiPropertyOptional({ description: 'Genre slug' })
   @IsOptional()

@@ -11,6 +11,7 @@ export const CINEMA_LIMITS = {
   codePattern: /^[A-Z0-9-]{2,20}$/,
   nameMax: 100,
   addressMax: 300,
+  cityMax: 50,
   phoneMax: 20,
   emailMax: 254,
 } as const;
@@ -46,6 +47,8 @@ const cinemaEmailSchema = z
 const cinemaFields = {
   name: required('tên rạp', CINEMA_LIMITS.nameMax),
   address: required('địa chỉ', CINEMA_LIMITS.addressMax),
+  /** Left out: the default city on a create, unchanged on an update. */
+  city: required('thành phố', CINEMA_LIMITS.cityMax).optional(),
   phone: cinemaPhoneSchema.optional(),
   email: cinemaEmailSchema.optional(),
 };
@@ -84,6 +87,7 @@ export type CinemaRef = z.infer<typeof cinemaRefSchema>;
 /** `GET /cinemas`, `GET /cinemas/:id`: an ACTIVE cinema as customers see it. */
 export const publicCinemaSchema = cinemaRefSchema.extend({
   address: z.string(),
+  city: z.string(),
   phone: z.string().nullable(),
   email: z.string().nullable(),
 });
@@ -171,3 +175,15 @@ export const CinemaErrorCode = {
   USER_MANAGES_CINEMA: 'USER_MANAGES_CINEMA',
 } as const;
 export type CinemaErrorCode = (typeof CinemaErrorCode)[keyof typeof CinemaErrorCode];
+
+// ─── Cinema page (ROADMAP C.4) ───
+
+/** One upcoming special showtime of a cinema, with its movie (`GET /cinemas/:id/special-showtimes`). */
+export const cinemaSpecialShowtimeSchema = z.object({
+  id: z.uuid(),
+  startsAt: z.string(),
+  endsAt: z.string(),
+  room: z.object({ id: z.uuid(), name: z.string() }),
+  movie: z.object({ id: z.uuid(), slug: z.string(), title: z.string() }),
+});
+export type CinemaSpecialShowtime = z.infer<typeof cinemaSpecialShowtimeSchema>;

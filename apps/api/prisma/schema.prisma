@@ -208,27 +208,31 @@ enum VoucherUsageStatus {
 // ───────────────────────────── Users & auth ─────────────────────────────
 
 model User {
-  id            String     @id @default(uuid(7)) @db.Uuid
+  id               String     @id @default(uuid(7)) @db.Uuid
   /// Stored lower-cased by the application.
-  email         String     @unique
+  email            String     @unique
   /// argon2id hash.
-  passwordHash  String     @map("password_hash")
-  fullName      String     @map("full_name")
-  phone         String?
-  role          Role       @default(USER)
+  passwordHash     String     @map("password_hash")
+  fullName         String     @map("full_name")
+  phone            String?
+  role             Role       @default(USER)
   /// UC-C02. Cinema calendar date.
-  dateOfBirth   DateTime?  @map("date_of_birth") @db.Date
+  dateOfBirth      DateTime?  @map("date_of_birth") @db.Date
   /// Never goes down (GREATEST over the enum order). CHECK users_loyalty_check.
-  tier          MemberTier @default(MEMBER)
+  tier             MemberTier @default(MEMBER)
   /// VND paid over all confirmed bookings; decides the tier.
-  lifetimeSpend Int        @default(0) @map("lifetime_spend")
+  lifetimeSpend    Int        @default(0) @map("lifetime_spend")
   /// Sum of the ledger; CHECK >= 0.
-  pointsBalance Int        @default(0) @map("points_balance")
+  pointsBalance    Int        @default(0) @map("points_balance")
   /// UC-A08: set = cannot sign in or refresh. CHECK users_lock_check (reason with every lock).
-  lockedAt      DateTime?  @map("locked_at") @db.Timestamptz(3)
-  lockedReason  String?    @map("locked_reason")
-  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lockedAt         DateTime?  @map("locked_at") @db.Timestamptz(3)
+  lockedReason     String?    @map("locked_reason")
+  /// ROADMAP C.7: when the terms were accepted at sign-up (NULL: account older than the checkbox).
+  termsAcceptedAt  DateTime?  @map("terms_accepted_at") @db.Timestamptz(3)
+  /// ROADMAP C.7: the default cinema of the schedule; cleared if the cinema is ever deleted.
+  favoriteCinemaId String?    @map("favorite_cinema_id") @db.Uuid
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   reconciliationBatches ReconciliationBatch[]
   refreshTokens         RefreshToken[]
@@ -246,11 +250,13 @@ model User {
   roomScopes StaffRoomScope[]
 
   cinemaAssignments CinemaManager[]
+  favoriteCinema    Cinema?         @relation("FavoriteCinema", fields: [favoriteCinemaId], references: [id], onDelete: SetNull)
 
   seatIncidentsOpened   SeatIncident[]    @relation("SeatIncidentOpenedBy")
   seatIncidentsResolved SeatIncident[]    @relation("SeatIncidentResolvedBy")
   concessionOrders      ConcessionOrder[]
 
+  @@index([favoriteCinemaId])
   @@map("users")
 }
 
@@ -405,6 +411,8 @@ model Cinema {
   code      String       @unique
   name      String
   address   String
+  /// ROADMAP C.4: the movie page groups cinemas by city.
+  city      String       @default("TP. Hồ Chí Minh")
   phone     String?
   email     String?
   /// INACTIVE: hidden from customers and no new holds; bookings already made are unaffected.
@@ -414,6 +422,7 @@ model Cinema {
 
   rooms    Room[]
   managers CinemaManager[]
+  fans     User[]          @relation("FavoriteCinema")
 
   productStocks    ProductStock[]
   concessionOrders ConcessionOrder[]

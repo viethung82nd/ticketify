@@ -5,9 +5,12 @@ import {
   CATALOG_LIMITS,
   cinemaInstantOf,
   CatalogErrorCode,
+  CinemaStatus,
   MovieStatus,
   type Movie as MovieView,
+  onSaleOnlineAfter,
   type Page,
+  ShowtimeStatus,
 } from '@ticketify/shared';
 import { formatIsoDate, parseIsoDate } from '../../common/calendar-date';
 import { apiException } from '../../common/errors/api-error';
@@ -160,6 +163,15 @@ export class MoviesService {
     else if (!options.includeEnded) where.status = { not: MovieStatus.ENDED };
     if (query.ageRating) where.ageRating = query.ageRating;
     if (query.genre) where.genres = { some: { genre: { slug: query.genre } } };
+    if (query.cinemaId) {
+      where.showtimes = {
+        some: {
+          status: ShowtimeStatus.SCHEDULED,
+          startsAt: { gt: onSaleOnlineAfter(this.clock.now()) },
+          room: { cinemaId: query.cinemaId, cinema: { status: CinemaStatus.ACTIVE } },
+        },
+      };
+    }
     if (query.q) where.id = { in: await this.searchIds(query.q) };
 
     const [total, movies] = await this.prisma.$transaction([

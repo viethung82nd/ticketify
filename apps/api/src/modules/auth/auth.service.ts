@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { type AuthSession, AuthErrorCode } from '@ticketify/shared';
 import { apiException } from '../../common/errors/api-error';
 import { Prisma, type User } from '../../generated/prisma/client';
+import { ClockService } from '../../infra/clock/clock.service';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { toCurrentUser } from '../users/user-view';
 import type { LoginDto } from './dto/login.dto';
@@ -29,6 +30,7 @@ export class AuthService {
     private readonly refreshTokens: RefreshTokenService,
     private readonly rateLimiter: LoginRateLimiter,
     private readonly registerLimiter: RegisterRateLimiter,
+    private readonly clock: ClockService,
   ) {}
 
   /**
@@ -47,6 +49,7 @@ export class AuthService {
           passwordHash,
           fullName: dto.fullName,
           phone: dto.phone,
+          termsAcceptedAt: this.clock.now(),
           refreshTokens: { create: data },
         },
       });
