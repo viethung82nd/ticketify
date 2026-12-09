@@ -116,8 +116,13 @@ export const showtimePreviewSchema = z.object({
   conflicts: z.array(showtimeConflictSchema),
   /** Time slot of the start (UC-A06). */
   timeSlot: z.enum(TimeSlot),
-  /** Price of each seat type the room has, as it would be locked right now (UC-A06). */
+  /**
+   * Price of each seat type the room has, as it would be locked right now (UC-A06), the movie's
+   * surcharge included.
+   */
   prices: z.array(seatTypePriceSchema),
+  /** VND of the movie's surcharge in each price above (ROADMAP C.3c); 0 = none. */
+  ticketSurcharge: z.number().int(),
 });
 export type ShowtimePreview = z.infer<typeof showtimePreviewSchema>;
 

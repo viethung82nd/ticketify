@@ -15,6 +15,8 @@ export const CATALOG_LIMITS = {
   castMax: 20,
   languageMax: 50,
   trailerUrlMax: 500,
+  /** VND per seat a movie adds on top of the price (ROADMAP C.3c). */
+  ticketSurchargeMax: 500_000,
   genreNameMax: 50,
   slugMax: 120,
   searchMax: 100,
@@ -269,6 +271,18 @@ const movieFields = {
   subtitle: subtitleSchema.optional(),
   trailerUrl: trailerUrlSchema.optional(),
   endDate: endDateSchema.optional(),
+  /**
+   * VND added to every seat of the movie's new showtimes (ROADMAP C.3c), e.g. a blockbuster.
+   * Left out: 0 on a create, unchanged on an update.
+   */
+  ticketSurcharge: z
+    .number({ error: 'Phụ thu phải là số' })
+    .int({ error: 'Phụ thu phải là số nguyên (VND)' })
+    .min(0, { error: 'Phụ thu không được âm' })
+    .max(CATALOG_LIMITS.ticketSurchargeMax, {
+      error: `Phụ thu tối đa ${CATALOG_LIMITS.ticketSurchargeMax.toLocaleString('vi-VN')} ₫`,
+    })
+    .optional(),
 };
 
 /** Every movie field without the cross-field rule, for forms that add fields of their own. */
@@ -438,6 +452,8 @@ export type TrendingMovies = z.infer<typeof trendingMoviesSchema>;
 export const adminMovieSchema = movieSchema.extend({
   posterKey: z.string().nullable(),
   backdropKey: z.string().nullable(),
+  /** VND added to every seat of new showtimes (ROADMAP C.3c). */
+  ticketSurcharge: z.number().int(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
