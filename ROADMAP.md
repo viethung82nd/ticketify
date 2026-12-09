@@ -311,11 +311,11 @@ Chủ dự án so Ticketify với cinestar.com.vn ngày 09/12/2026 và chọn l�
 
 - [x] **C.1** Ngừng bán vé online 30 phút trước giờ chiếu; quầy POS vẫn bán tới giờ chiếu
 - [x] **C.2** Tồn kho bắp nước tách theo rạp
-- [ ] **C.3** Mô hình giá
+- [x] **C.3** Mô hình giá
   - [x] **C.3a** Luật giá theo rạp và theo thứ trong tuần
   - [x] **C.3b** Giá chỉ cho thành viên
   - [x] **C.3c** Phụ thu theo phim (phim bom tấn)
-  - [ ] **C.3d** Cờ suất chiếu đặc biệt
+  - [x] **C.3d** Cờ suất chiếu đặc biệt
 
 ---
 
@@ -433,6 +433,7 @@ Dòng ghi **đã duyệt 22/11/2026**: Claude tự quyết khi làm task, rồi 
 | Luật giá theo rạp và theo thứ (C.3a) | Claude quyết 10/12/2026, **chờ duyệt**: `price_rules` thêm hai điều kiện, NULL = bất kỳ như bốn điều kiện cũ: `cinema_id` (rạp của phòng chiếu) và `day_of_week` (0 = Chủ nhật … 6 = Thứ Bảy, theo ngày của rạp lúc suất bắt đầu, CHECK 0..6). Độ cụ thể giờ đếm trên sáu điều kiện, nên luật của một rạp thắng luật toàn chuỗi cùng độ ưu tiên. Ràng buộc `price_rules_no_overlap` so cả sáu điều kiện (hàm khóa được tạo lại trong migration `20261210110000_price_rule_cinema_weekday`), nên cùng điều kiện ở hai rạp khác nhau không còn bị coi là trùng. Rạp không tồn tại → `404 CINEMA_NOT_FOUND`. Request bỏ trống hai trường mới: tạo = mọi rạp, mọi thứ; cập nhật = giữ nguyên. "Thứ" là điều kiện riêng, không thay `day_type`: luật "Thứ Hai" vẫn khớp cả khi Thứ Hai là ngày lễ, muốn ngày lễ thắng thì cho luật lễ độ ưu tiên cao hơn. Cuối tuần vẫn là Thứ Bảy, Chủ nhật (Cinestar tính cả Thứ Sáu): rạp nào muốn Thứ Sáu giá cuối tuần thì thêm luật `day_of_week = 5` |
 | Giá thành viên (C.3b) | Claude quyết 10/12/2026, **chờ duyệt**: đặt vé online luôn phải đăng nhập, nên "thành viên" = khách mua online; không xét hạng (MEMBER/VIP/VVIP). Luật giá thêm cờ `members_only`: luật có cờ chỉ đặt **giá thành viên**. Lúc tạo suất, mỗi ghế chốt hai giá: `price` (các luật không có cờ, rồi bảng giá) là giá ở quầy POS và kiosk; `member_price` (mọi luật, luật có cờ được tính thêm một điều kiện nên thắng luật giống hệt không có cờ) là giá online, NULL khi bằng `price`. Giữ ghế kênh WEB lấy `member_price` nếu có, POS và KIOSK luôn lấy `price`. Sơ đồ ghế (`GET /showtimes/:id/seats`) trả cả `price` và `memberPrice`: web tính theo `onlinePriceOf(seat)`, POS theo `price`. Xem trước suất trả thêm `memberPrice` và `memberRuleName`. Ràng buộc `price_rules_no_overlap` so thêm cờ (migration `20261210120000_member_price`). Chưa có: quầy tra số điện thoại để bán giá thành viên cho khách có tài khoản |
 | Phụ thu theo phim (C.3c) | Claude quyết 10/12/2026, **chờ duyệt**: `movies.ticket_surcharge` (VND mỗi ghế, mặc định 0, CHECK 0..500.000), sửa trong form phim. Lúc tạo suất, phụ thu được cộng vào cả `price` và `member_price` của mọi ghế rồi chốt cùng giá, nên đổi phụ thu sau đó không đổi giá suất đã tạo. Phụ thu cộng thêm vào kết quả của luật giá chứ không phải một điều kiện của luật, nên không phải nhân bản mọi luật cho phim bom tấn. Xem trước suất trả giá đã gồm phụ thu và trường `ticketSurcharge`. Chỉ admin thấy phụ thu (`AdminMovie`); khách chỉ thấy giá cuối. Phụ thu ghế đôi không cần trường mới: luật giá theo loại ghế (`seat_type = COUPLE`) đã làm được |
+| Suất chiếu đặc biệt (C.3d) | Claude quyết 10/12/2026, **chờ duyệt**: `showtimes.is_special` (chiếu sớm, ra mắt, sự kiện), chọn khi tạo suất và không sửa được sau đó (giá đã chốt lúc tạo). Suất đặc biệt không chốt giá thành viên (luật "chỉ thành viên" bị bỏ qua, online và quầy cùng một giá) và giữ ghế có mã giảm giá bị từ chối `422 VOUCHER_NOT_FOR_SPECIAL_SHOWTIME` ở mọi kênh. Các luật giá chung (rạp, thứ, định dạng, loại ghế, khung giờ) và phụ thu phim vẫn áp dụng; muốn giá riêng cho suất đặc biệt thì dùng phụ thu phim hoặc luật có độ ưu tiên cao. Lịch chiếu, sơ đồ ghế và danh sách suất của admin trả `isSpecial`; web hiện nhãn "Đặc biệt" và khóa ô mã giảm giá. Chưa làm: tab "Suất đặc biệt" ở trang rạp (mục 4) |
 
 ## Quyết định chờ
 
