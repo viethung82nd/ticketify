@@ -1,4 +1,5 @@
 import {
+  BOOKING_LIMITS,
   BookingErrorCode,
   CommonErrorCode,
   formatVnd,
@@ -48,6 +49,9 @@ export function voucherErrorMessage(error: unknown): string | undefined {
  * Vietnamese message for a failed `POST /bookings` that is not a seat conflict (those name the
  * seats, see the booking page). Never a bare "something went wrong" for a known code.
  */
+/** Shown when online sales of a showtime have closed (the counter still sells). */
+export const ONLINE_SALES_CLOSED_MESSAGE = `Đã ngừng bán vé online ${BOOKING_LIMITS.onlineSalesCutoffMinutes} phút trước giờ chiếu. Bạn vẫn có thể mua vé tại quầy của rạp.`;
+
 export function holdErrorMessage(error: unknown): string {
   if (isNetworkError(error)) {
     return 'Không kết nối được máy chủ. Bấm “Tiếp tục” để thử lại: ghế sẽ không bị giữ hai lần.';
@@ -68,6 +72,8 @@ export function holdErrorMessage(error: unknown): string {
     }
     case BookingErrorCode.SHOWTIME_STARTED:
       return 'Suất chiếu đã bắt đầu, không thể đặt vé nữa.';
+    case BookingErrorCode.ONLINE_SALES_CLOSED:
+      return ONLINE_SALES_CLOSED_MESSAGE;
     case BookingErrorCode.SHOWTIME_CANCELLED:
       return 'Suất chiếu đã bị hủy.';
     case BookingErrorCode.COMBO_NOT_AVAILABLE:
