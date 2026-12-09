@@ -281,6 +281,18 @@ describe('VNPay IPN — GET /payments/vnpay/ipn (real Postgres + Redis)', () => 
     return { user, booking, payment, seatIds: [...seatIds].sort(), showtimeId };
   }
 
+  /**
+   * The web stops selling 30 minutes before the start, so no web hold is still HELD when its showtime
+   * starts. The IPN still handles that case; to reach it, book a later showtime, then move it.
+   */
+  async function moveStart(showtimeId: string, startsAt: string) {
+    await db.prisma.$executeRaw`
+      UPDATE showtimes
+      SET ends_at = ${instant(startsAt)}::timestamptz + (ends_at - starts_at),
+          starts_at = ${instant(startsAt)}::timestamptz
+      WHERE id = ${showtimeId}::uuid`;
+  }
+
   /** A fresh showtime and one paid-for booking of `seats` seats on it (row A). */
   async function paidBooking(seats = 2) {
     const { showtime, seat } = await scene();
@@ -616,8 +628,9 @@ describe('VNPay IPN — GET /payments/vnpay/ipn (real Postgres + Redis)', () => 
 
     it('the showtime has started but not ended (late entry): still CONFIRMED', async () => {
       // Starts 17:12 Vietnam time, two minutes after the booking's expiresAt.
-      const { showtime, seat } = await scene(1, vn('2026-11-01', '17:12'));
+      const { showtime, seat } = await scene(1, vn('2026-11-01', '18:00'));
       const paid = await bookAndPay(showtime.id, [seat('A1')]);
+      await moveStart(showtime.id, vn('2026-11-01', '17:12'));
       clock.set(instant(vn('2026-11-01', '17:13')));
 
       expect((await sendIpn(ipnQuery(paid))).body).toEqual(OK);
@@ -626,8 +639,9 @@ describe('VNPay IPN — GET /payments/vnpay/ipn (real Postgres + Redis)', () => 
 
     it('the showtime is over: NEEDS_REVIEW (SHOWTIME_ENDED), no ticket, its seats released', async () => {
       // A 1-minute movie at 17:05 Vietnam time: with 15 minutes of cleanup it ends at 17:21.
-      const { showtime, seat } = await scene(1, vn('2026-11-01', '17:05'), 1);
+      const { showtime, seat } = await scene(1, vn('2026-11-01', '18:00'), 1);
       const paid = await bookAndPay(showtime.id, [seat('A1'), seat('A2')]);
+      await moveStart(showtime.id, vn('2026-11-01', '17:05'));
       clock.set(instant(vn('2026-11-01', '17:30')));
 
       expect((await sendIpn(ipnQuery(paid))).body).toEqual(OK);

@@ -1,6 +1,7 @@
 import {
   BookingErrorCode,
   BookingStatus,
+  SalesChannel,
   ShowtimeSeatStatus,
   ShowtimeStatus,
 } from '@ticketify/shared';
@@ -43,8 +44,24 @@ describe('showtimeRefusal', () => {
 
   it('SHOWTIME_STARTED from startsAt on (startsAt <= now), not only after it', () => {
     const scheduled = { status: ShowtimeStatus.SCHEDULED, startsAt };
-    expect(showtimeRefusal(scheduled, at('2026-11-01T11:59:59.999Z'))).toBeNull();
     expect(showtimeRefusal(scheduled, startsAt)).toBe(BookingErrorCode.SHOWTIME_STARTED);
+  });
+
+  it('the web stops selling 30 minutes before the start; the counter sells until the start', () => {
+    const scheduled = { status: ShowtimeStatus.SCHEDULED, startsAt };
+    const lastWebMoment = at('2026-11-01T11:29:59.999Z');
+    const cutoff = at('2026-11-01T11:30:00.000Z');
+
+    expect(showtimeRefusal(scheduled, lastWebMoment)).toBeNull();
+    expect(showtimeRefusal(scheduled, cutoff)).toBe(BookingErrorCode.ONLINE_SALES_CLOSED);
+    expect(showtimeRefusal(scheduled, cutoff, SalesChannel.WEB)).toBe(
+      BookingErrorCode.ONLINE_SALES_CLOSED,
+    );
+    expect(showtimeRefusal(scheduled, cutoff, SalesChannel.POS)).toBeNull();
+    expect(showtimeRefusal(scheduled, at('2026-11-01T11:59:59.999Z'), SalesChannel.POS)).toBeNull();
+    expect(showtimeRefusal(scheduled, startsAt, SalesChannel.POS)).toBe(
+      BookingErrorCode.SHOWTIME_STARTED,
+    );
   });
 
   it('CANCELLED wins over STARTED', () => {

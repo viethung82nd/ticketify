@@ -85,7 +85,7 @@ export class BookingsController {
   })
   @ApiUnprocessableEntityResponse({
     description:
-      'SEAT_NOT_FOUND, COUPLE_INCOMPLETE, SHOWTIME_STARTED, COMBO_NOT_AVAILABLE (details.comboIds), ' +
+      'SEAT_NOT_FOUND, COUPLE_INCOMPLETE, SHOWTIME_STARTED, ONLINE_SALES_CLOSED, COMBO_NOT_AVAILABLE (details.comboIds), ' +
       'IDEMPOTENCY_KEY_REUSED (same key, different payload), VOUCHER_NOT_AVAILABLE (unknown or ' +
       'switched off), VOUCHER_NOT_IN_EFFECT (details.startsAt/endsAt), VOUCHER_MIN_SUBTOTAL_NOT_MET ' +
       '(details.minSubtotal/subtotal)',

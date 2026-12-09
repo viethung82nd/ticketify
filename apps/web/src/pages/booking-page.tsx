@@ -4,6 +4,7 @@ import {
   type ComboItem,
   formatVnd,
   normalizeVoucherCode,
+  onlineSalesCloseAt,
   type ShowtimeSeat,
   voucherCodeSchema,
 } from '@ticketify/shared';
@@ -18,7 +19,11 @@ import { type PriceLine, PriceSummary } from '@/components/booking/price-summary
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { holdErrorMessage, voucherErrorMessage } from '@/features/bookings/booking-errors';
+import {
+  holdErrorMessage,
+  ONLINE_SALES_CLOSED_MESSAGE,
+  voucherErrorMessage,
+} from '@/features/bookings/booking-errors';
 import { holdBooking, pendingBookingOf, seatIdsOf } from '@/features/bookings/bookings-api';
 import { errorCodeOf } from '@/features/catalog/catalog-errors';
 import { useCombos } from '@/features/combos/combos-api';
@@ -150,6 +155,8 @@ export function BookingPage() {
   /** One Idempotency-Key per attempt: kept for a retry of the same selection, new once it changes. */
   const attempt = useRef<{ signature: string; key: string } | null>(null);
   const seatsRef = useRef<readonly ShowtimeSeat[]>([]);
+  /** When the page opened: past the online cutoff the page says so up front (the API refuses too). */
+  const [openedAt] = useState(() => Date.now());
 
   const onSeatsTaken = useCallback((seatIds: string[]) => {
     const theirs = seatIds.filter((id) => !submitting.current?.has(id));
@@ -333,9 +340,12 @@ export function BookingPage() {
             };
           })),
   ];
-  const canContinue = selected.length > 0 && live.phase === 'live' && !hold.isPending;
-  const blockedReason =
-    selected.length === 0
+  const salesClosed = onlineSalesCloseAt(new Date(showtime.startsAt)).getTime() <= openedAt;
+  const canContinue =
+    !salesClosed && selected.length > 0 && live.phase === 'live' && !hold.isPending;
+  const blockedReason = salesClosed
+    ? ONLINE_SALES_CLOSED_MESSAGE
+    : selected.length === 0
       ? 'Chọn ít nhất một ghế để tiếp tục.'
       : live.phase !== 'live'
         ? 'Đang chờ kết nối lại và làm mới sơ đồ ghế.'

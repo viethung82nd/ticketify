@@ -17,7 +17,17 @@ export const BOOKING_LIMITS = {
   /** `GET /me/bookings` page size. */
   listPageSizeDefault: 10,
   listPageSizeMax: 50,
+  /** Online sales of a showtime close this many minutes before it starts; the POS sells on. */
+  onlineSalesCutoffMinutes: 30,
 } as const;
+
+/** Last instant a showtime can be booked online (web): `onlineSalesCutoffMinutes` before it starts. */
+export const onlineSalesCloseAt = (startsAt: Date): Date =>
+  new Date(startsAt.getTime() - BOOKING_LIMITS.onlineSalesCutoffMinutes * 60_000);
+
+/** Showtimes starting after this instant are still on sale online. */
+export const onSaleOnlineAfter = (now: Date): Date =>
+  new Date(now.getTime() + BOOKING_LIMITS.onlineSalesCutoffMinutes * 60_000);
 
 /**
  * `Idempotency-Key`: URL-safe ASCII only (letters, digits, `-`, `_`, `.`, `~`, `:`), so a UUID or
@@ -188,6 +198,8 @@ export const BookingErrorCode = {
   SHOWTIME_CANCELLED: 'SHOWTIME_CANCELLED',
   /** 422: the showtime has started (`startsAt <= now`). */
   SHOWTIME_STARTED: 'SHOWTIME_STARTED',
+  /** 422: online sales closed (`onlineSalesCloseAt(startsAt) <= now`); the POS still sells. */
+  ONLINE_SALES_CLOSED: 'ONLINE_SALES_CLOSED',
   /** 422: a combo that does not exist or is switched off; `details.comboIds`. */
   COMBO_NOT_AVAILABLE: 'COMBO_NOT_AVAILABLE',
   /** 409: a product the combos are made of has too little stock left; `details.productIds`. */
