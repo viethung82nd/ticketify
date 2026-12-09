@@ -68,10 +68,20 @@ const overlap = (conflicts: ShowtimeConflict[]) =>
     { field: 'startsAt', conflicts },
   );
 
+/** The movie's surcharge (ROADMAP C.3c) on both prices of a seat type. */
+const withSurcharge = (
+  price: { price: number; memberPrice: number | null },
+  surcharge: number,
+): { price: number; memberPrice: number | null } => ({
+  price: price.price + surcharge,
+  memberPrice: price.memberPrice === null ? null : price.memberPrice + surcharge,
+});
+
 interface MovieRow {
   id: string;
   duration: number;
   status: MovieStatus;
+  ticket_surcharge: number;
 }
 
 /** Row of the admin list query. */
@@ -182,7 +192,7 @@ export class ShowtimesService {
     if (!room) throw roomNotFound();
     const movie = await this.prisma.movie.findUnique({
       where: { id: dto.movieId },
-      select: { id: true, duration: true, status: true },
+      select: { id: true, duration: true, status: true, ticketSurcharge: true },
     });
     if (!movie) throw movieNotFound();
     if (movie.status === MovieStatus.ENDED) throw movieEnded();
@@ -198,6 +208,7 @@ export class ShowtimesService {
       seatTypes.map((seat) => seat.type),
       this.priceContext(startsAt, room, dayType),
     );
+    const surcharge = movie.ticketSurcharge;
     return {
       startsAt: startsAt.toISOString(),
       endsAt: endsAt.toISOString(),
@@ -207,8 +218,9 @@ export class ShowtimesService {
       timeSlot: this.pricing.timeSlot(startsAt),
       prices: SEAT_TYPE_ORDER.flatMap((type) => {
         const price = prices.get(type);
-        return price ? [price] : [];
+        return price ? [{ ...price, ...withSurcharge(price, surcharge) }] : [];
       }),
+      ticketSurcharge: surcharge,
     };
   }
 
@@ -273,6 +285,7 @@ export class ShowtimesService {
           tx,
           seats.map((seat) => seat.type),
           this.priceContext(startsAt, room, dayType),
+          movie.ticket_surcharge,
         );
         const locked: LockedSeat[] = seats.map((seat) => ({
           seatId: seat.id,
@@ -427,7 +440,8 @@ export class ShowtimesService {
 
   private async lockMovieForShare(tx: Tx, id: string): Promise<MovieRow> {
     const [movie] = await tx.$queryRaw<MovieRow[]>`
-      SELECT id, duration, status::text AS status FROM movies WHERE id = ${id}::uuid FOR SHARE`;
+      SELECT id, duration, status::text AS status, ticket_surcharge
+      FROM movies WHERE id = ${id}::uuid FOR SHARE`;
     if (!movie) throw movieNotFound();
     return movie;
   }
@@ -435,18 +449,20 @@ export class ShowtimesService {
   /**
    * Price of each seat type present (at most three): the winning price rule (UC-A06), or the
    * seat-type × day-type table when none matches. Read in the create transaction and copied into
-   * every ShowtimeSeat, so later rule or price edits never reprice this showtime.
+   * every ShowtimeSeat with the movie's surcharge added (ROADMAP C.3c), so later rule, price or
+   * surcharge edits never reprice this showtime.
    */
   private async pricesFor(
     tx: Tx,
     types: SeatType[],
     ctx: ShowtimePriceContext,
+    surcharge: number,
   ): Promise<(type: SeatType) => { price: number; memberPrice: number | null }> {
     const prices = await this.priceRules.pricesFor(types, ctx, tx);
     return (type) => {
       const price = prices.get(type);
       if (price === undefined) throw new Error(`No price loaded for ${type}`);
-      return { price: price.price, memberPrice: price.memberPrice };
+      return withSurcharge(price, surcharge);
     };
   }
 

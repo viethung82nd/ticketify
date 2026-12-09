@@ -27,6 +27,7 @@
 | `reviews_rating_check` | `reviews` | `rating BETWEEN 1 AND 5` (`*_movie_reviews` migration, UC-C06; exercised in `catalog/reviews.int-spec.ts`) |
 | `reviews_content_check` | `reviews` | `content IS NULL OR char_length(content) <= 2000` |
 | `movies_rating_check` | `movies` | `review_count >= 0 AND rating_total BETWEEN review_count AND 5 * review_count` |
+| `movies_ticket_surcharge_check` | `movies` | `ticket_surcharge BETWEEN 0 AND 500000` (`*_movie_ticket_surcharge` migration, ROADMAP C.3c) |
 | `users_loyalty_check` | `users` | `points_balance >= 0 AND lifetime_spend >= 0` (`*_profile_loyalty` migration, UC-C02; exercised in `users/profile-loyalty.int-spec.ts`) |
 | `loyalty_point_ledger_delta_check` | `loyalty_point_ledger` | `delta <> 0` |
 | `email_otps_attempts_check` | `email_otps` | `attempts >= 0` |

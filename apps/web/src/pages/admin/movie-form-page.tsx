@@ -62,6 +62,7 @@ const FORM_FIELDS: FieldPath<MovieFormInput>[] = [
   'subtitle',
   'trailerUrl',
   'endDate',
+  'ticketSurcharge',
 ];
 const isFormField = (field: string): field is FieldPath<MovieFormInput> =>
   (FORM_FIELDS as string[]).includes(field);
@@ -130,6 +131,7 @@ function MovieForm({ movie }: { movie?: AdminMovie }) {
           subtitle: movie.subtitle ?? '',
           trailerUrl: movie.trailerUrl ?? '',
           endDate: movie.endDate ?? '',
+          ticketSurcharge: movie.ticketSurcharge,
         }
       : {
           originalTitle: '',
@@ -144,6 +146,7 @@ function MovieForm({ movie }: { movie?: AdminMovie }) {
           subtitle: '',
           trailerUrl: '',
           endDate: '',
+          ticketSurcharge: 0,
         },
   });
 
@@ -245,6 +248,20 @@ function MovieForm({ movie }: { movie?: AdminMovie }) {
           </FormField>
           <FormField label="Ngày khởi chiếu" error={errors.releaseDate}>
             <Input type="date" {...register('releaseDate')} />
+          </FormField>
+          <FormField
+            label="Phụ thu mỗi ghế (₫)"
+            hint="Cộng vào giá mọi ghế của suất tạo từ nay, ví dụ phim bom tấn. Suất đã tạo giữ giá cũ."
+            error={errors.ticketSurcharge}
+          >
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={CATALOG_LIMITS.ticketSurchargeMax}
+              step={1000}
+              {...register('ticketSurcharge', { valueAsNumber: true })}
+            />
           </FormField>
           <FormField label="Độ tuổi" error={errors.ageRating}>
             <Select defaultValue="" {...register('ageRating')}>

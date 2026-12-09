@@ -526,6 +526,7 @@ describe('Showtimes, schedule and seat map (real Postgres + Redis)', () => {
           { id: first.id, movieTitle: film.title, startsAt: first.startsAt, endsAt: first.endsAt },
         ],
         timeSlot: 'PRIME',
+        ticketSurcharge: 0,
         // No price rule: the seat-type × day-type table decides (UC-A06).
         prices: [
           {
