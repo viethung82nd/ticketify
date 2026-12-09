@@ -14,7 +14,7 @@ Lập ngày 05/12/2026. Chủ dự án giao Claude tự quyết; các quyết đ
 | S6 | Giảm giá đối tượng (UC-S04) | HSSV/U22 giảm 20%, Trẻ em/Người cao tuổi giảm 30% giá ghế, làm tròn xuống bội số 1.000đ. Hằng số trong `packages/shared` (chưa có màn hình admin). Bắt buộc xác nhận đã kiểm tra giấy tờ |
 | S7 | Số ghế mỗi đơn quầy | Tối đa 10 (online vẫn 6) |
 | S8 | Ghế lẻ | Chỉ áp dụng ở quầy: cảnh báo, chốt được khi nhân viên ghi đè có lý do (`AuditLog`). Luồng online không đổi |
-| S9 | Bắp nước không kèm vé (UC-S02) | Bảng `concession_orders`, trừ thẳng `products.stock_quantity` trong cùng transaction |
+| S9 | Bắp nước không kèm vé (UC-S02) | Bảng `concession_orders`, trừ thẳng tồn kho trong cùng transaction. Từ 10/12/2026 (ROADMAP C.2): đơn ghi `cinema_id` và trừ `product_stocks` của rạp đó |
 | S10 | Ghế hỏng (UC-S06) | `ShowtimeSeatStatus.BLOCKED` và bảng `seat_incidents`. Theo suất, hoặc cả phòng (mọi suất chưa kết thúc, và suất tạo mới trong lúc sự cố còn mở được tạo sẵn ghế BLOCKED; không đụng `seats.is_active` nên mở lại là trả ghế về nguyên trạng). Khóa tất cả hoặc không ghế nào: có ghế HELD/SOLD thì `409` |
 | S11 | Check-in đã dùng | Trả giờ soát và tên nhân viên đã soát. Không lưu thiết bị |
 | S12 | In vé | Trang in khổ 80 mm bằng CSS `@media print` của trình duyệt. In lại ghi `AuditLog` |
