@@ -256,6 +256,7 @@ erDiagram
         timestamptz starts_at
         timestamptz ends_at "CHECK ends_at > starts_at"
         showtime_status status "SCHEDULED | CANCELLED"
+        boolean is_special "no member price, no voucher"
         timestamptz created_at
         timestamptz updated_at
     }
