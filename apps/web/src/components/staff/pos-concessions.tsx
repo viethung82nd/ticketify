@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { useCinemas } from '@/features/cinemas/cinemas-api';
 import { useCombos } from '@/features/combos/combos-api';
+import { CATEGORY_LABELS, groupByCategory } from '@/features/combos/categories';
 import { cashOf } from '@/features/staff/cash';
 import { sellConcessions } from '@/features/staff/pos-api';
 import { useStaffScope } from '@/features/staff/staff-api';
@@ -159,27 +160,35 @@ export function PosConcessions() {
         {combos.data?.length === 0 && (
           <li className="text-sm text-muted-foreground">Không có combo đang bán.</li>
         )}
-        {list.map((combo) => (
-          <li key={combo.id}>
-            <button
-              type="button"
-              disabled={!combo.inStock}
-              onClick={() => set(combo.id, (quantities[combo.id] ?? 0) + 1)}
-              className="flex h-24 w-full flex-col justify-between rounded-xl border border-line/10 bg-surface p-3 text-left hover:border-brand/60 disabled:opacity-40"
-            >
-              <span className="font-medium text-cream">{combo.name}</span>
-              <span className="flex justify-between text-sm">
-                <span className="tabular-nums">{vnd(combo.price)}</span>
-                {!combo.inStock && <span className="text-destructive">Hết hàng</span>}
-                {(quantities[combo.id] ?? 0) > 0 && (
-                  <span className="rounded-md bg-brand px-2 text-brand-foreground tabular-nums">
-                    × {quantities[combo.id]}
-                  </span>
-                )}
-              </span>
-            </button>
-          </li>
-        ))}
+        {groupByCategory(list).flatMap(([category, group]) => [
+          <li
+            key={`h-${category}`}
+            className="col-span-full pt-2 text-xs font-semibold text-muted-foreground uppercase"
+          >
+            {CATEGORY_LABELS[category]}
+          </li>,
+          ...group.map((combo) => (
+            <li key={combo.id}>
+              <button
+                type="button"
+                disabled={!combo.inStock}
+                onClick={() => set(combo.id, (quantities[combo.id] ?? 0) + 1)}
+                className="flex h-24 w-full flex-col justify-between rounded-xl border border-line/10 bg-surface p-3 text-left hover:border-brand/60 disabled:opacity-40"
+              >
+                <span className="font-medium text-cream">{combo.name}</span>
+                <span className="flex justify-between text-sm">
+                  <span className="tabular-nums">{vnd(combo.price)}</span>
+                  {!combo.inStock && <span className="text-destructive">Hết hàng</span>}
+                  {(quantities[combo.id] ?? 0) > 0 && (
+                    <span className="rounded-md bg-brand px-2 text-brand-foreground tabular-nums">
+                      × {quantities[combo.id]}
+                    </span>
+                  )}
+                </span>
+              </button>
+            </li>
+          )),
+        ])}
       </ul>
 
       <aside

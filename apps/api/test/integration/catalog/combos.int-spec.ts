@@ -142,6 +142,27 @@ describe('Combos (real Postgres + Redis)', () => {
       });
     });
 
+    it('a drink or snack is a combo with a category; it defaults to COMBO and can change', async () => {
+      const plain = await createCombo({ name: 'Mặc định', price: 50_000 });
+      expect(plain.category).toBe('COMBO');
+      const water = await createCombo({ name: 'Nước suối', price: 15_000, category: 'DRINK' });
+      expect(water.category).toBe('DRINK');
+      const patched = await as(adminToken, 'patch', `/admin/combos/${water.id}`, {
+        category: 'SNACK',
+      });
+      expect(bodyOf<AdminCombo>(patched).category).toBe('SNACK');
+      const bad = await as(adminToken, 'post', '/admin/combos', {
+        name: 'Sai loại',
+        price: 20_000,
+        category: 'TOY',
+      });
+      expect(bad.status).toBe(400);
+      const listed = bodyOf<Combo[]>(await http().get('/combos'));
+      expect(listed.find((c) => c.id === water.id)?.category).toBe('SNACK');
+      // Later tests list every combo: leave none behind.
+      await db.prisma.combo.deleteMany({ where: { id: { in: [plain.id, water.id] } } });
+    });
+
     it('lists by Vietnamese name order; the public list shows active combos only', async () => {
       await createCombo({ name: 'Đồ uống lớn', price: 40_000 });
       await createCombo({ name: 'Dừa tươi', price: 35_000 });
@@ -155,6 +176,7 @@ describe('Combos (real Postgres + Redis)', () => {
       expect(visible.map((c) => c.name)).toEqual(['Bắp rang', 'Dừa tươi', 'Đồ uống lớn']);
       // Public view: no admin fields (isActive, bookingCount, timestamps).
       expect(Object.keys(visible[0]!).sort()).toEqual([
+        'category',
         'description',
         'id',
         'inStock',

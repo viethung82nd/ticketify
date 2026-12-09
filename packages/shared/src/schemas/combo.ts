@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ComboCategory } from '../enums.js';
 import { formatVnd } from './pricing.js';
 
 /** Limits shared by the API DTOs and the web forms so both validate the same way. */
@@ -69,6 +70,8 @@ export const createComboRequestSchema = z.object({
   name: nameSchema,
   description: descriptionSchema.optional(),
   price: priceSchema,
+  /** Left out: `COMBO`. */
+  category: z.enum(ComboCategory).optional(),
   isActive: z.boolean().optional(),
   items: comboItemsSchema.optional(),
 });
@@ -79,6 +82,7 @@ export const updateComboRequestSchema = z.object({
   name: nameSchema.optional(),
   description: descriptionSchema.optional(),
   price: priceSchema.optional(),
+  category: z.enum(ComboCategory).optional(),
   isActive: z.boolean().optional(),
   /** Replaces the whole list when sent. */
   items: comboItemsSchema.optional(),
@@ -94,6 +98,8 @@ export const comboSchema = z.object({
   description: z.string().nullable(),
   /** VND. Bookings copy name and price, so later edits never change an existing order. */
   price: z.number().int(),
+  /** A combo, or a drink or snack sold on its own (ROADMAP C.8). */
+  category: z.enum(ComboCategory),
   /** `false` when a product it contains is switched off or has too little stock (UC-A04). */
   inStock: z.boolean(),
 });
