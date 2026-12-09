@@ -43,8 +43,16 @@ export function timeSlotOf(time: string): TimeSlot {
   return TimeSlot.MORNING;
 }
 
+/** Day of the week of a rule (ROADMAP C.3): 0 = Sunday … 6 = Saturday, as `Date#getDay()`. */
+export const DAY_OF_WEEK_MIN = 0;
+export const DAY_OF_WEEK_MAX = 6;
+
 /** What a seat of a showtime is priced by. */
 export interface PriceContext {
+  /** The cinema of the showtime's room. */
+  cinemaId: string;
+  /** Day of the week of the start's cinema day, 0 = Sunday … 6 = Saturday. */
+  dayOfWeek: number;
   roomFormat: RoomFormat;
   seatType: SeatType;
   dayType: DayType;
@@ -56,6 +64,8 @@ export interface PriceContext {
 /** The fields of a rule the choice needs (structural, so callers need no zod). */
 export interface RuleCandidate {
   id: string;
+  cinemaId: string | null;
+  dayOfWeek: number | null;
   roomFormat: RoomFormat | null;
   seatType: SeatType | null;
   dayType: DayType | null;
@@ -68,15 +78,23 @@ export interface RuleCandidate {
 }
 
 const conditionsMatch = <T extends RuleCandidate>(rule: T, ctx: PriceContext): boolean =>
+  (rule.cinemaId === null || rule.cinemaId === ctx.cinemaId) &&
+  (rule.dayOfWeek === null || rule.dayOfWeek === ctx.dayOfWeek) &&
   (rule.roomFormat === null || rule.roomFormat === ctx.roomFormat) &&
   (rule.seatType === null || rule.seatType === ctx.seatType) &&
   (rule.dayType === null || rule.dayType === ctx.dayType) &&
   (rule.timeSlot === null || rule.timeSlot === ctx.timeSlot);
 
-/** How many of the four conditions the rule names (more = more specific). */
+/** How many of the six conditions the rule names (more = more specific). */
 export const specificityOf = (rule: RuleCandidate): number =>
-  [rule.roomFormat, rule.seatType, rule.dayType, rule.timeSlot].filter((value) => value !== null)
-    .length;
+  [
+    rule.cinemaId,
+    rule.dayOfWeek,
+    rule.roomFormat,
+    rule.seatType,
+    rule.dayType,
+    rule.timeSlot,
+  ].filter((value) => value !== null).length;
 
 /**
  * The rule that prices a seat in `ctx`, or `undefined` (then `seat_prices` decides). Active,
@@ -121,6 +139,13 @@ const priceRuleFields = {
     .trim()
     .min(1, { error: 'Vui lòng đặt tên luật' })
     .max(PRICE_RULE_LIMITS.nameMax, { error: `Tên tối đa ${PRICE_RULE_LIMITS.nameMax} ký tự` }),
+  /**
+   * Only showtimes at this cinema (ROADMAP C.3); null = every cinema. Left out: every cinema on a
+   * create, unchanged on an update.
+   */
+  cinemaId: z.uuid().nullish(),
+  /** Only on this day of the week, 0 = Sunday … 6 = Saturday; null = any day (left out: as above). */
+  dayOfWeek: z.number().int().min(DAY_OF_WEEK_MIN).max(DAY_OF_WEEK_MAX).nullish(),
   roomFormat: z.enum(RoomFormat).nullable(),
   seatType: z.enum(SeatType).nullable(),
   dayType: z.enum(DayType).nullable(),
@@ -156,6 +181,8 @@ export type UpdatePriceRuleRequest = z.infer<typeof updatePriceRuleRequestSchema
 export const priceRuleSchema = z.object({
   id: z.uuid(),
   name: z.string(),
+  cinemaId: z.uuid().nullable(),
+  dayOfWeek: z.number().int().nullable(),
   roomFormat: z.enum(RoomFormat).nullable(),
   seatType: z.enum(SeatType).nullable(),
   dayType: z.enum(DayType).nullable(),
