@@ -17,7 +17,8 @@ export const STAFF_AREA_ROLES: readonly Role[] = [
 export const staffScopeSchema = z.object({
   /** `true` for roles without a room scope (ADMIN, the legacy STAFF): every room. */
   allRooms: z.boolean(),
-  rooms: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  /** `cinemaId`: the cinema the room belongs to (the counter sells snacks from its stock). */
+  rooms: z.array(z.object({ id: z.uuid(), name: z.string(), cinemaId: z.uuid() })),
 });
 export type StaffScope = z.infer<typeof staffScopeSchema>;
 
@@ -139,6 +140,8 @@ export type StaffErrorCode = (typeof StaffErrorCode)[keyof typeof StaffErrorCode
 
 /** `POST /staff/pos/concessions`: combos sold on their own, paid on the spot. */
 export const concessionRequestSchema = z.object({
+  /** The cinema whose stock the snacks come from; the staff must work in one of its rooms. */
+  cinemaId: z.uuid(),
   items: z
     .array(z.object({ comboId: z.uuid(), quantity: z.number().int().min(1).max(20) }))
     .min(1)
