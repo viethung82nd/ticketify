@@ -1,9 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { COMBO_LIMITS } from '@ticketify/shared';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsString, IsUUID, Length, Max, Min } from 'class-validator';
 import { trimNfcValue } from '../../../common/dto/transforms';
 import { OptionalNotNull } from '../../../common/dto/validators';
+
+/** `?cinemaId=` of every `/admin/products` route: stock is counted per cinema (ROADMAP C.2). */
+export class ProductCinemaDto {
+  @ApiProperty({ description: 'The cinema whose stock is read or changed' })
+  @IsUUID('all')
+  cinemaId: string;
+}
 
 /** Mirrors `createProductRequestSchema` (UC-A04). */
 export class CreateProductDto {
@@ -13,7 +20,12 @@ export class CreateProductDto {
   @Length(1, COMBO_LIMITS.productNameMax)
   name: string;
 
-  @ApiProperty({ minimum: 0, maximum: COMBO_LIMITS.stockMax, example: 200 })
+  @ApiProperty({
+    description: 'Units at the cinema of ?cinemaId=; every other cinema starts at 0',
+    minimum: 0,
+    maximum: COMBO_LIMITS.stockMax,
+    example: 200,
+  })
   @IsInt()
   @Min(0)
   @Max(COMBO_LIMITS.stockMax)
@@ -40,7 +52,8 @@ export class UpdateProductDto {
   isActive?: boolean;
 
   @ApiPropertyOptional({
-    description: 'Units to add (+) or remove (-); the result may not go below 0',
+    description:
+      'Units to add (+) or remove (-) at the cinema of ?cinemaId=; the result may not go below 0',
     minimum: -COMBO_LIMITS.stockMax,
     maximum: COMBO_LIMITS.stockMax,
   })

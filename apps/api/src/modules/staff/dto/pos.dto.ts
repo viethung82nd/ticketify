@@ -111,6 +111,10 @@ export class ConcessionItemDto {
 
 /** Mirrors `concessionRequestSchema`. */
 export class ConcessionDto {
+  @ApiProperty({ description: 'The cinema whose stock the snacks come from' })
+  @IsUUID('all')
+  cinemaId: string;
+
   @ApiProperty({ type: [ConcessionItemDto], minItems: 1, maxItems: 10 })
   @IsArray()
   @ArrayMinSize(1)

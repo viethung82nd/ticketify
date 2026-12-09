@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -26,7 +27,8 @@ import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CombosService } from './combos.service';
 import { CreateComboDto, UpdateComboDto } from './dto/combo.dto';
-import { CreateProductDto, UpdateProductDto } from './dto/product.dto';
+import { CinemaFilterDto } from '../cinemas/dto/cinema.dto';
+import { CreateProductDto, ProductCinemaDto, UpdateProductDto } from './dto/product.dto';
 import { ProductsService } from './products.service';
 
 const uuid = new ParseUUIDPipe();
@@ -38,9 +40,11 @@ export class CombosController {
   constructor(private readonly combos: CombosService) {}
 
   @Get()
-  @ApiOkResponse({ description: 'Active combos, by name' })
-  list(): Promise<Combo[]> {
-    return this.combos.listPublic();
+  @ApiOkResponse({
+    description: 'Active combos, by name; inStock is about the stock of ?cinemaId= when given',
+  })
+  list(@Query() query: CinemaFilterDto): Promise<Combo[]> {
+    return this.combos.listPublic(query.cinemaId);
   }
 }
 
@@ -53,9 +57,12 @@ export class AdminCombosController {
   constructor(private readonly combos: CombosService) {}
 
   @Get()
-  @ApiOkResponse({ description: 'Every combo (active or not), by name, with booking counts' })
-  list(): Promise<AdminCombo[]> {
-    return this.combos.listAdmin();
+  @ApiOkResponse({
+    description:
+      'Every combo (active or not), by name, with booking counts; inStock as in GET /combos',
+  })
+  list(@Query() query: CinemaFilterDto): Promise<AdminCombo[]> {
+    return this.combos.listAdmin(query.cinemaId);
   }
 
   @Post()
@@ -93,26 +100,33 @@ export class AdminProductsController {
 
   @Get()
   @ApiOkResponse({
-    description: 'Every product, by name, with stock and units held by unpaid bookings',
+    description:
+      'Every product, by name, with its stock at ?cinemaId= and units held by unpaid bookings there',
   })
-  list(): Promise<Product[]> {
-    return this.products.list();
+  @ApiNotFoundResponse({ description: 'CINEMA_NOT_FOUND' })
+  list(@Query() query: ProductCinemaDto): Promise<Product[]> {
+    return this.products.list(query.cinemaId);
   }
 
   @Post()
-  @ApiCreatedResponse({ description: 'Created' })
+  @ApiCreatedResponse({ description: 'Created, with stockQuantity at ?cinemaId=' })
+  @ApiNotFoundResponse({ description: 'CINEMA_NOT_FOUND' })
   @ApiConflictResponse({ description: 'PRODUCT_NAME_TAKEN' })
-  create(@Body() dto: CreateProductDto): Promise<Product> {
-    return this.products.create(dto);
+  create(@Query() query: ProductCinemaDto, @Body() dto: CreateProductDto): Promise<Product> {
+    return this.products.create(query.cinemaId, dto);
   }
 
   @Patch(':id')
-  @ApiOkResponse({ description: 'Updated; stock changes by stockDelta' })
-  @ApiNotFoundResponse({ description: 'PRODUCT_NOT_FOUND' })
+  @ApiOkResponse({ description: 'Updated; stock at ?cinemaId= changes by stockDelta' })
+  @ApiNotFoundResponse({ description: 'PRODUCT_NOT_FOUND, CINEMA_NOT_FOUND' })
   @ApiConflictResponse({ description: 'PRODUCT_NAME_TAKEN' })
   @ApiUnprocessableEntityResponse({ description: 'STOCK_NEGATIVE' })
-  update(@Param('id', uuid) id: string, @Body() dto: UpdateProductDto): Promise<Product> {
-    return this.products.update(id, dto);
+  update(
+    @Param('id', uuid) id: string,
+    @Query() query: ProductCinemaDto,
+    @Body() dto: UpdateProductDto,
+  ): Promise<Product> {
+    return this.products.update(id, query.cinemaId, dto);
   }
 
   @Delete(':id')

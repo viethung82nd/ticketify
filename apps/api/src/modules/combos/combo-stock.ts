@@ -35,22 +35,63 @@ const ordered = (needs: StockNeeds): [string, number][] =>
   [...needs].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
 /**
- * Takes `needs` out of stock with one conditional UPDATE per product, in id order:
- * `stock_quantity >= n` is checked on the row the UPDATE locks, so two holds racing for the last
- * units can never both get them (the loser re-reads the committed row and matches nothing).
- * Returns the ids of products that were short or switched off; the caller then throws, which
- * rolls back the units already taken. Nothing is taken for an empty `needs`.
+ * Takes `needs` out of `cinemaId`'s stock (ROADMAP C.2) with one conditional UPDATE per product, in
+ * id order: `quantity >= n` is checked on the row the UPDATE locks, so two holds racing for the
+ * last units can never both get them (the loser re-reads the committed row and matches nothing).
+ * A product switched off, or without a stock row at that cinema, is short too. Returns the ids of
+ * the short products; the caller then throws, which rolls back the units already taken. Nothing
+ * is taken for an empty `needs`.
  */
-export async function takeStock(tx: Tx, needs: StockNeeds, now: Date): Promise<string[]> {
+export async function takeStock(
+  tx: Tx,
+  cinemaId: string,
+  needs: StockNeeds,
+  now: Date,
+): Promise<string[]> {
   const short: string[] = [];
   for (const [productId, quantity] of ordered(needs)) {
     const updated = await tx.$executeRaw`
-      UPDATE products
-      SET stock_quantity = stock_quantity - ${quantity}, updated_at = ${now}
-      WHERE id = ${productId}::uuid AND is_active AND stock_quantity >= ${quantity}`;
+      UPDATE product_stocks s
+      SET quantity = s.quantity - ${quantity}, updated_at = ${now}
+      FROM products p
+      WHERE s.product_id = ${productId}::uuid AND s.cinema_id = ${cinemaId}::uuid
+        AND p.id = s.product_id AND p.is_active AND s.quantity >= ${quantity}`;
     if (updated === 0) short.push(productId);
   }
   return short;
+}
+
+/** The cinema of a booking (showtime → room → cinema): its stock is that cinema's. */
+async function cinemaOfBooking(tx: Tx, bookingId: string): Promise<string> {
+  const [row] = await tx.$queryRaw<{ cinema_id: string }[]>`
+    SELECT r.cinema_id FROM bookings b
+    JOIN showtimes s ON s.id = b.showtime_id JOIN rooms r ON r.id = s.room_id
+    WHERE b.id = ${bookingId}::uuid`;
+  if (!row) throw new Error(`Booking ${bookingId} not found`);
+  return row.cinema_id;
+}
+
+/**
+ * Adds `quantity` to a product's stock at a cinema, creating the row if the cinema had none.
+ * `floorAtZero` = a take-back that must not fail (stops at 0).
+ */
+async function addStock(
+  tx: Tx,
+  productId: string,
+  cinemaId: string,
+  quantity: number,
+  now: Date,
+  floorAtZero = false,
+): Promise<void> {
+  const start = floorAtZero ? Math.max(quantity, 0) : quantity;
+  await tx.$executeRaw`
+    INSERT INTO product_stocks (product_id, cinema_id, quantity, updated_at)
+    VALUES (${productId}::uuid, ${cinemaId}::uuid, ${start}, ${now})
+    ON CONFLICT (product_id, cinema_id) DO UPDATE
+    SET quantity = CASE WHEN ${floorAtZero}
+                        THEN GREATEST(product_stocks.quantity + ${quantity}, 0)
+                        ELSE product_stocks.quantity + ${quantity} END,
+        updated_at = ${now}`;
 }
 
 /** Records what a new booking took, as RESERVED (same transaction as `takeStock`). */
@@ -85,10 +126,10 @@ export async function releaseStock(tx: Tx, bookingId: string, now: Date): Promis
     WHERE booking_id = ${bookingId}::uuid AND status = 'RESERVED'
     RETURNING product_id, quantity`;
   const back: StockNeeds = new Map(rows.map((row) => [row.product_id, row.quantity]));
+  if (back.size === 0) return back;
+  const cinemaId = await cinemaOfBooking(tx, bookingId);
   for (const [productId, quantity] of ordered(back)) {
-    await tx.$executeRaw`
-      UPDATE products SET stock_quantity = stock_quantity + ${quantity}, updated_at = ${now}
-      WHERE id = ${productId}::uuid`;
+    await addStock(tx, productId, cinemaId, quantity, now);
   }
   return back;
 }
@@ -112,10 +153,9 @@ export async function consumeStock(tx: Tx, bookingId: string, now: Date): Promis
       .filter((row) => row.previous === StockReservationStatus.RELEASED)
       .map((row) => [row.product_id, row.quantity]),
   );
+  if (takenBack.size === 0) return;
+  const cinemaId = await cinemaOfBooking(tx, bookingId);
   for (const [productId, quantity] of ordered(takenBack)) {
-    await tx.$executeRaw`
-      UPDATE products
-      SET stock_quantity = GREATEST(stock_quantity - ${quantity}, 0), updated_at = ${now}
-      WHERE id = ${productId}::uuid`;
+    await addStock(tx, productId, cinemaId, -quantity, now, true);
   }
 }
