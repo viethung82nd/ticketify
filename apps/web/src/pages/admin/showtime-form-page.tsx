@@ -164,8 +164,13 @@ function PreviewPanel({ params }: { params: CreateShowtimeRequest | null }) {
                   {SEAT_TYPE_NAMES[p.seatType]}
                   <span className="ml-1 text-xs">({p.ruleName ?? 'bảng giá'})</span>
                 </span>
-                <span className="font-semibold text-cream tabular-nums">
+                <span className="text-right font-semibold text-cream tabular-nums">
                   {formatVnd(p.price)} ₫
+                  {p.memberPrice !== null && (
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      Online (thành viên) {formatVnd(p.memberPrice)} ₫ · {p.memberRuleName}
+                    </span>
+                  )}
                 </span>
               </li>
             ))}

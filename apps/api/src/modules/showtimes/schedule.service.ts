@@ -59,6 +59,7 @@ interface SeatMapRow {
   ss_status: ShowtimeSeatStatus | null;
   ss_held_until: Date | null;
   ss_price: number | null;
+  ss_member_price: number | null;
 }
 
 /**
@@ -170,7 +171,8 @@ export class ScheduleService {
              (ss.seat_id IS NOT NULL) AS seat_is_active,
              CASE WHEN ss.seat_id IS NULL THEN seat.couple_group ELSE ss.couple_group END
                AS seat_couple_group,
-             ss.status::text AS ss_status, ss.held_until AS ss_held_until, ss.price AS ss_price
+             ss.status::text AS ss_status, ss.held_until AS ss_held_until, ss.price AS ss_price,
+             ss.member_price AS ss_member_price
       FROM showtimes s
       JOIN movies m ON m.id = s.movie_id
       JOIN rooms r ON r.id = s.room_id
@@ -232,6 +234,7 @@ export class ScheduleService {
             coupleGroup: row.seat_couple_group,
             label: seatLabel(seat),
             price: showtimeSeat?.price ?? null,
+            memberPrice: showtimeSeat ? row.ss_member_price : null,
             status: publicSeatStatus({ showtimeSeat, isActive: row.seat_is_active! }, now),
           },
         ];

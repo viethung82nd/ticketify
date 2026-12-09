@@ -528,7 +528,14 @@ describe('Showtimes, schedule and seat map (real Postgres + Redis)', () => {
         timeSlot: 'PRIME',
         // No price rule: the seat-type × day-type table decides (UC-A06).
         prices: [
-          { seatType: 'STANDARD', price: PRICES.STANDARD.WEEKEND, ruleId: null, ruleName: null },
+          {
+            seatType: 'STANDARD',
+            price: PRICES.STANDARD.WEEKEND,
+            ruleId: null,
+            ruleName: null,
+            memberPrice: null,
+            memberRuleName: null,
+          },
         ],
       });
 
@@ -832,6 +839,7 @@ describe('Showtimes, schedule and seat map (real Postgres + Redis)', () => {
         isActive: false,
         coupleGroup: null,
         price: null,
+        memberPrice: null,
         status: 'UNAVAILABLE',
       });
       expect(map.seats.filter((seat) => seat.status === 'UNAVAILABLE')).toHaveLength(1);

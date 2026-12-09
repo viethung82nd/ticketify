@@ -55,6 +55,7 @@ export const toPriceRuleView = (rule: PriceRule): PriceRuleView => ({
   name: rule.name,
   cinemaId: rule.cinemaId,
   dayOfWeek: rule.dayOfWeek,
+  membersOnly: rule.membersOnly,
   roomFormat: rule.roomFormat,
   seatType: rule.seatType,
   dayType: rule.dayType,
@@ -110,6 +111,7 @@ export class PriceRulesService {
           name: dto.name,
           cinemaId: dto.cinemaId ?? null,
           dayOfWeek: dto.dayOfWeek ?? null,
+          membersOnly: dto.membersOnly ?? false,
           roomFormat: dto.roomFormat,
           seatType: dto.seatType,
           dayType: dto.dayType,
@@ -146,6 +148,7 @@ export class PriceRulesService {
             name: dto.name,
             cinemaId: dto.cinemaId,
             dayOfWeek: dto.dayOfWeek,
+            membersOnly: dto.membersOnly,
             roomFormat: dto.roomFormat,
             seatType: dto.seatType,
             dayType: dto.dayType,
@@ -184,7 +187,8 @@ export class PriceRulesService {
 
   /**
    * Price of each of `seatTypes` for a showtime in `ctx`: the winning rule (`pickPriceRule`), or
-   * the seat-type × day-type price when no rule matches. Reads the rules once.
+   * the seat-type × day-type price when no rule matches; and the member price, picked the same
+   * way with members-only rules allowed (ROADMAP C.3b). Reads the rules once.
    */
   async pricesFor(
     seatTypes: Iterable<SeatType>,
@@ -207,19 +211,20 @@ export class PriceRulesService {
 
     const prices = new Map<SeatType, SeatTypePrice>();
     for (const seatType of new Set(seatTypes)) {
-      const full: PriceContext = { ...ctx, seatType };
+      const full: PriceContext = { ...ctx, seatType, member: false };
       const rule = pickPriceRule(candidates, full);
-      prices.set(
+      const price = rule?.price ?? (await this.pricing.priceFor(seatType, ctx.dayType, db));
+      // Only a members-only rule can make the two differ: without one both picks are the same.
+      const memberRule = pickPriceRule(candidates, { ...full, member: true });
+      const differs = memberRule?.membersOnly === true && memberRule.price !== price;
+      prices.set(seatType, {
         seatType,
-        rule
-          ? { seatType, price: rule.price, ruleId: rule.id, ruleName: rule.name }
-          : {
-              seatType,
-              price: await this.pricing.priceFor(seatType, ctx.dayType, db),
-              ruleId: null,
-              ruleName: null,
-            },
-      );
+        price,
+        ruleId: rule?.id ?? null,
+        ruleName: rule?.name ?? null,
+        memberPrice: differs ? memberRule.price : null,
+        memberRuleName: differs ? memberRule.name : null,
+      });
     }
     return prices;
   }

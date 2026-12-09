@@ -53,6 +53,8 @@ export interface PriceContext {
   cinemaId: string;
   /** Day of the week of the start's cinema day, 0 = Sunday … 6 = Saturday. */
   dayOfWeek: number;
+  /** Pricing the member (online) price: members-only rules match too (ROADMAP C.3b). */
+  member: boolean;
   roomFormat: RoomFormat;
   seatType: SeatType;
   dayType: DayType;
@@ -66,6 +68,7 @@ export interface RuleCandidate {
   id: string;
   cinemaId: string | null;
   dayOfWeek: number | null;
+  membersOnly: boolean;
   roomFormat: RoomFormat | null;
   seatType: SeatType | null;
   dayType: DayType | null;
@@ -80,13 +83,18 @@ export interface RuleCandidate {
 const conditionsMatch = <T extends RuleCandidate>(rule: T, ctx: PriceContext): boolean =>
   (rule.cinemaId === null || rule.cinemaId === ctx.cinemaId) &&
   (rule.dayOfWeek === null || rule.dayOfWeek === ctx.dayOfWeek) &&
+  (!rule.membersOnly || ctx.member) &&
   (rule.roomFormat === null || rule.roomFormat === ctx.roomFormat) &&
   (rule.seatType === null || rule.seatType === ctx.seatType) &&
   (rule.dayType === null || rule.dayType === ctx.dayType) &&
   (rule.timeSlot === null || rule.timeSlot === ctx.timeSlot);
 
-/** How many of the six conditions the rule names (more = more specific). */
+/**
+ * How many of the seven conditions the rule names (more = more specific). Members only counts,
+ * so for members it beats the same rule for everyone.
+ */
 export const specificityOf = (rule: RuleCandidate): number =>
+  (rule.membersOnly ? 1 : 0) +
   [
     rule.cinemaId,
     rule.dayOfWeek,
@@ -146,6 +154,11 @@ const priceRuleFields = {
   cinemaId: z.uuid().nullish(),
   /** Only on this day of the week, 0 = Sunday … 6 = Saturday; null = any day (left out: as above). */
   dayOfWeek: z.number().int().min(DAY_OF_WEEK_MIN).max(DAY_OF_WEEK_MAX).nullish(),
+  /**
+   * Prices only the member price, which online sales charge (ROADMAP C.3b). Left out: false on a
+   * create, unchanged on an update.
+   */
+  membersOnly: z.boolean().optional(),
   roomFormat: z.enum(RoomFormat).nullable(),
   seatType: z.enum(SeatType).nullable(),
   dayType: z.enum(DayType).nullable(),
@@ -183,6 +196,7 @@ export const priceRuleSchema = z.object({
   name: z.string(),
   cinemaId: z.uuid().nullable(),
   dayOfWeek: z.number().int().nullable(),
+  membersOnly: z.boolean(),
   roomFormat: z.enum(RoomFormat).nullable(),
   seatType: z.enum(SeatType).nullable(),
   dayType: z.enum(DayType).nullable(),
@@ -204,6 +218,10 @@ export const seatTypePriceSchema = z.object({
   /** The rule that set it, or `null` when the seat-type × day-type table did. */
   ruleId: z.uuid().nullable(),
   ruleName: z.string().nullable(),
+  /** Price online (members, ROADMAP C.3b); `null` = same as `price`. */
+  memberPrice: z.number().int().nullable(),
+  /** The members-only rule behind `memberPrice`, when it is not `null`. */
+  memberRuleName: z.string().nullable(),
 });
 export type SeatTypePrice = z.infer<typeof seatTypePriceSchema>;
 

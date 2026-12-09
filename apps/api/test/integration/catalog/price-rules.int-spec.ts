@@ -1,13 +1,16 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { randomUUID } from 'node:crypto';
 import {
   type AdminRoom,
+  type Booking,
   type CreatedShowtime,
   DayType,
   type PriceRule,
   Role,
   SeatType,
   type ShowtimePreview,
+  type ShowtimeSeatMap,
 } from '@ticketify/shared';
 import request from 'supertest';
 import type { App } from 'supertest/types';
@@ -298,6 +301,60 @@ describe('Price rules (UC-A06, real Postgres + Redis)', () => {
     expect(badDay.status).toBe(400);
   });
 
+  it('members-only rules set the online price; the counter keeps the general one (C.3b)', async () => {
+    const room = await createRoom('F2D');
+    await createRule({ name: 'Thứ Tư', dayOfWeek: 3, price: 70_000 });
+    await createRule({ name: 'Thứ Tư thành viên', dayOfWeek: 3, membersOnly: true, price: 45_000 });
+    // Same conditions with and without members only do not tie; twice members only does.
+    const tie = await admin(
+      'post',
+      '/admin/price-rules',
+      rule({ dayOfWeek: 3, membersOnly: true }),
+    );
+    expect(tie.status).toBe(409);
+
+    // 2026-11-04 is a Wednesday, 2026-11-05 a Thursday.
+    const wednesday = await showtime(room.id, vn('2026-11-04', '19:00'));
+    expect(wednesday.seats.map((s) => [s.price, s.memberPrice])).toEqual([
+      [70_000, 45_000],
+      [70_000, 45_000],
+    ]);
+    const thursday = await showtime(room.id, vn('2026-11-05', '19:00'));
+    expect(thursday.seats.map((s) => s.memberPrice)).toEqual([null, null]);
+
+    const preview = await admin(
+      'get',
+      `/admin/showtimes/preview?roomId=${room.id}&movieId=${(await fixtures.movie()).id}&startsAt=${encodeURIComponent(vn('2026-11-11', '19:00'))}`,
+    );
+    expect(bodyOf<ShowtimePreview>(preview).prices[0]).toMatchObject({
+      price: 70_000,
+      ruleName: 'Thứ Tư',
+      memberPrice: 45_000,
+      memberRuleName: 'Thứ Tư thành viên',
+    });
+
+    const map = bodyOf<ShowtimeSeatMap>(await http().get(`/showtimes/${wednesday.id}/seats`));
+    expect(map.seats.map((s) => [s.price, s.memberPrice])).toEqual([
+      [70_000, 45_000],
+      [70_000, 45_000],
+    ]);
+
+    const [first, second] = wednesday.seats.map((s) => s.seatId) as [string, string];
+    const online = await http()
+      .post('/bookings')
+      .set('Authorization', `Bearer ${userToken}`)
+      .set('Idempotency-Key', randomUUID())
+      .send({ showtimeId: wednesday.id, seatIds: [first] });
+    expect(online.status).toBe(201);
+    expect(bodyOf<Booking>(online).total).toBe(45_000);
+    const counter = await admin('post', '/staff/pos/bookings', {
+      showtimeId: wednesday.id,
+      seatIds: [second],
+    }).set('Idempotency-Key', randomUUID());
+    expect(counter.status).toBe(201);
+    expect(bodyOf<Booking>(counter).total).toBe(70_000);
+  });
+
   it('preview names the time slot and the rule behind each price', async () => {
     const room = await createRoom('F3D');
     const r = await createRule({
@@ -314,8 +371,22 @@ describe('Price rules (UC-A06, real Postgres + Redis)', () => {
     const preview = bodyOf<ShowtimePreview>(res);
     expect(preview.timeSlot).toBe('LATE_NIGHT');
     expect(preview.prices).toEqual([
-      { seatType: 'STANDARD', price: 70_000, ruleId: r.id, ruleName: '3D đêm' },
-      { seatType: 'VIP', price: 70_000, ruleId: r.id, ruleName: '3D đêm' },
+      {
+        seatType: 'STANDARD',
+        price: 70_000,
+        ruleId: r.id,
+        ruleName: '3D đêm',
+        memberPrice: null,
+        memberRuleName: null,
+      },
+      {
+        seatType: 'VIP',
+        price: 70_000,
+        ruleId: r.id,
+        ruleName: '3D đêm',
+        memberPrice: null,
+        memberRuleName: null,
+      },
     ]);
   });
 

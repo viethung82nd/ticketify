@@ -28,6 +28,7 @@ export function seatsFrom(rows: readonly string[]): ShowtimeSeat[] {
         isActive: true,
         coupleGroup: type === SeatType.COUPLE ? couple : null,
         price: char === 'x' ? null : 90_000,
+        memberPrice: null,
         status:
           char === 'h'
             ? PublicSeatStatus.HELD
