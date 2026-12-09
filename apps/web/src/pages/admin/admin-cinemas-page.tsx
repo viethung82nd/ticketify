@@ -69,6 +69,7 @@ function CinemaForm({ cinema, onDone }: { cinema?: AdminCinema; onDone: () => vo
       code: cinema?.code ?? '',
       name: cinema?.name ?? '',
       address: cinema?.address ?? '',
+      city: cinema?.city ?? 'TP. Hồ Chí Minh',
       phone: cinema?.phone ?? null,
       email: cinema?.email ?? null,
     },
@@ -91,7 +92,7 @@ function CinemaForm({ cinema, onDone }: { cinema?: AdminCinema; onDone: () => vo
         return;
       }
       const fields = errorFieldsOf(error).filter((field): field is FieldPath<CreateCinemaRequest> =>
-        ['code', 'name', 'address', 'phone', 'email'].includes(field),
+        ['code', 'name', 'address', 'city', 'phone', 'email'].includes(field),
       );
       for (const field of fields) setError(field, { message: 'Giá trị không hợp lệ' });
       setFormError(catalogErrorMessage(error));
@@ -133,6 +134,9 @@ function CinemaForm({ cinema, onDone }: { cinema?: AdminCinema; onDone: () => vo
       </div>
       <FormField label="Địa chỉ" error={errors.address}>
         <Input maxLength={CINEMA_LIMITS.addressMax} {...register('address')} />
+      </FormField>
+      <FormField label="Thành phố" error={errors.city}>
+        <Input maxLength={CINEMA_LIMITS.cityMax} {...register('city')} />
       </FormField>
       <div className="grid gap-5 sm:grid-cols-2">
         <FormField label="Số điện thoại" error={errors.phone} hint="Không bắt buộc.">

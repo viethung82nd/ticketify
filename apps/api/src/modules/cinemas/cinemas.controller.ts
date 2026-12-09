@@ -1,6 +1,6 @@
 import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import type { PublicCinema } from '@ticketify/shared';
+import type { CinemaSpecialShowtime, PriceRule, PublicCinema } from '@ticketify/shared';
 import { Public } from '../../common/decorators/public.decorator';
 import { CinemasService } from './cinemas.service';
 
@@ -15,6 +15,22 @@ export class CinemasController {
   @ApiOkResponse({ description: 'ACTIVE cinemas by name' })
   list(): Promise<PublicCinema[]> {
     return this.cinemas.listActive();
+  }
+
+  @Get(':id/special-showtimes')
+  @ApiOkResponse({ description: 'Upcoming special showtimes on sale online, by start' })
+  @ApiNotFoundResponse({ description: 'CINEMA_NOT_FOUND' })
+  special(@Param('id', new ParseUUIDPipe()) id: string): Promise<CinemaSpecialShowtime[]> {
+    return this.cinemas.listSpecialShowtimes(id);
+  }
+
+  @Get(':id/price-rules')
+  @ApiOkResponse({
+    description: 'Active price rules that apply at this cinema (its own and the chain-wide ones)',
+  })
+  @ApiNotFoundResponse({ description: 'CINEMA_NOT_FOUND' })
+  prices(@Param('id', new ParseUUIDPipe()) id: string): Promise<PriceRule[]> {
+    return this.cinemas.listPriceRules(id);
   }
 
   @Get(':id')

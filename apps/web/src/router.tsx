@@ -38,6 +38,8 @@ import { NotFoundPage } from '@/pages/not-found-page';
 import { PaymentResultPage } from '@/pages/payment-result-page';
 import { RegisterPage } from '@/pages/register-page';
 import { FaqPage, RulesPage, TermsPage } from '@/pages/policy-pages';
+import { CinemaDetailPage } from '@/pages/cinema-detail-page';
+import { CinemasPage } from '@/pages/cinemas-page';
 import { ForbiddenPage } from '@/pages/role-pages';
 import { StaffCheckInPage } from '@/pages/staff-check-in-page';
 import { PosPage } from '@/pages/staff/pos-page';
@@ -54,6 +56,8 @@ export const router = createBrowserRouter([
       { path: 'rules', element: <RulesPage /> },
       { path: 'terms', element: <TermsPage /> },
       { path: 'faq', element: <FaqPage /> },
+      { path: 'cinemas', element: <CinemasPage /> },
+      { path: 'cinemas/:id', element: <CinemaDetailPage /> },
       { path: 'status', element: <StatusPage /> },
       { path: 'forbidden', element: <ForbiddenPage /> },
       {
@@ -63,11 +67,12 @@ export const router = createBrowserRouter([
           { path: 'register', element: <RegisterPage /> },
         ],
       },
+      // The seat map is open to guests; BookingPage sends them to /login on "Tiếp tục" (holding
+      // seats needs an account, PLAN §1).
+      { path: 'showtimes/:id/book', element: <BookingPage /> },
       {
-        // Booking needs an account (PLAN §1); the realtime seat map too (the socket needs a token).
         element: <RequireAuth />,
         children: [
-          { path: 'showtimes/:id/book', element: <BookingPage /> },
           { path: 'bookings/:id', element: <BookingDetailPage /> },
           { path: 'me/bookings', element: <MyBookingsPage /> },
           { path: 'me/profile', element: <ProfilePage /> },

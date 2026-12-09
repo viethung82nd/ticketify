@@ -36,6 +36,13 @@ export class UpdateCinemaDto {
   @Length(1, CINEMA_LIMITS.addressMax)
   address?: string;
 
+  @ApiPropertyOptional({ maxLength: CINEMA_LIMITS.cityMax, example: 'TP. Hồ Chí Minh' })
+  @OptionalNotNull()
+  @Transform(trimNfcValue)
+  @IsString()
+  @Length(1, CINEMA_LIMITS.cityMax)
+  city?: string;
+
   @ApiPropertyOptional({ nullable: true, example: '028 3822 0002' })
   @IsOptional()
   @Transform(trimNfcBlankToNull)
