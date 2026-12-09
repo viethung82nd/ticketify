@@ -79,6 +79,8 @@ erDiagram
         role role "USER | ADMIN | STAFF | CINEMA_MANAGER | POS_STAFF | TICKET_CHECKER"
         timestamptz locked_at "nullable; set = no sign-in, no refresh"
         text locked_reason "nullable, CHECK set with locked_at"
+        timestamptz terms_accepted_at "nullable"
+        uuid favorite_cinema_id FK "nullable, cinemas ON DELETE SET NULL"
         date date_of_birth "nullable"
         member_tier tier "MEMBER | VIP | VVIP, never down"
         int lifetime_spend "CHECK >= 0"
