@@ -177,7 +177,7 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
       </p>
       <p className="flex items-center gap-2 text-xs text-muted-foreground">
         <Clock className="size-3.5" aria-hidden />
-        Giờ chiếu theo giờ Việt Nam (GMT+7). Chọn một suất để chọn ghế (cần đăng nhập).
+        Giờ chiếu theo giờ Việt Nam (GMT+7). Chọn một suất để xem sơ đồ ghế; đăng nhập khi giữ ghế.
       </p>
     </div>
   );

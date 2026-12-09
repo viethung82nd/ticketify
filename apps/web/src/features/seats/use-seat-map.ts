@@ -11,6 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import { useEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
+import { useAuthStore } from '@/features/auth/auth-store';
 import { refreshSession } from '@/features/auth/session';
 import { createRealtimeSocket, handshakeRefusalOf } from '@/features/realtime/realtime-socket';
 import { getSeatMap, seatMapKeys } from './seat-map-api';
@@ -20,9 +21,11 @@ import { applySeatEvent, type SeatEventStatus } from './seat-selection';
  * - `connecting`: first connection; `reconnecting`: the connection dropped, Socket.IO retries.
  * - `syncing`: (re)joined the room, reloading the map so nothing missed while away stays shown.
  * - `live`: joined and in sync — the only phase in which booking is allowed.
+ * - `guest`: not signed in, so no socket (it needs a token): the map is a snapshot reloaded every
+ *   `GUEST_REFRESH_MS`, enough to look at and to pick seats before signing in.
  * - `failed`: will not recover alone (session over, showtime gone); `message` says why.
  */
-export type LivePhase = 'connecting' | 'reconnecting' | 'syncing' | 'live' | 'failed';
+export type LivePhase = 'connecting' | 'reconnecting' | 'syncing' | 'live' | 'guest' | 'failed';
 
 export interface LiveState {
   phase: LivePhase;
@@ -33,6 +36,9 @@ const isClientError = (error: unknown): boolean => {
   const status = axios.isAxiosError(error) ? error.response?.status : undefined;
   return status !== undefined && status >= 400 && status < 500;
 };
+
+/** How often a guest's snapshot of the map is reloaded. */
+const GUEST_REFRESH_MS = 10_000;
 
 /** Longest the client waits for the join ack before treating the connection as broken. */
 const JOIN_TIMEOUT_MS = 10_000;
@@ -58,19 +64,23 @@ const JOIN_FAILURES: Record<string, string> = {
 export function useSeatMap(showtimeId: string, onSeatsTaken: (seatIds: string[]) => void) {
   const queryClient = useQueryClient();
   const queryKey = seatMapKeys.showtime(showtimeId);
+  const signedIn = useAuthStore((state) => state.status === 'authenticated');
   const query = useQuery({
+    refetchInterval: signedIn ? false : GUEST_REFRESH_MS,
     queryKey,
     queryFn: () => getSeatMap(showtimeId),
     // A 404 (unknown or cancelled showtime) will not change on retry.
     retry: (count, error) => count < 1 && !isClientError(error),
   });
-  const [live, setLive] = useState<LiveState>({ phase: 'connecting' });
+  const [socketState, setLive] = useState<LiveState>({ phase: 'connecting' });
+  const live: LiveState = signedIn ? socketState : { phase: 'guest' };
   const onTaken = useRef(onSeatsTaken);
   useEffect(() => {
     onTaken.current = onSeatsTaken;
   }, [onSeatsTaken]);
 
   useEffect(() => {
+    if (!signedIn) return;
     const key = seatMapKeys.showtime(showtimeId);
     const socket = createRealtimeSocket();
     let disposed = false;
@@ -181,7 +191,7 @@ export function useSeatMap(showtimeId: string, onSeatsTaken: (seatIds: string[])
       disposed = true;
       socket.disconnect();
     };
-  }, [showtimeId, queryClient]);
+  }, [showtimeId, queryClient, signedIn]);
 
   return {
     query,
