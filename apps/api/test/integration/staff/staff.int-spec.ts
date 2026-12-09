@@ -113,7 +113,10 @@ describe('Staff area scope (real Postgres + Redis)', () => {
     const seller = await newUser(Role.POS_STAFF, [mine.id]);
 
     const scope = bodyOf<StaffScope>(await get(seller, '/staff/scope'));
-    expect(scope).toEqual({ allRooms: false, rooms: [{ id: mine.id, name: mine.name }] });
+    expect(scope).toEqual({
+      allRooms: false,
+      rooms: [{ id: mine.id, name: mine.name, cinemaId: mine.cinemaId }],
+    });
     const ids = bodyOf<AdminShowtime[]>(await get(seller, '/staff/showtimes?date=2026-11-05')).map(
       (showtime) => showtime.id,
     );
@@ -282,9 +285,15 @@ describe('Staff area scope (real Postgres + Redis)', () => {
   });
 
   describe('snacks, look-up and printing (UC-S02, S03)', () => {
+    /** Stock is per cinema (ROADMAP C.2): `stock` units at MAIN, none anywhere else. */
+    const mainCinema = () => db.prisma.cinema.findUniqueOrThrow({ where: { code: 'MAIN' } });
     const comboWithStock = async (stock: number) => {
+      const cinema = await mainCinema();
       const product = await db.prisma.product.create({
-        data: { name: `Bắp ${randomUUID().slice(0, 6)}`, stockQuantity: stock },
+        data: {
+          name: `Bắp ${randomUUID().slice(0, 6)}`,
+          stocks: { create: [{ cinemaId: cinema.id, quantity: stock }] },
+        },
       });
       return db.prisma.combo.create({
         data: {
@@ -297,15 +306,18 @@ describe('Staff area scope (real Postgres + Redis)', () => {
     };
     const stockOf = async (comboId: string) =>
       (
-        await db.prisma.product.findFirstOrThrow({
-          where: { comboItems: { some: { comboId } } },
+        await db.prisma.productStock.findFirstOrThrow({
+          where: { product: { comboItems: { some: { comboId } } } },
         })
-      ).stockQuantity;
+      ).quantity;
+    /** A counter seller working in one room of MAIN. */
+    const mainSeller = async () => newUser(Role.POS_STAFF, [(await fixtures.room()).id]);
 
     it('sells snacks on their own, takes the stock, replays the same key', async () => {
-      const seller = await newUser(Role.POS_STAFF);
+      const seller = await mainSeller();
       const combo = await comboWithStock(5);
       const body = {
+        cinemaId: (await mainCinema()).id,
         items: [{ comboId: combo.id, quantity: 2 }],
         method: 'CASH',
         cashReceived: 200_000,
@@ -326,15 +338,55 @@ describe('Staff area scope (real Postgres + Redis)', () => {
     });
 
     it('two counters racing for the last unit: one sale, the other 409, stock never negative', async () => {
-      const [a, b] = [await newUser(Role.POS_STAFF), await newUser(Role.POS_STAFF)];
+      const [a, b] = [await mainSeller(), await mainSeller()];
       const combo = await comboWithStock(1);
-      const body = { items: [{ comboId: combo.id, quantity: 1 }], method: 'CARD_POS' };
+      const body = {
+        cinemaId: (await mainCinema()).id,
+        items: [{ comboId: combo.id, quantity: 1 }],
+        method: 'CARD_POS',
+      };
       const results = await Promise.all(
         [a, b].map((user) => call(user, 'post', '/staff/pos/concessions', body)),
       );
       expect(results.map((res) => res.status).sort()).toEqual([201, 409]);
       expect(errorOf(results.find((res) => res.status === 409)!).code).toBe('COMBO_OUT_OF_STOCK');
       expect(await stockOf(combo.id)).toBe(0);
+    });
+
+    it('sells from the stock of a cinema the seller works in, never another one', async () => {
+      const combo = await comboWithStock(5);
+      const other = await db.prisma.cinema.create({
+        data: {
+          code: `T${randomUUID().slice(0, 6).toUpperCase()}`,
+          name: 'Rạp khác',
+          address: '1 Đường A',
+        },
+      });
+      const seller = await newUser(Role.POS_STAFF, [(await fixtures.room(other.id)).id]);
+      const body = (cinemaId: string) => ({
+        cinemaId,
+        items: [{ comboId: combo.id, quantity: 1 }],
+        method: 'CARD_POS',
+      });
+
+      const notMine = await call(
+        seller,
+        'post',
+        '/staff/pos/concessions',
+        body((await mainCinema()).id),
+      );
+      expect(notMine.status).toBe(403);
+      expect(errorOf(notMine).code).toBe('ROOM_OUT_OF_SCOPE');
+
+      const closed = await call(seller, 'post', '/staff/pos/concessions', body(other.id));
+      expect(closed.status).toBe(422);
+      expect(errorOf(closed).code).toBe('CINEMA_INACTIVE');
+
+      await db.prisma.cinema.update({ where: { id: other.id }, data: { status: 'ACTIVE' } });
+      const empty = await call(seller, 'post', '/staff/pos/concessions', body(other.id));
+      expect(empty.status).toBe(409);
+      expect(errorOf(empty).code).toBe('COMBO_OUT_OF_STOCK');
+      expect(await stockOf(combo.id)).toBe(5);
     });
 
     it('finds bookings by code or counter phone in its rooms, prints paid ones with QR and logs it', async () => {

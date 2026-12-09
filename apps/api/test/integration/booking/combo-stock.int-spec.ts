@@ -68,6 +68,8 @@ describe('Combo stock — products, holds racing for the last units, give-back (
   let expiry: BookingExpiryService;
   let adminId: string;
   let movieId: string;
+  /** The multi-cinema migration's cinema: rooms made without a cinema go there. */
+  let mainId: string;
   const clock = new FakeClock(NOW);
   const vnpay = new VnpayService();
   const channelKey = `ticketify-test:${randomUUID()}`;
@@ -107,6 +109,7 @@ describe('Combo stock — products, holds racing for the last units, give-back (
         },
       })
     ).id;
+    mainId = (await db.prisma.cinema.findUniqueOrThrow({ where: { code: 'MAIN' } })).id;
     await db.prisma.seatPrice.createMany({
       data: Object.values(SeatType).flatMap((seatType) =>
         Object.values(DayType).map((dayType) => ({ seatType, dayType, price: SEAT_PRICE })),
@@ -176,14 +179,18 @@ describe('Combo stock — products, holds racing for the last units, give-back (
     return users.map((user) => user.id);
   }
 
+  /** `/admin/products…` at MAIN: stock is per cinema (ROADMAP C.2). */
+  const atMain = (path: string, cinemaId = mainId) => `${path}?cinemaId=${cinemaId}`;
+
   let counter = 0;
   /** Fresh `rows × 10` room with one upcoming showtime; `seats[i]` are its seat ids. */
-  async function scene(rows = 1) {
+  async function scene(rows = 1, cinemaId = mainId) {
     counter += 1;
     const roomRes = await asAdmin('post', '/admin/rooms', {
       name: `Phòng Kho ${counter}`,
       rows,
       cols: 10,
+      cinemaId,
     });
     expect(roomRes.status).toBe(201);
     const room = bodyOf<AdminRoom>(roomRes);
@@ -198,7 +205,7 @@ describe('Combo stock — products, holds racing for the last units, give-back (
 
   async function product(stockQuantity: number): Promise<Product> {
     counter += 1;
-    const res = await asAdmin('post', '/admin/products', {
+    const res = await asAdmin('post', atMain('/admin/products'), {
       name: `Bắp ${counter} ${randomUUID().slice(0, 6)}`,
       stockQuantity,
     });
@@ -230,8 +237,12 @@ describe('Combo stock — products, holds racing for the last units, give-back (
     return bodyOf<Booking>(res);
   }
 
-  const stockOf = async (productId: string) =>
-    (await db.prisma.product.findUniqueOrThrow({ where: { id: productId } })).stockQuantity;
+  const stockOf = async (productId: string, cinemaId = mainId) =>
+    (
+      await db.prisma.productStock.findUnique({
+        where: { productId_cinemaId: { productId, cinemaId } },
+      })
+    )?.quantity ?? 0;
   const reservationsOf = (bookingId: string) =>
     db.prisma.bookingStockReservation.findMany({
       where: { bookingId },
@@ -281,23 +292,30 @@ describe('Combo stock — products, holds racing for the last units, give-back (
     it('create, rename clash, delta in and out, never below 0', async () => {
       const p = await product(5);
       expect(p).toMatchObject({ stockQuantity: 5, reservedQuantity: 0, isActive: true });
-      const clash = await asAdmin('post', '/admin/products', { name: p.name, stockQuantity: 1 });
+      const clash = await asAdmin('post', atMain('/admin/products'), {
+        name: p.name,
+        stockQuantity: 1,
+      });
       expect(clash.status).toBe(409);
       expect(errorOf(clash).code).toBe('PRODUCT_NAME_TAKEN');
 
-      const plus = await asAdmin('patch', `/admin/products/${p.id}`, { stockDelta: 45 });
+      const plus = await asAdmin('patch', atMain(`/admin/products/${p.id}`), { stockDelta: 45 });
       expect(bodyOf<Product>(plus).stockQuantity).toBe(50);
-      const minus = await asAdmin('patch', `/admin/products/${p.id}`, { stockDelta: -51 });
+      const minus = await asAdmin('patch', atMain(`/admin/products/${p.id}`), { stockDelta: -51 });
       expect(minus.status).toBe(422);
       expect(errorOf(minus)).toMatchObject({
         code: 'STOCK_NEGATIVE',
         details: { stockQuantity: 50 },
       });
-      const exact = await asAdmin('patch', `/admin/products/${p.id}`, { stockDelta: -50 });
+      const exact = await asAdmin('patch', atMain(`/admin/products/${p.id}`), { stockDelta: -50 });
       expect(bodyOf<Product>(exact).stockQuantity).toBe(0);
-      const missing = await asAdmin('patch', `/admin/products/${randomUUID()}`, { stockDelta: 1 });
+      const missing = await asAdmin('patch', atMain(`/admin/products/${randomUUID()}`), {
+        stockDelta: 1,
+      });
       expect(errorOf(missing).code).toBe('PRODUCT_NOT_FOUND');
-      const absolute = await asAdmin('patch', `/admin/products/${p.id}`, { stockQuantity: 9 });
+      const absolute = await asAdmin('patch', atMain(`/admin/products/${p.id}`), {
+        stockQuantity: 9,
+      });
       expect(absolute.status).toBe(400);
     });
 
@@ -323,14 +341,15 @@ describe('Combo stock — products, holds racing for the last units, give-back (
 
       const c = await combo([{ productId: popcorn.id, quantity: 2 }]);
       expect(c).toMatchObject({
-        inStock: false,
         items: [{ productId: popcorn.id, productName: popcorn.name, quantity: 2 }],
       });
-      await asAdmin('patch', `/admin/products/${popcorn.id}`, { stockDelta: 1 });
+      // inStock is about one cinema's stock: MAIN has 1 popcorn, the combo needs 2.
       const pub = async () =>
-        bodyOf<Combo[]>(await http().get('/combos')).find((x) => x.id === c.id);
+        bodyOf<Combo[]>(await http().get(atMain('/combos'))).find((x) => x.id === c.id);
+      expect(await pub()).toMatchObject({ inStock: false });
+      await asAdmin('patch', atMain(`/admin/products/${popcorn.id}`), { stockDelta: 1 });
       expect(await pub()).toMatchObject({ inStock: true });
-      await asAdmin('patch', `/admin/products/${popcorn.id}`, { isActive: false });
+      await asAdmin('patch', atMain(`/admin/products/${popcorn.id}`), { isActive: false });
       expect(await pub()).toMatchObject({ inStock: false });
 
       // Replacing the list with [] removes the limit.
@@ -459,6 +478,49 @@ describe('Combo stock — products, holds racing for the last units, give-back (
       ]);
     });
 
+    it('each cinema sells from its own stock; expiry gives units back to that cinema', async () => {
+      const other = (
+        await db.prisma.cinema.create({
+          data: { code: 'KHO-B', name: 'Rạp Kho B', address: '2 Đường B', status: 'ACTIVE' },
+        })
+      ).id;
+      const atMainScene = await scene();
+      const atOther = await scene(1, other);
+      const p = await product(3);
+      const c = await combo([{ productId: p.id, quantity: 1 }]);
+      const [userId, second] = (await newUsers(2)) as [string, string];
+      const body = (sceneOf: { showtime: { id: string }; seats: string[] }) => ({
+        showtimeId: sceneOf.showtime.id,
+        seatIds: [sceneOf.seats[0]],
+        comboItems: [{ comboId: c.id, quantity: 1 }],
+      });
+
+      // MAIN has 3, the other cinema none: its customers see the combo sold out and cannot hold it.
+      const listed = async (cinemaId: string) =>
+        bodyOf<Combo[]>(await http().get(atMain('/combos', cinemaId))).find((x) => x.id === c.id);
+      expect((await listed(mainId))?.inStock).toBe(true);
+      expect((await listed(other))?.inStock).toBe(false);
+      expect(errorOf(await hold(userId, body(atOther))).code).toBe('COMBO_OUT_OF_STOCK');
+
+      const restock = await asAdmin('patch', atMain(`/admin/products/${p.id}`, other), {
+        stockDelta: 1,
+      });
+      expect(bodyOf<Product>(restock)).toMatchObject({ stockQuantity: 1, reservedQuantity: 0 });
+      const booking = await held(userId, body(atOther));
+      expect([await stockOf(p.id), await stockOf(p.id, other)]).toEqual([3, 0]);
+      const otherList = bodyOf<Product[]>(await asAdmin('get', atMain('/admin/products', other)));
+      expect(otherList.find((x) => x.id === p.id)).toMatchObject({
+        stockQuantity: 0,
+        reservedQuantity: 1,
+      });
+      await held(second, body(atMainScene));
+      expect([await stockOf(p.id), await stockOf(p.id, other)]).toEqual([2, 0]);
+
+      clock.advance({ minutes: HOLD_MINUTES + 1 });
+      await expiry.expire(booking.id);
+      expect([await stockOf(p.id), await stockOf(p.id, other)]).toEqual([2, 1]);
+    });
+
     it('a cancel gives the units back; the next hold can take them', async () => {
       const { showtime, seats } = await scene();
       const p = await product(2);
@@ -497,7 +559,7 @@ describe('Combo stock — products, holds racing for the last units, give-back (
       ]);
       expect(await stockOf(p.id)).toBe(2);
       expect(await balanceOf(p.id)).toBe(4);
-      const list = bodyOf<Product[]>(await asAdmin('get', '/admin/products'));
+      const list = bodyOf<Product[]>(await asAdmin('get', atMain('/admin/products')));
       expect(list.find((x) => x.id === p.id)).toMatchObject({
         stockQuantity: 2,
         reservedQuantity: 0,
