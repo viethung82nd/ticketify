@@ -92,6 +92,7 @@ erDiagram
         text code UK "CHECK ^[A-Z0-9-]{2,20}$"
         text name
         text address
+        text city "default TP. Hồ Chí Minh"
         text phone "nullable"
         text email "nullable"
         cinema_status status "ACTIVE | INACTIVE (no new bookings)"
