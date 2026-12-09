@@ -316,6 +316,7 @@ Chủ dự án so Ticketify với cinestar.com.vn ngày 09/12/2026 và chọn l�
   - [x] **C.3b** Giá chỉ cho thành viên
   - [x] **C.3c** Phụ thu theo phim (phim bom tấn)
   - [x] **C.3d** Cờ suất chiếu đặc biệt
+- [x] **C.7** Trang quy định, điều khoản, câu hỏi thường gặp; ô đồng ý điều khoản khi đăng ký; rạp yêu thích. Quyết định (Claude, **chờ duyệt**): `users.terms_accepted_at` ghi lúc đồng ý, API từ chối đăng ký thiếu `acceptTerms: true` (tài khoản cũ để NULL, không bắt đồng ý lại); `users.favorite_cinema_id` chỉ nhận rạp đang hoạt động (404 nếu không), làm bộ lọc rạp mặc định của lịch chiếu và trang phim, chọn "Tất cả rạp" thì thắng rạp yêu thích; nội dung ba trang là bản nháp do Claude viết theo các quyết định của dự án, chủ dự án cần đọc lại
 
 ---
 

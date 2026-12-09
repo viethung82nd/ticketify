@@ -84,6 +84,29 @@ export function RegisterPage() {
         >
           <Input type="password" autoComplete="new-password" {...register('password')} />
         </FormField>
+        <div className="space-y-1.5">
+          <label className="flex items-start gap-2 text-sm text-cream">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 accent-brand"
+              aria-invalid={errors.acceptTerms ? true : undefined}
+              aria-describedby={errors.acceptTerms ? 'terms-error' : undefined}
+              {...register('acceptTerms')}
+            />
+            <span>
+              Tôi đã đọc và đồng ý với{' '}
+              <Link to="/terms" target="_blank" className="font-semibold text-brand underline">
+                điều khoản sử dụng
+              </Link>
+              .
+            </span>
+          </label>
+          {errors.acceptTerms && (
+            <p id="terms-error" role="alert" className="text-sm text-destructive">
+              {errors.acceptTerms.message}
+            </p>
+          )}
+        </div>
         <Button
           type="submit"
           disabled={isSubmitting}

@@ -27,8 +27,9 @@ const COLUMNS: FooterColumn[] = [
   {
     title: 'Hỗ trợ',
     items: [
-      { label: 'Câu hỏi thường gặp' },
-      { label: 'Điều khoản sử dụng' },
+      { label: 'Quy định', to: '/rules' },
+      { label: 'Câu hỏi thường gặp', to: '/faq' },
+      { label: 'Điều khoản sử dụng', to: '/terms' },
       { label: 'Trạng thái hệ thống', to: '/status' },
     ],
   },

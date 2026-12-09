@@ -37,6 +37,7 @@ import { ProfilePage } from '@/pages/profile-page';
 import { NotFoundPage } from '@/pages/not-found-page';
 import { PaymentResultPage } from '@/pages/payment-result-page';
 import { RegisterPage } from '@/pages/register-page';
+import { FaqPage, RulesPage, TermsPage } from '@/pages/policy-pages';
 import { ForbiddenPage } from '@/pages/role-pages';
 import { StaffCheckInPage } from '@/pages/staff-check-in-page';
 import { PosPage } from '@/pages/staff/pos-page';
@@ -50,6 +51,9 @@ export const router = createBrowserRouter([
       { path: 'movies', element: <MoviesPage /> },
       { path: 'movies/:slug', element: <MovieDetailPage /> },
       { path: 'showtimes', element: <ShowtimesPage /> },
+      { path: 'rules', element: <RulesPage /> },
+      { path: 'terms', element: <TermsPage /> },
+      { path: 'faq', element: <FaqPage /> },
       { path: 'status', element: <StatusPage /> },
       { path: 'forbidden', element: <ForbiddenPage /> },
       {

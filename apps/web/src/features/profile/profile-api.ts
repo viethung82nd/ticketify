@@ -43,5 +43,6 @@ export const profileKeys = {
   points: ['me', 'points'] as const,
 };
 
-export const useProfile = () => useQuery({ queryKey: profileKeys.profile, queryFn: getProfile });
+export const useProfile = (enabled = true) =>
+  useQuery({ queryKey: profileKeys.profile, queryFn: getProfile, enabled });
 export const usePoints = () => useQuery({ queryKey: profileKeys.points, queryFn: getPoints });

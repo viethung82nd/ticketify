@@ -7,6 +7,7 @@ import { Select } from '@/components/ui/select';
 import { useMovies } from '@/features/catalog/use-catalog';
 import { groupByRoom } from '@/features/showtimes/group-by-room';
 import { useCinemas } from '@/features/cinemas/cinemas-api';
+import { useFavoriteCinemaId } from '@/features/cinemas/favorite-cinema';
 import { roomLabel } from '@/features/showtimes/group-by-room';
 import { listMovieShowtimes, showtimeKeys } from '@/features/showtimes/showtimes-api';
 import { cinemaToday, longDayLabel, nextDays } from '@/lib/cinema-time';
@@ -98,17 +99,25 @@ export function ShowtimesPage() {
   const date = days.includes(params.get('date') ?? '') ? params.get('date')! : today;
   const movieFilter = params.get('movie') ?? '';
   const cinemas = useCinemas();
-  // An unknown (or no longer ACTIVE) cinema in the URL falls back to every cinema.
-  const cinemaFilter = cinemas.data?.some((c) => c.id === params.get('cinema'))
-    ? params.get('cinema')!
-    : '';
+  const favoriteCinemaId = useFavoriteCinemaId();
+  // No cinema in the URL: the favourite one. `all`, or an unknown (or no longer ACTIVE) one: every
+  // cinema.
+  const cinemaParam = params.get('cinema');
+  const cinemaFilter =
+    cinemaParam === null
+      ? favoriteCinemaId
+      : cinemas.data?.some((c) => c.id === cinemaParam)
+        ? cinemaParam
+        : '';
   const roomFilter = params.get('room') ?? '';
 
   const setFilter = (key: string, value: string) =>
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
+        // An empty cinema is a choice ("all"), not "nothing picked": it must beat the favourite.
         if (value) next.set(key, value);
+        else if (key === 'cinema') next.set(key, 'all');
         else next.delete(key);
         // A room may not show on another day or for another movie.
         if (key !== 'room') next.delete('room');

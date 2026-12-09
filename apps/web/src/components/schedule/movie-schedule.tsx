@@ -7,6 +7,7 @@ import { DateChips } from '@/components/schedule/date-chips';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { useCinemas } from '@/features/cinemas/cinemas-api';
+import { useFavoriteCinemaId } from '@/features/cinemas/favorite-cinema';
 import { useMovieShowtimeDates, useMovieShowtimes } from '@/features/showtimes/showtimes-api';
 import { cinemaTime, cinemaToday, longDayLabel, nextDays } from '@/lib/cinema-time';
 import { cn } from '@/lib/utils';
@@ -83,7 +84,10 @@ function ShowtimeCard({ showtime }: { showtime: ShowtimeListItem }) {
 export function MovieSchedule({ movieId }: { movieId: string }) {
   const today = cinemaToday();
   const [selected, setSelected] = useState(today);
-  const [cinemaId, setCinemaId] = useState('');
+  // Until the visitor picks one, their favourite cinema (if any) is the filter.
+  const favoriteCinemaId = useFavoriteCinemaId();
+  const [picked, setPicked] = useState<string | null>(null);
+  const cinemaId = picked ?? favoriteCinemaId;
   const cinemas = useCinemas();
   const showtimes = useMovieShowtimes(movieId, selected, cinemaId);
   const dates = useMovieShowtimeDates(movieId, cinemaId);
@@ -153,7 +157,7 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
           <label htmlFor="chon-rap" className="block text-sm font-medium text-cream">
             Chọn rạp
           </label>
-          <Select id="chon-rap" value={cinemaId} onChange={(e) => setCinemaId(e.target.value)}>
+          <Select id="chon-rap" value={cinemaId} onChange={(e) => setPicked(e.target.value)}>
             <option value="">Tất cả rạp</option>
             {cinemas.data?.map((cinema) => (
               <option key={cinema.id} value={cinema.id}>
