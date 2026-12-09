@@ -63,11 +63,12 @@ export const router = createBrowserRouter([
           { path: 'register', element: <RegisterPage /> },
         ],
       },
+      // The seat map is open to guests; BookingPage sends them to /login on "Tiếp tục" (holding
+      // seats needs an account, PLAN §1).
+      { path: 'showtimes/:id/book', element: <BookingPage /> },
       {
-        // Booking needs an account (PLAN §1); the realtime seat map too (the socket needs a token).
         element: <RequireAuth />,
         children: [
-          { path: 'showtimes/:id/book', element: <BookingPage /> },
           { path: 'bookings/:id', element: <BookingDetailPage /> },
           { path: 'me/bookings', element: <MyBookingsPage /> },
           { path: 'me/profile', element: <ProfilePage /> },

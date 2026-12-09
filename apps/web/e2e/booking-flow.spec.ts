@@ -87,3 +87,19 @@ test('sign in, pick seats, pay, see the confirmed booking and its tickets', asyn
     expect(sold.sort()).toEqual(['A3', 'A4']);
   });
 });
+
+test('a guest sees the seat map and signs in only at "Tiếp tục"', async ({ page, request }) => {
+  const scene = await createScene(request);
+  await page.goto(`/showtimes/${scene.showtime.id}/book`);
+  await expect(page).toHaveURL(new RegExp(`/showtimes/${scene.showtime.id}/book`));
+  await page.locator('[data-seat="A3"]').click();
+  await expect(page.getByRole('list', { name: 'Danh sách ghế đã chọn' })).toContainText('A3');
+  await page.getByRole('button', { name: 'Tiếp tục' }).click();
+  await expect(page).toHaveURL(/\/login/);
+
+  // After signing in the guest lands back on the seat map.
+  await page.getByLabel('Email').fill(scene.user.email);
+  await page.getByLabel('Mật khẩu').fill(scene.user.password);
+  await page.getByRole('button', { name: 'Đăng nhập' }).click();
+  await expect(page).toHaveURL(new RegExp(`/showtimes/${scene.showtime.id}/book`));
+});
