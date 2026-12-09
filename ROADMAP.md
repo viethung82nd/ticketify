@@ -316,6 +316,7 @@ Chủ dự án so Ticketify với cinestar.com.vn ngày 09/12/2026 và chọn l�
   - [x] **C.3b** Giá chỉ cho thành viên
   - [x] **C.3c** Phụ thu theo phim (phim bom tấn)
   - [x] **C.3d** Cờ suất chiếu đặc biệt
+- [x] **C.6** Cảnh báo khi đặt vé: phim T13 trở lên nhắc mang giấy tờ; phim P, K, T13 có suất kết thúc sau 22:00 (giờ rạp, kể cả qua nửa đêm hoặc bắt đầu trước 05:00) nhắc trẻ dưới 13 tuổi không được xem. Quyết định (Claude, **chờ duyệt**): chỉ nhắc trên trang chọn ghế, không chặn đặt vé; 22:00 đúng vẫn được; mốc 23:00 cho trẻ dưới 16 tuổi chưa làm
 
 ---
 
