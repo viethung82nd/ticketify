@@ -22,6 +22,7 @@ import { Select } from '@/components/ui/select';
 import { TableScroll } from '@/components/ui/table-scroll';
 import { FormAlert } from '@/features/auth/auth-card';
 import { catalogErrorMessage, errorCodeOf } from '@/features/catalog/catalog-errors';
+import { useAdminCinemas } from '@/features/cinemas/cinemas-api';
 import { ROOM_FORMAT_LABELS } from '@/features/rooms/room-format';
 import {
   createPriceRule,
@@ -48,12 +49,18 @@ const SLOT_LABELS: Record<TimeSlot, string> = {
   [TimeSlot.LATE_NIGHT]: `Khuya (từ ${TIME_SLOT_BOUNDS.LATE_NIGHT})`,
 };
 
+/** Index = `dayOfWeek` (0 = Sunday), as the API and `Date#getDay()` count. */
+const WEEKDAY_LABELS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+/** Monday first, as Vietnamese calendars list the week. */
+const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
 const ANY = '';
 
 const MESSAGES: Partial<Record<string, string>> = {
   [PriceRuleErrorCode.PRICE_RULE_CONFLICT]:
     'Đã có luật đang bật cùng điều kiện và cùng độ ưu tiên trong khoảng ngày này. Đổi độ ưu tiên hoặc khoảng ngày.',
   [PriceRuleErrorCode.INVALID_DATE_RANGE]: 'Ngày kết thúc phải từ ngày bắt đầu trở đi.',
+  CINEMA_NOT_FOUND: 'Rạp này không còn tồn tại. Tải lại trang rồi chọn lại.',
 };
 const messageOf = (error: unknown) => {
   const code = errorCodeOf(error);
@@ -62,6 +69,8 @@ const messageOf = (error: unknown) => {
 
 interface Draft {
   name: string;
+  cinemaId: string;
+  dayOfWeek: string;
   roomFormat: string;
   seatType: string;
   dayType: string;
@@ -74,6 +83,8 @@ interface Draft {
 
 const emptyDraft = (): Draft => ({
   name: '',
+  cinemaId: ANY,
+  dayOfWeek: ANY,
   roomFormat: ANY,
   seatType: ANY,
   dayType: ANY,
@@ -86,8 +97,10 @@ const emptyDraft = (): Draft => ({
 
 const orNull = <T extends string>(value: string): T | null => (value === ANY ? null : (value as T));
 
-function condition(rule: PriceRule): string {
+function condition(rule: PriceRule, cinemaNames: ReadonlyMap<string, string>): string {
   const parts = [
+    rule.cinemaId && (cinemaNames.get(rule.cinemaId) ?? 'Một rạp'),
+    rule.dayOfWeek !== null && WEEKDAY_LABELS[rule.dayOfWeek],
     rule.roomFormat && ROOM_FORMAT_LABELS[rule.roomFormat],
     rule.seatType && SEAT_LABELS[rule.seatType],
     rule.dayType && DAY_LABELS[rule.dayType],
@@ -96,7 +109,7 @@ function condition(rule: PriceRule): string {
   return parts.length > 0 ? parts.join(' · ') : 'Mọi suất';
 }
 
-function AddRuleForm() {
+function AddRuleForm({ cinemas }: { cinemas: readonly { id: string; name: string }[] }) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [error, setError] = useState<string | null>(null);
@@ -117,6 +130,8 @@ function AddRuleForm() {
     setError(null);
     const parsed = priceRuleRequestSchema.safeParse({
       name: draft.name,
+      cinemaId: orNull(draft.cinemaId),
+      dayOfWeek: draft.dayOfWeek === ANY ? null : Number(draft.dayOfWeek),
       roomFormat: orNull(draft.roomFormat),
       seatType: orNull(draft.seatType),
       dayType: orNull(draft.dayType),
@@ -170,6 +185,28 @@ function AddRuleForm() {
             value={draft.priority}
             onChange={(e) => set('priority')(e.target.value)}
           />
+        </label>
+        <label className={field}>
+          <span className="font-medium text-cream">Rạp</span>
+          <Select value={draft.cinemaId} onChange={(e) => set('cinemaId')(e.target.value)}>
+            <option value={ANY}>Mọi rạp</option>
+            {cinemas.map((cinema) => (
+              <option key={cinema.id} value={cinema.id}>
+                {cinema.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label className={field}>
+          <span className="font-medium text-cream">Thứ</span>
+          <Select value={draft.dayOfWeek} onChange={(e) => set('dayOfWeek')(e.target.value)}>
+            <option value={ANY}>Bất kỳ</option>
+            {WEEKDAY_ORDER.map((day) => (
+              <option key={day} value={String(day)}>
+                {WEEKDAY_LABELS[day]}
+              </option>
+            ))}
+          </Select>
         </label>
         <label className={field}>
           <span className="font-medium text-cream">Định dạng phòng</span>
@@ -244,7 +281,13 @@ function AddRuleForm() {
   );
 }
 
-function RuleRow({ rule }: { rule: PriceRule }) {
+function RuleRow({
+  rule,
+  cinemaNames,
+}: {
+  rule: PriceRule;
+  cinemaNames: ReadonlyMap<string, string>;
+}) {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: priceRuleKeys.all });
@@ -264,7 +307,7 @@ function RuleRow({ rule }: { rule: PriceRule }) {
         {rule.name}
         {error && <p className="text-xs text-destructive">{error}</p>}
       </td>
-      <td className="py-2 pr-3 text-muted-foreground">{condition(rule)}</td>
+      <td className="py-2 pr-3 text-muted-foreground">{condition(rule, cinemaNames)}</td>
       <td className="py-2 pr-3 text-right text-cream tabular-nums">{formatVnd(rule.price)} ₫</td>
       <td className="py-2 pr-3 text-right tabular-nums">{rule.priority}</td>
       <td className="py-2 pr-3 whitespace-nowrap text-muted-foreground">
@@ -308,6 +351,8 @@ function RuleRow({ rule }: { rule: PriceRule }) {
  */
 export function PriceRulesSection() {
   const { data, isPending, error, refetch } = usePriceRules();
+  const cinemas = useAdminCinemas().data ?? [];
+  const cinemaNames = new Map(cinemas.map((cinema) => [cinema.id, cinema.name]));
   return (
     <section aria-labelledby="rules-heading" className="space-y-4">
       <div className="space-y-1">
@@ -315,13 +360,13 @@ export function PriceRulesSection() {
           Luật giá động
         </h2>
         <p className="text-sm text-muted-foreground">
-          Luật khớp định dạng phòng, loại ghế, loại ngày và khung giờ (bỏ trống = bất kỳ). Nhiều
-          luật cùng khớp thì luật có độ ưu tiên cao hơn thắng, rồi tới luật cụ thể hơn. Không luật
-          nào khớp thì dùng bảng giá ở trên. Giá được chốt vào suất lúc tạo suất, nên sửa luật không
-          đổi giá suất đã tạo hay vé đã bán.
+          Luật khớp rạp, thứ trong tuần, định dạng phòng, loại ghế, loại ngày và khung giờ (bỏ trống
+          = bất kỳ). Nhiều luật cùng khớp thì luật có độ ưu tiên cao hơn thắng, rồi tới luật cụ thể
+          hơn. Không luật nào khớp thì dùng bảng giá ở trên. Giá được chốt vào suất lúc tạo suất,
+          nên sửa luật không đổi giá suất đã tạo hay vé đã bán.
         </p>
       </div>
-      <AddRuleForm />
+      <AddRuleForm cinemas={cinemas} />
       {isPending ? (
         <div
           role="status"
@@ -350,7 +395,7 @@ export function PriceRulesSection() {
             </thead>
             <tbody>
               {data.map((rule) => (
-                <RuleRow key={rule.id} rule={rule} />
+                <RuleRow key={rule.id} rule={rule} cinemaNames={cinemaNames} />
               ))}
             </tbody>
           </table>
