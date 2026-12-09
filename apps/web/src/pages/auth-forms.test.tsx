@@ -131,6 +131,18 @@ describe('Register form', () => {
     expect(registerMock).not.toHaveBeenCalled();
   });
 
+  it('the terms must be ticked: nothing is sent without it', async () => {
+    const { user } = renderAt('/register');
+
+    await user.type(field('Họ và tên'), 'Nguyễn Văn An');
+    await user.type(field('Email'), 'an@example.com');
+    await user.type(field('Mật khẩu'), 'mat-khau-dai');
+    await user.click(screen.getByRole('button', { name: 'Đăng ký' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('đồng ý với điều khoản');
+    expect(registerMock).not.toHaveBeenCalled();
+  });
+
   it('the password hint is the field description until there is an error', () => {
     renderAt('/register');
 
@@ -146,6 +158,7 @@ describe('Register form', () => {
     await user.type(field('Họ và tên'), '  Nguyễn Văn An ');
     await user.type(field('Email'), 'an@example.com');
     await user.type(field('Mật khẩu'), 'mat-khau-dai');
+    await user.click(screen.getByRole('checkbox', { name: /điều khoản sử dụng/ }));
     await user.click(screen.getByRole('button', { name: 'Đăng ký' }));
 
     expect(await screen.findByText('Trang chủ')).toBeInTheDocument();
@@ -174,6 +187,7 @@ describe('Register form', () => {
     await user.type(field('Họ và tên'), 'Nguyễn Văn An');
     await user.type(field('Email'), 'an@example.com');
     await user.type(field('Mật khẩu'), 'mat-khau-dai');
+    await user.click(screen.getByRole('checkbox', { name: /điều khoản sử dụng/ }));
     await user.click(screen.getByRole('button', { name: 'Đăng ký' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);

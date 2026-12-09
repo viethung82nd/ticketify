@@ -75,7 +75,9 @@ export async function createScene(request: APIRequestContext): Promise<Scene> {
     password: 'e2e-Password-123',
     fullName: 'Khách E2E',
   };
-  const register = await request.post(`${API_URL}/auth/register`, { data: user });
+  const register = await request.post(`${API_URL}/auth/register`, {
+    data: { ...user, acceptTerms: true },
+  });
   expect(register.status()).toBe(201);
 
   return { movie, room, showtime, date, user };

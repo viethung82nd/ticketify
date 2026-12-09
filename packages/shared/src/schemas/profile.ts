@@ -69,6 +69,8 @@ export const updateProfileRequestSchema = z.object({
     .regex(PHONE_PATTERN, { error: 'Số điện thoại không hợp lệ' })
     .nullable()
     .optional(),
+  /** The default cinema of the schedule; `null` clears it (ROADMAP C.7). */
+  favoriteCinemaId: z.uuid().nullable().optional(),
   currentPassword: currentPasswordSchema.optional(),
 });
 export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>;
@@ -113,6 +115,7 @@ export const profileSchema = z.object({
   fullName: z.string(),
   phone: z.string().nullable(),
   dateOfBirth: z.string().nullable(),
+  favoriteCinemaId: z.string().nullable(),
   tier: z.enum(MemberTier),
   lifetimeSpend: z.number().int(),
   pointsBalance: z.number().int(),
