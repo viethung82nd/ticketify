@@ -316,6 +316,7 @@ Chủ dự án so Ticketify với cinestar.com.vn ngày 09/12/2026 và chọn l�
   - [x] **C.3b** Giá chỉ cho thành viên
   - [x] **C.3c** Phụ thu theo phim (phim bom tấn)
   - [x] **C.3d** Cờ suất chiếu đặc biệt
+- [x] **C.4** Trang rạp cho khách: thành phố của rạp (`cinemas.city`), `/cinemas`, `/cinemas/:id` với bốn tab, lịch chiếu trên trang phim gom theo thành phố rồi rạp. Quyết định (Claude, **chờ duyệt**): tab "Đang chiếu" = phim có suất đang mở bán online tại rạp (`GET /movies?cinemaId=`), "Sắp chiếu" = phim `COMING_SOON` của cả chuỗi, bảng giá = luật đang bật của rạp và của cả chuỗi chưa hết hạn (gồm luật chỉ cho thành viên)
 
 ---
 

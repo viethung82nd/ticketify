@@ -25,6 +25,24 @@ function nearestDate(dates: string[], selected: string): string | undefined {
   return distance(later) <= distance(earlier) ? later : earlier;
 }
 
+/** Showtimes (already by start) grouped by city, then cinema, each in order of first showtime. */
+function groupByCityAndCinema(
+  showtimes: ShowtimeListItem[],
+  cityOf: (cinemaId: string) => string,
+): [string, [ShowtimeListItem['cinema'], ShowtimeListItem[]][]][] {
+  type Entry = [ShowtimeListItem['cinema'], ShowtimeListItem[]];
+  const cities = new Map<string, Map<string, Entry>>();
+  for (const showtime of showtimes) {
+    const city = cityOf(showtime.cinema.id);
+    const cinemas = cities.get(city) ?? new Map<string, Entry>();
+    const entry: Entry = cinemas.get(showtime.cinema.id) ?? [showtime.cinema, []];
+    entry[1].push(showtime);
+    cinemas.set(showtime.cinema.id, entry);
+    cities.set(city, cinemas);
+  }
+  return [...cities].map(([city, cinemas]) => [city, [...cinemas.values()]]);
+}
+
 /** One showtime; opens its seat map (`/showtimes/:id/book`, sign-in required) unless sold out. */
 function ShowtimeCard({ showtime }: { showtime: ShowtimeListItem }) {
   const soldOut = showtime.availableSeats === 0;
@@ -102,6 +120,8 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
       : `${showtimes.data.length} suất chiếu ${longDayLabel(selected)}.`
     : '';
 
+  const cityOf = (cinemaId: string) => cinemas.data?.find((c) => c.id === cinemaId)?.city ?? 'Khác';
+
   let body;
   if (showtimes.isPending) {
     body = (
@@ -138,11 +158,23 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
     );
   } else {
     body = (
-      <ul aria-label={`Suất chiếu ${longDayLabel(selected)}`} className="grid gap-3 sm:grid-cols-4">
-        {showtimes.data.map((showtime) => (
-          <ShowtimeCard key={showtime.id} showtime={showtime} />
+      <div aria-label={`Suất chiếu ${longDayLabel(selected)}`} className="space-y-6">
+        {groupByCityAndCinema(showtimes.data, cityOf).map(([city, cinemasOfCity]) => (
+          <section key={city} className="space-y-4">
+            <h3 className="font-serif text-xl font-semibold text-cream">{city}</h3>
+            {cinemasOfCity.map(([cinema, list]) => (
+              <div key={cinema.id} className="space-y-2">
+                <h4 className="text-sm font-semibold text-muted-foreground">{cinema.name}</h4>
+                <ul className="grid gap-3 sm:grid-cols-4">
+                  {list.map((showtime) => (
+                    <ShowtimeCard key={showtime.id} showtime={showtime} />
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </section>
         ))}
-      </ul>
+      </div>
     );
   }
 
@@ -155,10 +187,16 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
           </label>
           <Select id="chon-rap" value={cinemaId} onChange={(e) => setCinemaId(e.target.value)}>
             <option value="">Tất cả rạp</option>
-            {cinemas.data?.map((cinema) => (
-              <option key={cinema.id} value={cinema.id}>
-                {cinema.name} — {cinema.address}
-              </option>
+            {[...new Set(cinemas.data?.map((c) => c.city))].map((city) => (
+              <optgroup key={city} label={city}>
+                {cinemas.data
+                  ?.filter((c) => c.city === city)
+                  .map((cinema) => (
+                    <option key={cinema.id} value={cinema.id}>
+                      {cinema.name} — {cinema.address}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </Select>
         </div>

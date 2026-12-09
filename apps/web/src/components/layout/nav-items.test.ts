@@ -14,13 +14,20 @@ const activeAt = (url: string, role: Role | undefined = Role.ADMIN) => {
 
 describe('navItemsFor', () => {
   it('adds links by role', () => {
-    expect(labels(undefined)).toEqual(['Trang chủ', 'Lịch chiếu', 'Sắp chiếu']);
-    expect(labels(Role.USER)).toEqual(['Trang chủ', 'Lịch chiếu', 'Sắp chiếu', 'Vé của tôi']);
+    expect(labels(undefined)).toEqual(['Trang chủ', 'Lịch chiếu', 'Rạp', 'Sắp chiếu']);
+    expect(labels(Role.USER)).toEqual([
+      'Trang chủ',
+      'Lịch chiếu',
+      'Rạp',
+      'Sắp chiếu',
+      'Vé của tôi',
+    ]);
     expect(labels(Role.STAFF)).toContain('Nhân viên');
     expect(labels(Role.STAFF)).not.toContain('Quản trị');
     expect(labels(Role.ADMIN)).toEqual([
       'Trang chủ',
       'Lịch chiếu',
+      'Rạp',
       'Sắp chiếu',
       'Vé của tôi',
       'Nhân viên',
