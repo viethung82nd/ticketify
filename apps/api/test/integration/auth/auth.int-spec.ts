@@ -113,7 +113,9 @@ describe('Auth (real Postgres + Redis)', () => {
   const http = () => request(app.getHttpServer());
 
   const register = (email = uniqueEmail(), password = PASSWORD) =>
-    http().post('/auth/register').send({ email, password, fullName: 'Nguyễn Văn An' });
+    http()
+      .post('/auth/register')
+      .send({ email, password, fullName: 'Nguyễn Văn An', acceptTerms: true });
 
   const login = (email: string, password = PASSWORD) =>
     http().post('/auth/login').send({ email, password });
@@ -213,6 +215,19 @@ describe('Auth (real Postgres + Redis)', () => {
       const me = await getAs('/me', sessionOf(res).accessToken);
       expect(me.status).toBe(200);
       expect(bodyOf<CurrentUserView>(me)).toMatchObject({ email, role: 'USER' });
+    });
+
+    it('refuses an account that did not accept the terms, and records when it did', async () => {
+      const email = uniqueEmail();
+      const refused = await http()
+        .post('/auth/register')
+        .send({ email, password: PASSWORD, fullName: 'Nguyễn Văn An' });
+      expect(refused.status).toBe(400);
+      expect(errorOf(refused).code).toBe('VALIDATION_FAILED');
+
+      expect((await register(email)).status).toBe(201);
+      const row = await db.prisma.user.findUniqueOrThrow({ where: { email } });
+      expect(row.termsAcceptedAt).not.toBeNull();
     });
 
     it('rejects invalid input with 400 VALIDATION_FAILED', async () => {

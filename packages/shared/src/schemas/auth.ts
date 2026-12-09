@@ -37,6 +37,8 @@ export const registerRequestSchema = z.object({
     .min(1, { error: 'Vui lòng nhập họ tên' })
     .max(AUTH_LIMITS.fullNameMax, { error: `Họ tên tối đa ${AUTH_LIMITS.fullNameMax} ký tự` }),
   phone: z.string().trim().regex(PHONE_PATTERN, { error: 'Số điện thoại không hợp lệ' }).optional(),
+  /** ROADMAP C.7: the terms must be accepted to open an account. */
+  acceptTerms: z.literal(true, { error: 'Vui lòng đồng ý với điều khoản sử dụng' }),
 });
 
 export const loginRequestSchema = z.object({

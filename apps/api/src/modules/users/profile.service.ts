@@ -2,6 +2,8 @@ import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   AuthErrorCode,
+  CinemaErrorCode,
+  CinemaStatus,
   type EmailOtpSent,
   LOYALTY,
   MemberTier,
@@ -71,6 +73,7 @@ export function toProfile(user: User): Profile {
     fullName: user.fullName,
     phone: user.phone,
     dateOfBirth: user.dateOfBirth ? formatIsoDate(user.dateOfBirth) : null,
+    favoriteCinemaId: user.favoriteCinemaId,
     tier: user.tier,
     lifetimeSpend: user.lifetimeSpend,
     pointsBalance: user.pointsBalance,
@@ -104,9 +107,22 @@ export class ProfileService {
       if (!dto.currentPassword) throw passwordRequired();
       await this.checkPassword(user, dto.currentPassword);
     }
+    if (dto.favoriteCinemaId) {
+      const cinema = await this.prisma.cinema.count({
+        where: { id: dto.favoriteCinemaId, status: CinemaStatus.ACTIVE },
+      });
+      if (cinema === 0) {
+        throw apiException(
+          HttpStatus.NOT_FOUND,
+          CinemaErrorCode.CINEMA_NOT_FOUND,
+          'Cinema not found',
+        );
+      }
+    }
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: {
+        favoriteCinemaId: dto.favoriteCinemaId,
         fullName: dto.fullName,
         phone: dto.phone,
         dateOfBirth:
