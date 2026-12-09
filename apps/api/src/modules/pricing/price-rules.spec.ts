@@ -12,6 +12,7 @@ const OTHER_CINEMA = '00000000-0000-7000-8000-00000000c1a1';
 const ctx: PriceContext = {
   cinemaId: CINEMA,
   dayOfWeek: 6,
+  member: false,
   roomFormat: 'IMAX',
   seatType: 'VIP',
   dayType: 'WEEKEND',
@@ -26,6 +27,7 @@ const rule = (overrides: Partial<RuleCandidate> = {}): RuleCandidate => {
     id: `00000000-0000-7000-8000-${String(next).padStart(12, '0')}`,
     cinemaId: null,
     dayOfWeek: null,
+    membersOnly: false,
     roomFormat: null,
     seatType: null,
     dayType: null,
@@ -72,6 +74,15 @@ describe('pickPriceRule (UC-A06)', () => {
     expect(pickPriceRule([rule({ dayOfWeek: 1 })], ctx)).toBeUndefined();
     const here = rule({ cinemaId: CINEMA, dayOfWeek: 6 });
     expect(pickPriceRule([here], ctx)).toBe(here);
+  });
+
+  it('a members-only rule matches only member prices, and beats the same rule for everyone', () => {
+    const everyone = rule({ dayOfWeek: 6 });
+    const members = rule({ dayOfWeek: 6, membersOnly: true });
+    expect(pickPriceRule([members], ctx)).toBeUndefined();
+    expect(pickPriceRule([everyone, members], ctx)).toBe(everyone);
+    expect(pickPriceRule([everyone, members], { ...ctx, member: true })).toBe(members);
+    expect(specificityOf(members)).toBe(2);
   });
 
   it('a cinema rule beats the chain-wide one of the same priority (more specific)', () => {

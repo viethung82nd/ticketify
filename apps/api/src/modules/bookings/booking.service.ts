@@ -433,7 +433,7 @@ export class BookingService {
     if (pending) throw alreadyPending(pending);
 
     // 2. Lock the requested seats in seat_id order, failing fast if anyone else holds a lock.
-    const locked = await this.lockSeats(tx, showtimeId, seatIds);
+    const locked = await this.lockSeats(tx, showtimeId, seatIds, channel === SalesChannel.WEB);
 
     // 3. Re-read the showtime now that its seats are ours: a cancel that committed before we got
     //    the locks is visible here (READ COMMITTED takes a new snapshot per statement).
@@ -682,10 +682,17 @@ export class BookingService {
     return { id: row.id, discount: voucherDiscount(terms, subtotal) };
   }
 
-  private async lockSeats(tx: Tx, showtimeId: string, seatIds: string[]): Promise<LockedRow[]> {
+  /** `member`: the price is the member price when there is one (online sales, ROADMAP C.3b). */
+  private async lockSeats(
+    tx: Tx,
+    showtimeId: string,
+    seatIds: string[],
+    member: boolean,
+  ): Promise<LockedRow[]> {
     try {
       return await tx.$queryRaw<LockedRow[]>`
-        SELECT seat_id, status::text AS status, held_until, booking_id, price
+        SELECT seat_id, status::text AS status, held_until, booking_id,
+               CASE WHEN ${member} THEN COALESCE(member_price, price) ELSE price END AS price
         FROM showtime_seats
         WHERE showtime_id = ${showtimeId}::uuid AND seat_id = ANY(${seatIds}::uuid[])
         ORDER BY seat_id

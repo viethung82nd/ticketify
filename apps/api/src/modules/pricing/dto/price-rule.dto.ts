@@ -54,6 +54,14 @@ export class PriceRuleDto {
   @Max(DAY_OF_WEEK_MAX)
   dayOfWeek?: number | null;
 
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Prices only the member price, which online sales charge (ROADMAP C.3b)',
+  })
+  @OptionalNotNull()
+  @IsBoolean()
+  membersOnly?: boolean;
+
   @ApiProperty({ enum: ROOM_FORMATS, nullable: true })
   @IsOptional()
   @IsIn(ROOM_FORMATS)
@@ -120,6 +128,11 @@ export class UpdatePriceRuleDto {
   @Min(DAY_OF_WEEK_MIN)
   @Max(DAY_OF_WEEK_MAX)
   dayOfWeek?: number | null;
+
+  @ApiPropertyOptional()
+  @OptionalNotNull()
+  @IsBoolean()
+  membersOnly?: boolean;
 
   @ApiPropertyOptional({ enum: ROOM_FORMATS, nullable: true })
   @IsOptional()

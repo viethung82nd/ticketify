@@ -280,7 +280,7 @@ export class ShowtimesService {
           number: seat.number,
           label: seatLabel(seat),
           type: seat.type,
-          price: priceOf(seat.type),
+          ...priceOf(seat.type),
         }));
         // UC-S06: a seat under an open room-wide incident starts out of sale (room lock above).
         const broken = new Set(
@@ -296,7 +296,7 @@ export class ShowtimesService {
             showtimeId: showtime.id,
             seatId: seat.id,
             ...(broken.has(seat.id) ? { status: ShowtimeSeatStatus.BLOCKED } : {}),
-            price: priceOf(seat.type),
+            ...priceOf(seat.type),
             // The layout this showtime is sold with (UC-A02); later room edits do not change it.
             seatType: seat.type,
             coupleGroup: seat.coupleGroup,
@@ -441,12 +441,12 @@ export class ShowtimesService {
     tx: Tx,
     types: SeatType[],
     ctx: ShowtimePriceContext,
-  ): Promise<(type: SeatType) => number> {
+  ): Promise<(type: SeatType) => { price: number; memberPrice: number | null }> {
     const prices = await this.priceRules.pricesFor(types, ctx, tx);
     return (type) => {
       const price = prices.get(type);
       if (price === undefined) throw new Error(`No price loaded for ${type}`);
-      return price.price;
+      return { price: price.price, memberPrice: price.memberPrice };
     };
   }
 
