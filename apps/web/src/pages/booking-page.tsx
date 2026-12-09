@@ -12,7 +12,8 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { AlertTriangle, ChevronLeft, Loader2, Minus, Plus, WifiOff, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import type { FromState } from '@/features/auth/route-guards';
 import { AgeBadge } from '@/components/catalog/movie-card';
 import { EmptyState, ErrorState } from '@/components/catalog/query-states';
 import { BookingStepper } from '@/components/booking/booking-stepper';
@@ -61,7 +62,7 @@ interface Notice {
 const vnd = (amount: number) => `${formatVnd(amount)} ₫`;
 
 function LiveBand({ live }: { live: LiveState }) {
-  if (live.phase === 'live') return null;
+  if (live.phase === 'live' || live.phase === 'guest') return null;
   const failed = live.phase === 'failed';
   const text = {
     connecting: 'Đang kết nối…',
@@ -142,6 +143,7 @@ function QuantityStepper({
 export function BookingPage() {
   const { id: showtimeId = '' } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [selected, setSelected] = useState<string[]>([]);
   const [announcement, setAnnouncement] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -290,6 +292,12 @@ export function BookingPage() {
   };
 
   const submit = () => {
+    if (live.phase === 'guest') {
+      // The seat map is open to everyone; holding seats needs an account.
+      const state: FromState = { from: `${location.pathname}${location.search}` };
+      void navigate('/login', { state });
+      return;
+    }
     if (voucherParsed && !voucherParsed.success) {
       refuseVoucher(voucherParsed.error.issues[0]?.message ?? 'Mã giảm giá không hợp lệ.');
       return;
@@ -343,7 +351,10 @@ export function BookingPage() {
   ];
   const salesClosed = onlineSalesCloseAt(new Date(showtime.startsAt)).getTime() <= openedAt;
   const canContinue =
-    !salesClosed && selected.length > 0 && live.phase === 'live' && !hold.isPending;
+    !salesClosed &&
+    selected.length > 0 &&
+    (live.phase === 'live' || live.phase === 'guest') &&
+    !hold.isPending;
   const blockedReason = salesClosed
     ? ONLINE_SALES_CLOSED_MESSAGE
     : selected.length === 0
@@ -354,6 +365,14 @@ export function BookingPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
+      {live.phase === 'guest' && (
+        <p
+          role="status"
+          className="rounded-xl border border-line/8 bg-surface px-4 py-2.5 text-sm text-cream"
+        >
+          Bạn có thể xem sơ đồ ghế và chọn ghế. Đăng nhập khi bấm “Tiếp tục” để giữ ghế.
+        </p>
+      )}
       <Link
         to={`/movies/${showtime.movie.slug}`}
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-cream"
