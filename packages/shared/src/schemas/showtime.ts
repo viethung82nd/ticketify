@@ -84,6 +84,8 @@ export const lockedSeatSchema = z.object({
   type: z.enum(SeatType),
   /** VND, copied from SeatPrice when the showtime was created; later price edits do not change it. */
   price: z.number().int(),
+  /** Price online (members, ROADMAP C.3b), locked the same way; `null` = same as `price`. */
+  memberPrice: z.number().int().nullable(),
 });
 export type LockedSeat = z.infer<typeof lockedSeatSchema>;
 
@@ -160,11 +162,23 @@ export const showtimeSeatSchema = z.object({
   isActive: z.boolean(),
   /** The two seats of a couple pair share this number and are booked together. */
   coupleGroup: z.number().int().nullable(),
-  /** VND, locked when the showtime was created; `null` for an UNAVAILABLE seat without a row. */
+  /**
+   * VND at the counter, locked when the showtime was created; `null` for an UNAVAILABLE seat
+   * without a row.
+   */
   price: z.number().int().nullable(),
+  /**
+   * VND online (members, ROADMAP C.3b): what a web hold charges. `null` = same as `price`; use
+   * `onlinePriceOf(seat)`.
+   */
+  memberPrice: z.number().int().nullable(),
   status: z.enum(PublicSeatStatus),
 });
 export type ShowtimeSeat = z.infer<typeof showtimeSeatSchema>;
+
+/** What a web hold charges for a seat: its member price, else its price. */
+export const onlinePriceOf = (seat: Pick<ShowtimeSeat, 'price' | 'memberPrice'>): number | null =>
+  seat.memberPrice ?? seat.price;
 
 /**
  * `GET /showtimes/:id/seats`: everything the seat map needs in one call. Every seat of the room
