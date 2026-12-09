@@ -29,8 +29,8 @@ function nearestDate(dates: string[], selected: string): string | undefined {
 function ShowtimeCard({ showtime }: { showtime: ShowtimeListItem }) {
   const soldOut = showtime.availableSeats === 0;
   const label = `${cinemaTime(showtime.startsAt)}, ${showtime.cinema.name}, ${showtime.room.name}, ${
-    soldOut ? 'hết chỗ' : `còn ${showtime.availableSeats} ghế, chọn ghế`
-  }`;
+    showtime.isSpecial ? 'suất đặc biệt, ' : ''
+  }${soldOut ? 'hết chỗ' : `còn ${showtime.availableSeats} ghế, chọn ghế`}`;
   const body = (
     <>
       <div className="flex items-baseline gap-2">
@@ -41,7 +41,12 @@ function ShowtimeCard({ showtime }: { showtime: ShowtimeListItem }) {
           – {cinemaTime(showtime.endsAt)}
         </span>
       </div>
-      <p className="mt-1 text-sm font-medium">{showtime.room.name}</p>
+      <p className="mt-1 text-sm font-medium">
+        {showtime.room.name}
+        {showtime.isSpecial && (
+          <span className="ml-2 text-xs font-normal text-brand">Suất đặc biệt</span>
+        )}
+      </p>
       <p className="text-xs text-muted-foreground">{showtime.cinema.name}</p>
       <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
         <Armchair className="size-4" strokeWidth={1.5} aria-hidden />

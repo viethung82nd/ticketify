@@ -464,7 +464,11 @@ export function BookingPage() {
             <FormField
               label="Mã giảm giá"
               error={voucherError ? { type: 'voucher', message: voucherError } : undefined}
-              hint="Không bắt buộc. Số tiền giảm được tính khi giữ ghế."
+              hint={
+                map?.showtime.isSpecial
+                  ? 'Suất chiếu đặc biệt không áp dụng mã giảm giá và giá thành viên.'
+                  : 'Không bắt buộc. Số tiền giảm được tính khi giữ ghế.'
+              }
             >
               <Input
                 ref={voucherRef}
@@ -473,7 +477,7 @@ export function BookingPage() {
                 autoComplete="off"
                 autoCapitalize="characters"
                 spellCheck={false}
-                disabled={hold.isPending}
+                disabled={hold.isPending || map?.showtime.isSpecial}
                 className="uppercase placeholder:normal-case"
                 data-testid="voucher-input"
                 onChange={(event) => {

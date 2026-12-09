@@ -63,6 +63,7 @@ const formSchema = z.object({
   time: z.string().refine((value) => normalizeTime(value) !== null, {
     error: 'Nhập giờ dạng HH:mm (24 giờ), ví dụ 19:30',
   }),
+  isSpecial: z.boolean(),
 });
 type FormValues = z.infer<typeof formSchema>;
 
@@ -240,15 +241,16 @@ export function NewShowtimePage() {
       roomId: '',
       date: isIsoDate(initialDate) ? initialDate : cinemaToday(),
       time: '',
+      isSpecial: false,
     },
   });
 
-  const [movieId, roomId, date, time] = useWatch({
+  const [movieId, roomId, date, time, isSpecial] = useWatch({
     control,
-    name: ['movieId', 'roomId', 'date', 'time'],
+    name: ['movieId', 'roomId', 'date', 'time', 'isSpecial'],
   });
   const startsAt = cinemaIso(date, normalizeTime(time) ?? '');
-  const live = movieId && roomId && startsAt ? { movieId, roomId, startsAt } : null;
+  const live = movieId && roomId && startsAt ? { movieId, roomId, startsAt, isSpecial } : null;
   const debounced = useDebounced(live, 300);
   // Never show a preview for values the form no longer has.
   const previewParams =
@@ -263,7 +265,12 @@ export function NewShowtimePage() {
     const iso = cinemaIso(values.date, normalizeTime(values.time) ?? '');
     if (!iso) return;
     try {
-      await createShowtime(api, { movieId: values.movieId, roomId: values.roomId, startsAt: iso });
+      await createShowtime(api, {
+        movieId: values.movieId,
+        roomId: values.roomId,
+        startsAt: iso,
+        isSpecial: values.isSpecial,
+      });
       await queryClient.invalidateQueries({ queryKey: showtimeKeys.all });
       await navigate(`${pages}/showtimes?date=${values.date}`);
     } catch (error) {
@@ -368,6 +375,20 @@ export function NewShowtimePage() {
               />
             </FormField>
           </div>
+
+          <label className="flex items-start gap-2 text-sm text-cream">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 accent-brand"
+              {...register('isSpecial')}
+            />
+            <span>
+              Suất chiếu đặc biệt (chiếu sớm, ra mắt, sự kiện)
+              <span className="block text-xs text-muted-foreground">
+                Không có giá thành viên và không nhận voucher. Không đổi được sau khi tạo.
+              </span>
+            </span>
+          </label>
 
           <div className="flex gap-3 pt-2">
             <Button

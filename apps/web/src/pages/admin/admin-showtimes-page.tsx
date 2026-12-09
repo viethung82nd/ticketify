@@ -221,7 +221,12 @@ export function AdminShowtimesPage() {
                   data-showtime={showtime.id}
                   className={cn(showtime.status === 'CANCELLED' && 'text-muted-foreground')}
                 >
-                  <td className="px-4 py-3 font-medium text-cream">{showtime.movie.title}</td>
+                  <td className="px-4 py-3 font-medium text-cream">
+                    {showtime.movie.title}
+                    {showtime.isSpecial && (
+                      <span className="block text-xs font-normal text-brand">Suất đặc biệt</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3">
                     {!cinemaId && (
                       <span className="block text-xs text-muted-foreground">
