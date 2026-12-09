@@ -25,7 +25,7 @@ export class StaffService {
     const ids = await roomsInScope(this.prisma, actor);
     const rooms = await this.prisma.room.findMany({
       where: ids === 'ALL' ? {} : { id: { in: ids } },
-      select: { id: true, name: true },
+      select: { id: true, name: true, cinemaId: true },
     });
     return {
       allRooms: ids === 'ALL',

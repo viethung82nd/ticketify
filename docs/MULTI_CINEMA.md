@@ -1,6 +1,6 @@
 # Nhiều rạp (8.11)
 
-Ticketify quản lý nhiều rạp. Mỗi rạp có phòng, suất chiếu và đơn hàng riêng, và đúng một Quản lý rạp. Danh mục phim, bảng giá, combo và voucher vẫn dùng chung cho toàn hệ thống.
+Ticketify quản lý nhiều rạp. Mỗi rạp có phòng, suất chiếu và đơn hàng riêng, và đúng một Quản lý rạp. Danh mục phim, bảng giá, combo và voucher vẫn dùng chung cho toàn hệ thống. Riêng tồn kho bắp nước tính theo từng rạp (bảng `product_stocks`, ROADMAP C.2): giữ ghế trừ kho của rạp có suất chiếu, bán tại quầy trừ kho của rạp nhân viên chọn.
 
 Thay cho D1 của `docs/USE_CASES_PLAN.md` ("một rạp, phạm vi nhân viên là danh sách phòng"). Các quyết định bên dưới do Claude tự quyết ngày 07/12/2026, **chờ duyệt** (xem "Đã chốt" trong `ROADMAP.md`).
 

@@ -413,6 +413,9 @@ model Cinema {
   rooms    Room[]
   managers CinemaManager[]
 
+  productStocks    ProductStock[]
+  concessionOrders ConcessionOrder[]
+
   @@map("cinemas")
 }
 
@@ -579,19 +582,34 @@ model Combo {
   @@map("combos")
 }
 
-/// A product sold in combos, with its stock for the one cinema (UC-A04). CHECK stock >= 0.
+/// A product sold in combos (UC-A04). Its stock is counted per cinema in product_stocks.
 model Product {
-  id            String   @id @default(uuid(7)) @db.Uuid
-  name          String   @unique
-  stockQuantity Int      @default(0) @map("stock_quantity")
-  isActive      Boolean  @default(true) @map("is_active")
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   comboItems   ComboItem[]
   reservations BookingStockReservation[]
+  stocks       ProductStock[]
 
   @@map("products")
+}
+
+/// Units of one product left to sell at one cinema (ROADMAP C.2). No row = none. CHECK quantity >= 0.
+model ProductStock {
+  productId String   @map("product_id") @db.Uuid
+  cinemaId  String   @map("cinema_id") @db.Uuid
+  quantity  Int      @default(0)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cinema  Cinema  @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
+
+  @@id([productId, cinemaId])
+  @@index([cinemaId])
+  @@map("product_stocks")
 }
 
 /// `quantity` of a product in one combo. CHECK quantity > 0.
@@ -1127,6 +1145,8 @@ model ConcessionOrder {
   /// Short code printed on the receipt.
   code           String          @unique
   staffId        String          @map("staff_id") @db.Uuid
+  /// The cinema whose stock the order took (ROADMAP C.2).
+  cinemaId       String          @map("cinema_id") @db.Uuid
   idempotencyKey String          @map("idempotency_key")
   requestHash    String          @map("request_hash")
   method         PaymentProvider
@@ -1134,11 +1154,13 @@ model ConcessionOrder {
   cashReceived   Int?            @map("cash_received")
   createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  staff User                  @relation(fields: [staffId], references: [id])
-  items ConcessionOrderItem[]
+  staff  User                  @relation(fields: [staffId], references: [id])
+  cinema Cinema                @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
+  items  ConcessionOrderItem[]
 
   @@unique([staffId, idempotencyKey])
   @@index([createdAt])
+  @@index([cinemaId, createdAt])
   @@map("concession_orders")
 }
 

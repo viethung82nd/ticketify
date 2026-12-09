@@ -24,9 +24,11 @@ import {
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { TableScroll } from '@/components/ui/table-scroll';
 import { FormAlert } from '@/features/auth/auth-card';
 import { catalogErrorMessage, errorCodeOf } from '@/features/catalog/catalog-errors';
+import { useAdminCinemas } from '@/features/cinemas/cinemas-api';
 import {
   comboKeys,
   createCombo,
@@ -116,7 +118,15 @@ function AddComboForm() {
   );
 }
 
-function ComboRow({ combo, onDelete }: { combo: AdminCombo; onDelete: () => void }) {
+function ComboRow({
+  combo,
+  cinemaId,
+  onDelete,
+}: {
+  combo: AdminCombo;
+  cinemaId: string;
+  onDelete: () => void;
+}) {
   const refresh = useRefreshCombos();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(combo.name);
@@ -268,7 +278,7 @@ function ComboRow({ combo, onDelete }: { combo: AdminCombo; onDelete: () => void
         </Button>
       </td>
       <td className="px-4 py-3">
-        <ComboItemsCell combo={combo} />
+        <ComboItemsCell combo={combo} cinemaId={cinemaId} />
       </td>
       <td className="px-4 py-3 text-cream tabular-nums">{combo.bookingCount}</td>
       <td className="px-4 py-3">
@@ -377,7 +387,11 @@ function DeleteComboDialog({ combo, onClose }: { combo: AdminCombo | null; onClo
 }
 
 export function AdminCombosPage() {
-  const { data, isPending, error, refetch } = useAdminCombos();
+  const cinemas = useAdminCinemas();
+  const [chosenCinema, setChosenCinema] = useState<string | null>(null);
+  // Stock is per cinema (ROADMAP C.2): "Hết hàng" and the stock table are about this cinema.
+  const cinemaId = chosenCinema ?? cinemas.data?.[0]?.id;
+  const { data, isPending, error, refetch } = useAdminCombos(cinemaId);
   const [toDelete, setToDelete] = useState<AdminCombo | null>(null);
 
   return (
@@ -386,7 +400,26 @@ export function AdminCombosPage() {
       description={`Bắp nước bán kèm vé, giá từ ${formatVnd(COMBO_LIMITS.priceMin)} ₫ đến ${formatVnd(COMBO_LIMITS.priceMax)} ₫. Đơn đã đặt giữ nguyên tên và giá lúc đặt.`}
     >
       <AddComboForm />
-      {isPending ? (
+      {cinemas.error ? (
+        <ErrorState error={cinemas.error} onRetry={() => void cinemas.refetch()} />
+      ) : (
+        <label className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Tồn kho và trạng thái hết hàng tại rạp</span>
+          <Select
+            value={cinemaId ?? ''}
+            onChange={(e) => setChosenCinema(e.target.value)}
+            className="h-9 w-64"
+            disabled={!cinemas.data}
+          >
+            {(cinemas.data ?? []).map((cinema) => (
+              <option key={cinema.id} value={cinema.id}>
+                {cinema.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+      )}
+      {isPending || cinemaId === undefined ? (
         <div
           role="status"
           aria-label="Đang tải"
@@ -427,6 +460,7 @@ export function AdminCombosPage() {
                 <ComboRow
                   key={`${combo.id}:${combo.updatedAt}`}
                   combo={combo}
+                  cinemaId={cinemaId}
                   onDelete={() => setToDelete(combo)}
                 />
               ))}
@@ -435,7 +469,7 @@ export function AdminCombosPage() {
         </TableScroll>
       )}
       <DeleteComboDialog combo={toDelete} onClose={() => setToDelete(null)} />
-      <ProductsSection />
+      {cinemaId !== undefined && <ProductsSection cinemaId={cinemaId} />}
     </AdminShell>
   );
 }

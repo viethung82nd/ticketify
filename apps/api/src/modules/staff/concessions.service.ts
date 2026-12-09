@@ -1,13 +1,17 @@
 import { createHash } from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
+  AdminUserErrorCode,
   BookingErrorCode,
+  CinemaErrorCode,
+  CinemaStatus,
   type ConcessionOrder,
   type ConcessionRequest,
   PosPaymentMethod,
   StaffErrorCode,
 } from '@ticketify/shared';
 import { apiException } from '../../common/errors/api-error';
+import { roomsInScope, type ScopedActor } from '../../common/room-scope';
 import type { Prisma } from '../../generated/prisma/client';
 import { ClockService } from '../../infra/clock/clock.service';
 import { PrismaService } from '../../infra/prisma/prisma.service';
@@ -44,6 +48,7 @@ const hashOf = (request: ConcessionRequest): string =>
   createHash('sha256')
     .update(
       JSON.stringify({
+        cinemaId: request.cinemaId,
         items: [...request.items].sort((a, b) => a.comboId.localeCompare(b.comboId)),
         method: request.method,
         cashReceived: request.cashReceived ?? null,
@@ -65,10 +70,11 @@ export class ConcessionsService {
 
   /** Same key and same request: the order made the first time. Same key, other request: 422. */
   sell(
-    staffId: string,
+    actor: ScopedActor,
     idempotencyKey: string,
     request: ConcessionRequest,
   ): Promise<ConcessionOrder> {
+    const staffId = actor.id;
     return this.prisma.$transaction(async (tx) => {
       // Two presses with one key run one after the other: the second finds the first's order.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${staffId}::text || ${idempotencyKey}))`;
@@ -87,8 +93,45 @@ export class ConcessionsService {
         }
         return toView(existing);
       }
+      await this.assertCinemaOnDuty(tx, actor, request.cinemaId);
       return toView(await this.create(tx, staffId, idempotencyKey, hash, request));
     });
+  }
+
+  /**
+   * The counter sells from the stock of a cinema the staff works in (one of their rooms is there;
+   * ADMIN and the legacy STAFF work everywhere), and only while that cinema is open.
+   */
+  private async assertCinemaOnDuty(tx: Tx, actor: ScopedActor, cinemaId: string): Promise<void> {
+    const cinema = await tx.cinema.findUnique({
+      where: { id: cinemaId },
+      select: { status: true },
+    });
+    if (!cinema) {
+      throw apiException(
+        HttpStatus.NOT_FOUND,
+        CinemaErrorCode.CINEMA_NOT_FOUND,
+        'Cinema not found',
+      );
+    }
+    const rooms = await roomsInScope(tx, actor);
+    if (
+      rooms !== 'ALL' &&
+      (await tx.room.count({ where: { id: { in: rooms }, cinemaId } })) === 0
+    ) {
+      throw apiException(
+        HttpStatus.FORBIDDEN,
+        AdminUserErrorCode.ROOM_OUT_OF_SCOPE,
+        'None of your rooms is in this cinema',
+      );
+    }
+    if (cinema.status !== CinemaStatus.ACTIVE) {
+      throw apiException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        CinemaErrorCode.CINEMA_INACTIVE,
+        'This cinema is not taking orders',
+      );
+    }
   }
 
   private async create(
@@ -128,7 +171,7 @@ export class ConcessionsService {
       );
     }
 
-    const short = await takeStock(tx, await stockNeedsOf(tx, request.items), now);
+    const short = await takeStock(tx, request.cinemaId, await stockNeedsOf(tx, request.items), now);
     if (short.length > 0) {
       throw apiException(
         HttpStatus.CONFLICT,
@@ -142,6 +185,7 @@ export class ConcessionsService {
       data: {
         code: bookingCode(),
         staffId,
+        cinemaId: request.cinemaId,
         idempotencyKey,
         requestHash: hash,
         method: request.method,

@@ -170,8 +170,8 @@ export function BookingPage() {
   }, []);
 
   const { query, live, reload } = useSeatMap(showtimeId, onSeatsTaken);
-  const combos = useCombos();
   const map = query.data;
+  const combos = useCombos(map?.showtime.cinema.id);
   usePageTitle(map ? `Chọn ghế – ${map.showtime.movie.title}` : undefined);
   const seats = useMemo(() => map?.seats ?? [], [map]);
   useEffect(() => {

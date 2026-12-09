@@ -121,7 +121,7 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
     });
   }, []);
   const { query, reload } = useSeatMap(showtime.id, onSeatsTaken);
-  const combos = useCombos();
+  const combos = useCombos(showtime.cinema.id);
   const map = query.data;
   const seats = useMemo(() => map?.seats ?? [], [map]);
   useEffect(() => {

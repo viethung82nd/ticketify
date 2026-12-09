@@ -40,15 +40,17 @@ export class DeskController {
   @ApiHeader({ name: IDEMPOTENCY_KEY_HEADER, required: true })
   @ApiOkResponse({ description: 'The order (201), or the same order again for the same key' })
   @ApiConflictResponse({ description: 'COMBO_OUT_OF_STOCK (details.productIds)' })
+  @ApiNotFoundResponse({ description: 'CINEMA_NOT_FOUND' })
   @ApiUnprocessableEntityResponse({
-    description: 'COMBO_NOT_AVAILABLE, CASH_NOT_ENOUGH (details.total), IDEMPOTENCY_KEY_REUSED',
+    description:
+      'COMBO_NOT_AVAILABLE, CASH_NOT_ENOUGH (details.total), IDEMPOTENCY_KEY_REUSED, CINEMA_INACTIVE',
   })
   sell(
     @CurrentUser() user: AuthUser,
     @IdempotencyKey() idempotencyKey: string,
     @Body() dto: ConcessionDto,
   ): Promise<ConcessionOrder> {
-    return this.concessions.sell(user.id, idempotencyKey, dto);
+    return this.concessions.sell(user, idempotencyKey, dto);
   }
 
   @Get('lookup')

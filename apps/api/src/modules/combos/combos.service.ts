@@ -41,25 +41,34 @@ const invalidItems = (productIds: string[]) =>
 
 type ComboWithItems = Combo & { items: (ComboItem & { product: Product })[] };
 
-/**
- * A combo can be sold when every product it contains is switched on and has enough units for one
- * combo; a combo without items has no stock limit (UC-A04).
- */
-const inStockOf = (combo: ComboWithItems): boolean =>
-  combo.items.every((item) => item.product.isActive && item.product.stockQuantity >= item.quantity);
+/** Units left by product at one cinema (ROADMAP C.2); `null` = no cinema given. */
+type CinemaStock = ReadonlyMap<string, number> | null;
 
-const toView = (combo: ComboWithItems): ComboView => ({
+/**
+ * A combo can be sold when every product it contains is switched on and, at the cinema asked
+ * about, has enough units for one combo; a combo without items has no stock limit (UC-A04).
+ * Without a cinema only the switch is checked: stock exists per cinema.
+ */
+const inStockOf = (combo: ComboWithItems, stock: CinemaStock): boolean =>
+  combo.items.every(
+    (item) =>
+      item.product.isActive &&
+      (stock === null || (stock.get(item.productId) ?? 0) >= item.quantity),
+  );
+
+const toView = (combo: ComboWithItems, stock: CinemaStock = null): ComboView => ({
   id: combo.id,
   name: combo.name,
   description: combo.description,
   price: combo.price,
-  inStock: inStockOf(combo),
+  inStock: inStockOf(combo, stock),
 });
 
 const toAdminView = (
   combo: ComboWithItems & { _count: { bookingCombos: number } },
+  stock: CinemaStock = null,
 ): AdminCombo => ({
-  ...toView(combo),
+  ...toView(combo, stock),
   isActive: combo.isActive,
   bookingCount: combo._count.bookingCombos,
   items: combo.items
@@ -85,17 +94,34 @@ const WITH_COUNT = { ...WITH_ITEMS, _count: { select: { bookingCombos: true } } 
 export class CombosService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async listPublic(): Promise<ComboView[]> {
-    const combos = await this.prisma.combo.findMany({
-      where: { isActive: true },
-      include: WITH_ITEMS,
-    });
-    return combos.map(toView).sort((a, b) => byName.compare(a.name, b.name));
+  /** `cinemaId`: `inStock` is about that cinema's stock. */
+  async listPublic(cinemaId?: string): Promise<ComboView[]> {
+    const [combos, stock] = await Promise.all([
+      this.prisma.combo.findMany({ where: { isActive: true }, include: WITH_ITEMS }),
+      this.stockAt(cinemaId),
+    ]);
+    return combos
+      .map((combo) => toView(combo, stock))
+      .sort((a, b) => byName.compare(a.name, b.name));
   }
 
-  async listAdmin(): Promise<AdminCombo[]> {
-    const combos = await this.prisma.combo.findMany({ include: WITH_COUNT });
-    return combos.map(toAdminView).sort((a, b) => byName.compare(a.name, b.name));
+  async listAdmin(cinemaId?: string): Promise<AdminCombo[]> {
+    const [combos, stock] = await Promise.all([
+      this.prisma.combo.findMany({ include: WITH_COUNT }),
+      this.stockAt(cinemaId),
+    ]);
+    return combos
+      .map((combo) => toAdminView(combo, stock))
+      .sort((a, b) => byName.compare(a.name, b.name));
+  }
+
+  private async stockAt(cinemaId: string | undefined): Promise<CinemaStock> {
+    if (cinemaId === undefined) return null;
+    const rows = await this.prisma.productStock.findMany({
+      where: { cinemaId },
+      select: { productId: true, quantity: true },
+    });
+    return new Map(rows.map((row) => [row.productId, row.quantity]));
   }
 
   async create(dto: CreateComboDto): Promise<AdminCombo> {

@@ -259,6 +259,7 @@ interface ShowtimeRow {
   room_id: string;
   status: ShowtimeStatus;
   starts_at: Date;
+  cinema_id: string;
   cinema_status: CinemaStatus;
 }
 
@@ -397,7 +398,8 @@ export class BookingService {
     // 1. The showtime exists and can be booked (read without a lock; checked again after step 2).
     // The cinema comes from the showtime's room, never from the request (docs/MULTI_CINEMA.md).
     const [showtime] = await tx.$queryRaw<ShowtimeRow[]>`
-      SELECT s.room_id, s.status::text AS status, s.starts_at, c.status::text AS cinema_status
+      SELECT s.room_id, s.status::text AS status, s.starts_at,
+             c.id AS cinema_id, c.status::text AS cinema_status
       FROM showtimes s JOIN rooms r ON r.id = s.room_id JOIN cinemas c ON c.id = r.cinema_id
       WHERE s.id = ${showtimeId}::uuid`;
     if (!showtime) throw showtimeNotFound();
@@ -467,9 +469,10 @@ export class BookingService {
 
     // 6b. Stock (UC-A04): the products the combos are made of, taken with conditional UPDATEs in
     //     product-id order, after the seats and before the voucher (same lock order everywhere).
-    //     A short product refuses the hold and the rollback puts back what was taken.
+    //     The stock is the showtime's cinema's (ROADMAP C.2). A short product refuses the hold and
+    //     the rollback puts back what was taken.
     const stockNeeds = await stockNeedsOf(tx, combos);
-    const short = await takeStock(tx, stockNeeds, now);
+    const short = await takeStock(tx, showtime.cinema_id, stockNeeds, now);
     if (short.length > 0) throw comboOutOfStock(short);
 
     // 7. Voucher (ROADMAP 5.2): locked, checked and counted last, so a hold refused for its seats
