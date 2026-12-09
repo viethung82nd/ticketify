@@ -61,6 +61,7 @@ const toView = (combo: ComboWithItems, stock: CinemaStock = null): ComboView => 
   name: combo.name,
   description: combo.description,
   price: combo.price,
+  category: combo.category,
   inStock: inStockOf(combo, stock),
 });
 
@@ -132,6 +133,7 @@ export class CombosService {
           name: dto.name,
           description: dto.description ?? null,
           price: dto.price,
+          category: dto.category,
           isActive: dto.isActive ?? true,
         },
       });
@@ -152,6 +154,7 @@ export class CombosService {
           name: dto.name,
           description: dto.description,
           price: dto.price,
+          category: dto.category,
           isActive: dto.isActive,
         },
         include: WITH_COUNT,

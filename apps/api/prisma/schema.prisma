@@ -578,15 +578,25 @@ model Holiday {
   @@map("holidays")
 }
 
+/// What a sellable item is (ROADMAP C.8): a combo, or a single drink or snack sold on its own.
+enum ComboCategory {
+  COMBO
+  DRINK
+  SNACK
+
+  @@map("combo_category")
+}
+
 model Combo {
-  id          String   @id @default(uuid(7)) @db.Uuid
+  id          String        @id @default(uuid(7)) @db.Uuid
   name        String
   description String?
   price       Int
-  imageKey    String?  @map("image_key")
-  isActive    Boolean  @default(true) @map("is_active")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  imageKey    String?       @map("image_key")
+  category    ComboCategory @default(COMBO)
+  isActive    Boolean       @default(true) @map("is_active")
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   bookingCombos   BookingCombo[]
   concessionItems ConcessionOrderItem[]

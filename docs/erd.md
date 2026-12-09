@@ -300,6 +300,7 @@ erDiagram
         text description "nullable"
         int price
         text image_key "nullable"
+        combo_category category "COMBO | DRINK | SNACK"
         boolean is_active
         timestamptz created_at
         timestamptz updated_at

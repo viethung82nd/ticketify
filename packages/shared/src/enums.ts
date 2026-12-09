@@ -189,6 +189,10 @@ export const ReviewStatus = {
 } as const;
 export type ReviewStatus = ValueOf<typeof ReviewStatus>;
 
+/** What a sellable item is (ROADMAP C.8). */
+export const ComboCategory = { COMBO: 'COMBO', DRINK: 'DRINK', SNACK: 'SNACK' } as const;
+export type ComboCategory = (typeof ComboCategory)[keyof typeof ComboCategory];
+
 /** Member tier (UC-C02); the order is the rank and a tier never goes down. */
 export const MemberTier = {
   MEMBER: 'MEMBER',

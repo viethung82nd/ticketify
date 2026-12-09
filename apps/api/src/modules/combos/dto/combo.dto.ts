@@ -1,10 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { COMBO_LIMITS } from '@ticketify/shared';
+import { COMBO_LIMITS, ComboCategory } from '@ticketify/shared';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsUUID,
   ValidateNested,
   IsInt,
@@ -81,6 +82,11 @@ export class CreateComboDto {
   @Max(COMBO_LIMITS.priceMax)
   price: number;
 
+  @ApiPropertyOptional({ enum: Object.values(ComboCategory), default: ComboCategory.COMBO })
+  @IsOptional()
+  @IsIn(Object.values(ComboCategory))
+  category?: ComboCategory;
+
   @ApiPropertyOptional({ default: true })
   @IsOptional()
   @IsBoolean()
@@ -122,6 +128,11 @@ export class UpdateComboDto {
   @Min(COMBO_LIMITS.priceMin)
   @Max(COMBO_LIMITS.priceMax)
   price?: number;
+
+  @ApiPropertyOptional({ enum: Object.values(ComboCategory) })
+  @OptionalNotNull()
+  @IsIn(Object.values(ComboCategory))
+  category?: ComboCategory;
 
   @ApiPropertyOptional({ description: 'false hides it from customers; bookings keep their copy' })
   @OptionalNotNull()
