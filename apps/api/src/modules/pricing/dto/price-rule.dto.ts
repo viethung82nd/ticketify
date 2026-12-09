@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  DAY_OF_WEEK_MAX,
+  DAY_OF_WEEK_MIN,
   DayType,
   PRICE_RULE_LIMITS,
   PRICING_LIMITS,
@@ -8,7 +10,17 @@ import {
   TimeSlot,
 } from '@ticketify/shared';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Max,
+  Min,
+} from 'class-validator';
 import { trimNfcValue } from '../../../common/dto/transforms';
 import { IsIsoDate, OptionalNotNull } from '../../../common/dto/validators';
 
@@ -24,6 +36,23 @@ export class PriceRuleDto {
   @IsString()
   @Length(1, PRICE_RULE_LIMITS.nameMax)
   name: string;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Only this cinema; null or left out = all' })
+  @IsOptional()
+  @IsUUID('all')
+  cinemaId?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    minimum: DAY_OF_WEEK_MIN,
+    maximum: DAY_OF_WEEK_MAX,
+    description: '0 = Sunday … 6 = Saturday; null or left out = any day',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(DAY_OF_WEEK_MIN)
+  @Max(DAY_OF_WEEK_MAX)
+  dayOfWeek?: number | null;
 
   @ApiProperty({ enum: ROOM_FORMATS, nullable: true })
   @IsOptional()
@@ -79,6 +108,18 @@ export class UpdatePriceRuleDto {
   @IsString()
   @Length(1, PRICE_RULE_LIMITS.nameMax)
   name?: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsUUID('all')
+  cinemaId?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, minimum: DAY_OF_WEEK_MIN, maximum: DAY_OF_WEEK_MAX })
+  @IsOptional()
+  @IsInt()
+  @Min(DAY_OF_WEEK_MIN)
+  @Max(DAY_OF_WEEK_MAX)
+  dayOfWeek?: number | null;
 
   @ApiPropertyOptional({ enum: ROOM_FORMATS, nullable: true })
   @IsOptional()

@@ -177,7 +177,7 @@ export class ShowtimesService {
     assertStartsInFuture(startsAt, this.clock.now());
     const room = await this.prisma.room.findFirst({
       where: { id: dto.roomId, cinemaId },
-      select: { id: true, format: true },
+      select: { id: true, format: true, cinemaId: true },
     });
     if (!room) throw roomNotFound();
     const movie = await this.prisma.movie.findUnique({
@@ -196,7 +196,7 @@ export class ShowtimesService {
     });
     const prices = await this.priceRules.pricesFor(
       seatTypes.map((seat) => seat.type),
-      this.priceContext(startsAt, room.format, dayType),
+      this.priceContext(startsAt, room, dayType),
     );
     return {
       startsAt: startsAt.toISOString(),
@@ -242,7 +242,7 @@ export class ShowtimesService {
         //    end as nine deadlocks instead of nine 409s. Serialized, each later insert sees the
         //    earlier one committed and fails at once with 23P01 → 409 SHOWTIME_OVERLAP.
         // FOR NO KEY UPDATE does not block the key-share locks foreign keys to rooms take.
-        const roomFormat = await this.lockRoom(tx, dto.roomId, cinemaId);
+        const room = await this.lockRoom(tx, dto.roomId, cinemaId);
         // FOR SHARE on the movie: it cannot be ENDED or change duration until we commit.
         const movie = await this.lockMovieForShare(tx, dto.movieId);
         if (movie.status === MovieStatus.ENDED) throw movieEnded();
@@ -272,7 +272,7 @@ export class ShowtimesService {
         const priceOf = await this.pricesFor(
           tx,
           seats.map((seat) => seat.type),
-          this.priceContext(startsAt, roomFormat, dayType),
+          this.priceContext(startsAt, room, dayType),
         );
         const locked: LockedSeat[] = seats.map((seat) => ({
           seatId: seat.id,
@@ -394,27 +394,34 @@ export class ShowtimesService {
   }
 
   /** Locks the room (see `create`) and returns its format, which the prices depend on. */
-  private async lockRoom(tx: Tx, id: string, cinemaId?: string): Promise<RoomFormat> {
-    const rows = await tx.$queryRaw<{ format: RoomFormat }[]>`
-      SELECT format::text AS format FROM rooms
+  private async lockRoom(
+    tx: Tx,
+    id: string,
+    cinemaId?: string,
+  ): Promise<{ format: RoomFormat; cinemaId: string }> {
+    const rows = await tx.$queryRaw<{ format: RoomFormat; cinemaId: string }[]>`
+      SELECT format::text AS format, cinema_id AS "cinemaId" FROM rooms
       WHERE id = ${id}::uuid
         AND (${cinemaId ?? null}::uuid IS NULL OR cinema_id = ${cinemaId ?? null}::uuid)
       FOR NO KEY UPDATE`;
     const row = rows[0];
     if (!row) throw roomNotFound();
-    return row.format;
+    return row;
   }
 
   private priceContext(
     startsAt: Date,
-    roomFormat: RoomFormat,
+    room: { format: RoomFormat; cinemaId: string },
     dayType: DayType,
   ): ShowtimePriceContext {
+    const day = this.pricing.cinemaDay(startsAt);
     return {
-      roomFormat,
+      cinemaId: room.cinemaId,
+      dayOfWeek: day.weekday,
+      roomFormat: room.format,
       dayType,
       timeSlot: this.pricing.timeSlot(startsAt),
-      date: this.pricing.cinemaDay(startsAt).date,
+      date: day.date,
     };
   }
 
