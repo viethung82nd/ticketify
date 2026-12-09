@@ -166,6 +166,17 @@ export class CreateMovieDto {
   @IsOptional()
   @IsIsoDate()
   endDate?: string | null;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: CATALOG_LIMITS.ticketSurchargeMax,
+    description: 'VND added to every seat of new showtimes (ROADMAP C.3c); default 0',
+  })
+  @OptionalNotNull()
+  @IsInt()
+  @Min(0)
+  @Max(CATALOG_LIMITS.ticketSurchargeMax)
+  ticketSurcharge?: number;
 }
 
 /**
@@ -298,6 +309,17 @@ export class UpdateMovieDto {
   @IsOptional()
   @IsIsoDate()
   endDate?: string | null;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: CATALOG_LIMITS.ticketSurchargeMax,
+    description: 'VND added to every seat of new showtimes (ROADMAP C.3c); default 0',
+  })
+  @OptionalNotNull()
+  @IsInt()
+  @Min(0)
+  @Max(CATALOG_LIMITS.ticketSurchargeMax)
+  ticketSurcharge?: number;
 
   @ApiPropertyOptional({
     description: 'Save an end (ENDED or an end date) even though showtimes after it are on sale',

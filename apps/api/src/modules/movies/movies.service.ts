@@ -218,6 +218,7 @@ export class MoviesService {
               language: dto.language ?? null,
               subtitle: dto.subtitle ?? null,
               trailerUrl: dto.trailerUrl ?? null,
+              ticketSurcharge: dto.ticketSurcharge ?? 0,
               endDate: dto.endDate ? parseIsoDate(dto.endDate) : null,
               genres: { create: dto.genreIds.map((genreId) => ({ genreId })) },
             },
@@ -270,6 +271,7 @@ export class MoviesService {
             language: dto.language,
             subtitle: dto.subtitle,
             trailerUrl: dto.trailerUrl,
+            ticketSurcharge: dto.ticketSurcharge,
             endDate:
               dto.endDate === undefined
                 ? undefined
