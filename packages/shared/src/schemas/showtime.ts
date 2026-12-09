@@ -37,6 +37,11 @@ export const createShowtimeRequestSchema = z.object({
   startsAt: z.string().refine(isIsoInstant, {
     error: 'Giờ bắt đầu phải là ISO 8601 có múi giờ, ví dụ 2026-11-02T19:30:00+07:00',
   }),
+  /**
+   * Special showtime (ROADMAP C.3d): no member price and no voucher. Left out = a regular one.
+   * Cannot be changed after creation.
+   */
+  isSpecial: z.boolean().optional(),
 });
 export type CreateShowtimeRequest = z.infer<typeof createShowtimeRequestSchema>;
 
@@ -62,6 +67,8 @@ export const adminShowtimeSchema = z.object({
   /** startsAt + movie duration + cleaning time. */
   endsAt: z.string(),
   status: z.enum(ShowtimeStatus),
+  /** ROADMAP C.3d: no member price, no voucher. */
+  isSpecial: z.boolean(),
   /** Seats of the showtime (the room's active seats when it was created). */
   seatCount: z.number().int(),
   soldCount: z.number().int(),
@@ -135,6 +142,8 @@ export const showtimeListItemSchema = z.object({
   endsAt: z.string(),
   cinema: cinemaRefSchema,
   room: roomRefSchema,
+  /** ROADMAP C.3d: no member price, no voucher. */
+  isSpecial: z.boolean(),
   /** Seats that can be booked now (AVAILABLE, or HELD with an expired hold). */
   availableSeats: z.number().int(),
   totalSeats: z.number().int(),
@@ -196,6 +205,8 @@ export const showtimeSeatMapSchema = z.object({
     startsAt: z.string(),
     endsAt: z.string(),
     status: z.enum(ShowtimeStatus),
+    /** ROADMAP C.3d: no member price, no voucher. */
+    isSpecial: z.boolean(),
     movie: movieRefSchema.extend({ ageRating: z.enum(AgeRating) }),
     cinema: cinemaRefSchema.extend({ address: z.string() }),
     room: roomRefSchema.extend({ rows: z.number().int(), cols: z.number().int() }),

@@ -35,20 +35,26 @@ export function TimeChips({
       {showtimes.map((showtime) => {
         const time = cinemaTime(showtime.startsAt);
         const soldOut = showtime.availableSeats === 0;
+        const special = showtime.isSpecial ? ', suất đặc biệt' : '';
         return (
           <li key={showtime.id}>
             {soldOut ? (
               <span className="flex h-10 min-w-18 items-center justify-center rounded-full border border-line/8 px-4 text-sm text-muted-foreground tabular-nums line-through">
                 {time}
-                <span className="sr-only">, hết chỗ</span>
+                <span className="sr-only">{special}, hết chỗ</span>
               </span>
             ) : (
               <Link
                 to={`/showtimes/${showtime.id}/book`}
-                aria-label={`${time}, ${room}, ${longDayLabel(date)}, còn ${showtime.availableSeats} ghế`}
+                aria-label={`${time}, ${room}, ${longDayLabel(date)}${special}, còn ${showtime.availableSeats} ghế`}
                 className="flex h-10 min-w-18 items-center justify-center rounded-full border border-line/20 px-4 text-sm font-semibold text-cream tabular-nums transition-colors outline-none hover:border-brand hover:bg-brand hover:text-brand-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 {time}
+                {showtime.isSpecial && (
+                  <span aria-hidden className="ml-1.5 text-xs font-normal">
+                    · Đặc biệt
+                  </span>
+                )}
               </Link>
             )}
           </li>

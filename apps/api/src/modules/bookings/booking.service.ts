@@ -3,9 +3,9 @@ import {
   type Booking as BookingView,
   type BookingAlreadyPendingDetails,
   BookingErrorCode,
+  BookingStatus,
   CinemaErrorCode,
   CinemaStatus,
-  BookingStatus,
   CommonErrorCode,
   PaymentStatus,
   SalesChannel,
@@ -14,6 +14,7 @@ import {
   ShowtimeSeatStatus,
   type ShowtimeStatus,
   type VoucherDiscountType,
+  VoucherErrorCode,
   type VoucherMinSubtotalDetails,
   type VoucherPeriodDetails,
   VoucherUsageStatus,
@@ -261,6 +262,7 @@ interface ShowtimeRow {
   starts_at: Date;
   cinema_id: string;
   cinema_status: CinemaStatus;
+  is_special: boolean;
 }
 
 interface LockedRow {
@@ -398,7 +400,7 @@ export class BookingService {
     // 1. The showtime exists and can be booked (read without a lock; checked again after step 2).
     // The cinema comes from the showtime's room, never from the request (docs/MULTI_CINEMA.md).
     const [showtime] = await tx.$queryRaw<ShowtimeRow[]>`
-      SELECT s.room_id, s.status::text AS status, s.starts_at,
+      SELECT s.room_id, s.status::text AS status, s.starts_at, s.is_special,
              c.id AS cinema_id, c.status::text AS cinema_status
       FROM showtimes s JOIN rooms r ON r.id = s.room_id JOIN cinemas c ON c.id = r.cinema_id
       WHERE s.id = ${showtimeId}::uuid`;
@@ -416,6 +418,14 @@ export class BookingService {
         HttpStatus.UNPROCESSABLE_ENTITY,
         CinemaErrorCode.CINEMA_INACTIVE,
         'This cinema is not taking bookings',
+      );
+    }
+    // ROADMAP C.3d: a special showtime is kept out of deals.
+    if (input.voucherCode && showtime.is_special) {
+      throw apiException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        VoucherErrorCode.VOUCHER_NOT_FOR_SPECIAL_SHOWTIME,
+        'Vouchers do not apply to special showtimes',
       );
     }
 

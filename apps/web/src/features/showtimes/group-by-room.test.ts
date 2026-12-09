@@ -8,6 +8,7 @@ const showtime = (id: string, room: string, cinema = 'Trung tâm'): ShowtimeList
   endsAt: '2026-12-07T04:00:00Z',
   cinema: { id: `cinema-${cinema}`, code: 'X', name: cinema },
   room: { id: `room-${room}`, name: room },
+  isSpecial: false,
   availableSeats: 10,
   totalSeats: 100,
 });

@@ -495,6 +495,8 @@ model Showtime {
   /// startsAt + movie duration + cleaning time. CHECK endsAt > startsAt (raw SQL).
   endsAt    DateTime       @map("ends_at") @db.Timestamptz(3)
   status    ShowtimeStatus @default(SCHEDULED)
+  /// ROADMAP C.3d: no member price, no voucher. Set at creation only.
+  isSpecial Boolean        @default(false) @map("is_special")
   createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 

@@ -24,6 +24,8 @@ export function voucherErrorMessage(error: unknown): string | undefined {
   switch (apiError?.code) {
     case VoucherErrorCode.VOUCHER_NOT_AVAILABLE:
       return 'Mã giảm giá không tồn tại hoặc đã ngừng áp dụng.';
+    case VoucherErrorCode.VOUCHER_NOT_FOR_SPECIAL_SHOWTIME:
+      return 'Suất chiếu đặc biệt không áp dụng mã giảm giá. Bỏ mã để tiếp tục đặt vé.';
     case VoucherErrorCode.VOUCHER_NOT_IN_EFFECT: {
       const period = voucherPeriodDetailsSchema.safeParse(apiError.details);
       return period.success

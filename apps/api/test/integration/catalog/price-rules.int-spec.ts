@@ -402,6 +402,51 @@ describe('Price rules (UC-A06, real Postgres + Redis)', () => {
     );
   });
 
+  it('a special showtime locks no member price and takes no voucher (C.3d)', async () => {
+    const room = await createRoom('F2D');
+    await createRule({ name: 'Thứ Tư thành viên', dayOfWeek: 3, membersOnly: true, price: 45_000 });
+    const movie = await fixtures.movie();
+    const startsAt = vn('2026-11-04', '19:00'); // a Wednesday
+
+    const preview = bodyOf<ShowtimePreview>(
+      await admin(
+        'get',
+        `/admin/showtimes/preview?roomId=${room.id}&movieId=${movie.id}&isSpecial=true&startsAt=${encodeURIComponent(startsAt)}`,
+      ),
+    );
+    expect(preview.prices[0]).toMatchObject({
+      price: TABLE.STANDARD.WEEKDAY,
+      memberPrice: null,
+      memberRuleName: null,
+    });
+
+    const res = await admin('post', '/admin/showtimes', {
+      movieId: movie.id,
+      roomId: room.id,
+      startsAt,
+      isSpecial: true,
+    });
+    expect(res.status).toBe(201);
+    const special = bodyOf<CreatedShowtime>(res);
+    expect(special.isSpecial).toBe(true);
+    expect(special.seats.map((seat) => seat.memberPrice)).toEqual([null, null]);
+    const map = bodyOf<ShowtimeSeatMap>(await http().get(`/showtimes/${special.id}/seats`));
+    expect(map.showtime.isSpecial).toBe(true);
+
+    const hold = (body: object) =>
+      http()
+        .post('/bookings')
+        .set('Authorization', `Bearer ${userToken}`)
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: special.id, seatIds: [special.seats[0]!.seatId], ...body });
+    const withVoucher = await hold({ voucherCode: 'GIAM10' });
+    expect(withVoucher.status).toBe(422);
+    expect(errorOf(withVoucher).code).toBe('VOUCHER_NOT_FOR_SPECIAL_SHOWTIME');
+    const plain = await hold({});
+    expect(plain.status).toBe(201);
+    expect(bodyOf<Booking>(plain).total).toBe(TABLE.STANDARD.WEEKDAY);
+  });
+
   it('preview names the time slot and the rule behind each price', async () => {
     const room = await createRoom('F3D');
     const r = await createRule({

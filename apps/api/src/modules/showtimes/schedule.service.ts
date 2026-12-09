@@ -22,6 +22,7 @@ interface ListRow {
   id: string;
   starts_at: Date;
   ends_at: Date;
+  is_special: boolean;
   cinema_id: string;
   cinema_code: string;
   cinema_name: string;
@@ -37,6 +38,7 @@ interface SeatMapRow {
   starts_at: Date;
   ends_at: Date;
   status: ShowtimeStatus;
+  is_special: boolean;
   movie_id: string;
   movie_title: string;
   movie_slug: string;
@@ -93,7 +95,7 @@ export class ScheduleService {
     // Available = what publicSeatStatus() returns AVAILABLE for: an active seat that is
     // AVAILABLE, or HELD with an expired hold.
     const rows = await this.prisma.$queryRaw<ListRow[]>`
-      SELECT s.id, s.starts_at, s.ends_at, r.id AS room_id, r.name AS room_name,
+      SELECT s.id, s.starts_at, s.ends_at, s.is_special, r.id AS room_id, r.name AS room_name,
              c.id AS cinema_id, c.code AS cinema_code, c.name AS cinema_name,
              (count(ss.seat_id) FILTER (
                WHERE seat.is_active
@@ -120,6 +122,7 @@ export class ScheduleService {
       endsAt: row.ends_at.toISOString(),
       cinema: { id: row.cinema_id, code: row.cinema_code, name: row.cinema_name },
       room: { id: row.room_id, name: row.room_name },
+      isSpecial: row.is_special,
       availableSeats: row.available_seats,
       totalSeats: row.total_seats,
     }));
@@ -158,7 +161,7 @@ export class ScheduleService {
     // one parameter per seat (192 in a load-test room), and its result mapping made this the most
     // CPU-expensive public endpoint under load (load-tests/results/README.md).
     const rows = await this.prisma.$queryRaw<SeatMapRow[]>`
-      SELECT s.id, s.starts_at, s.ends_at, s.status::text AS status,
+      SELECT s.id, s.starts_at, s.ends_at, s.status::text AS status, s.is_special,
              m.id AS movie_id, m.title AS movie_title, m.slug AS movie_slug,
              m.duration AS movie_duration, m.age_rating::text AS movie_age_rating,
              r.id AS room_id, r.name AS room_name, r.rows AS room_rows, r.cols AS room_cols,
@@ -197,6 +200,7 @@ export class ScheduleService {
         startsAt: head.starts_at.toISOString(),
         endsAt: head.ends_at.toISOString(),
         status: head.status,
+        isSpecial: head.is_special,
         movie: {
           id: head.movie_id,
           title: head.movie_title,
