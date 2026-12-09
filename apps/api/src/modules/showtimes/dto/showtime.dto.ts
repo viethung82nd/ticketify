@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsOptional, IsUUID } from 'class-validator';
 import { IsIsoDate, IsIsoInstant } from '../../../common/dto/validators';
 
 /**
@@ -18,6 +19,18 @@ export class CreateShowtimeDto {
   @ApiProperty({ example: '2026-11-02T19:30:00+07:00', description: 'ISO 8601 with offset' })
   @IsIsoInstant()
   startsAt: string;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description: 'Special showtime (ROADMAP C.3d): no member price, no voucher. Default false',
+  })
+  // The preview sends it as a query string.
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsOptional()
+  @IsBoolean()
+  isSpecial?: boolean;
 }
 
 /** `GET /admin/showtimes/preview`: the same fields as a create, as query parameters. */
