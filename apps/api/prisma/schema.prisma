@@ -415,6 +415,7 @@ model Cinema {
 
   productStocks    ProductStock[]
   concessionOrders ConcessionOrder[]
+  priceRules       PriceRule[]
 
   @@map("cinemas")
 }
@@ -537,6 +538,10 @@ enum TimeSlot {
 model PriceRule {
   id         String      @id @default(uuid(7)) @db.Uuid
   name       String
+  /// ROADMAP C.3: only showtimes at this cinema (NULL = every cinema).
+  cinemaId   String?     @map("cinema_id") @db.Uuid
+  /// ROADMAP C.3: 0 = Sunday … 6 = Saturday of the start's cinema day. CHECK 0..6.
+  dayOfWeek  Int?        @map("day_of_week") @db.SmallInt
   roomFormat RoomFormat? @map("room_format")
   seatType   SeatType?   @map("seat_type")
   dayType    DayType?    @map("day_type")
@@ -552,7 +557,10 @@ model PriceRule {
   createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  cinema Cinema? @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
+
   @@index([isActive, validFrom])
+  @@index([cinemaId])
   @@map("price_rules")
 }
 

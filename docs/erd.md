@@ -52,6 +52,7 @@ erDiagram
     products ||--o{ product_stocks : "stock per cinema"
     cinemas ||--o{ product_stocks : ""
     cinemas ||--o{ concession_orders : "snacks sold there"
+    cinemas |o--o{ price_rules : "only at this cinema"
     bookings ||--o{ booking_stock_reservations : "holds stock"
     products ||--o{ booking_stock_reservations : ""
     bookings ||--o{ tickets : "issues"
@@ -275,6 +276,8 @@ erDiagram
     price_rules {
         uuid id PK
         text name
+        uuid cinema_id FK "nullable = every cinema"
+        smallint day_of_week "0 = Sunday … 6 = Saturday, CHECK 0..6, nullable = any"
         room_format room_format "nullable = any"
         seat_type seat_type "nullable = any"
         day_type day_type "nullable = any"
