@@ -4,6 +4,7 @@ import {
   type ComboItem,
   formatVnd,
   normalizeVoucherCode,
+  onlinePriceOf,
   onlineSalesCloseAt,
   type ShowtimeSeat,
   voucherCodeSchema,
@@ -183,7 +184,7 @@ export function BookingPage() {
   const comboItems: ComboItem[] = (combos.data ?? [])
     .filter((combo) => (quantities[combo.id] ?? 0) > 0)
     .map((combo) => ({ comboId: combo.id, quantity: quantities[combo.id] ?? 0 }));
-  const seatsTotal = chosenSeats.reduce((sum, seat) => sum + (seat.price ?? 0), 0);
+  const seatsTotal = chosenSeats.reduce((sum, seat) => sum + (onlinePriceOf(seat) ?? 0), 0);
   const combosTotal = (combos.data ?? []).reduce(
     (sum, combo) => sum + combo.price * (quantities[combo.id] ?? 0),
     0,
@@ -419,7 +420,7 @@ export function BookingPage() {
                       <span className="font-semibold">{seat.label}</span>{' '}
                       <span className="text-muted-foreground">{SEAT_TYPE_NAMES[seat.type]}</span>
                     </span>
-                    <span className="tabular-nums">{vnd(seat.price ?? 0)}</span>
+                    <span className="tabular-nums">{vnd(onlinePriceOf(seat) ?? 0)}</span>
                   </li>
                 ))}
               </ul>

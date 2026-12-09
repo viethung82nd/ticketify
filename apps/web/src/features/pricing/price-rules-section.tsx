@@ -71,6 +71,7 @@ interface Draft {
   name: string;
   cinemaId: string;
   dayOfWeek: string;
+  membersOnly: boolean;
   roomFormat: string;
   seatType: string;
   dayType: string;
@@ -85,6 +86,7 @@ const emptyDraft = (): Draft => ({
   name: '',
   cinemaId: ANY,
   dayOfWeek: ANY,
+  membersOnly: false,
   roomFormat: ANY,
   seatType: ANY,
   dayType: ANY,
@@ -101,6 +103,7 @@ function condition(rule: PriceRule, cinemaNames: ReadonlyMap<string, string>): s
   const parts = [
     rule.cinemaId && (cinemaNames.get(rule.cinemaId) ?? 'Một rạp'),
     rule.dayOfWeek !== null && WEEKDAY_LABELS[rule.dayOfWeek],
+    rule.membersOnly && 'Thành viên (online)',
     rule.roomFormat && ROOM_FORMAT_LABELS[rule.roomFormat],
     rule.seatType && SEAT_LABELS[rule.seatType],
     rule.dayType && DAY_LABELS[rule.dayType],
@@ -113,7 +116,7 @@ function AddRuleForm({ cinemas }: { cinemas: readonly { id: string; name: string
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [error, setError] = useState<string | null>(null);
-  const set = (key: keyof Draft) => (value: string) =>
+  const set = (key: Exclude<keyof Draft, 'membersOnly'>) => (value: string) =>
     setDraft((current) => ({ ...current, [key]: value }));
 
   const mutation = useMutation({
@@ -132,6 +135,7 @@ function AddRuleForm({ cinemas }: { cinemas: readonly { id: string; name: string
       name: draft.name,
       cinemaId: orNull(draft.cinemaId),
       dayOfWeek: draft.dayOfWeek === ANY ? null : Number(draft.dayOfWeek),
+      membersOnly: draft.membersOnly,
       roomFormat: orNull(draft.roomFormat),
       seatType: orNull(draft.seatType),
       dayType: orNull(draft.dayType),
@@ -252,6 +256,15 @@ function AddRuleForm({ cinemas }: { cinemas: readonly { id: string; name: string
             ))}
           </Select>
         </label>
+        <label className="flex items-center gap-2 self-end pb-2.5 text-sm text-cream sm:col-span-2">
+          <input
+            type="checkbox"
+            className="size-4 accent-brand"
+            checked={draft.membersOnly}
+            onChange={(e) => setDraft((current) => ({ ...current, membersOnly: e.target.checked }))}
+          />
+          Chỉ thành viên: chỉ đổi giá bán online, quầy vẫn bán giá thường
+        </label>
         <label className={field}>
           <span className="font-medium text-cream">Hiệu lực từ</span>
           <Input
@@ -363,7 +376,8 @@ export function PriceRulesSection() {
           Luật khớp rạp, thứ trong tuần, định dạng phòng, loại ghế, loại ngày và khung giờ (bỏ trống
           = bất kỳ). Nhiều luật cùng khớp thì luật có độ ưu tiên cao hơn thắng, rồi tới luật cụ thể
           hơn. Không luật nào khớp thì dùng bảng giá ở trên. Giá được chốt vào suất lúc tạo suất,
-          nên sửa luật không đổi giá suất đã tạo hay vé đã bán.
+          nên sửa luật không đổi giá suất đã tạo hay vé đã bán. Luật "chỉ thành viên" chỉ đặt giá
+          bán online (khách online luôn đăng nhập nên là thành viên); quầy vẫn bán giá thường.
         </p>
       </div>
       <AddRuleForm cinemas={cinemas} />
