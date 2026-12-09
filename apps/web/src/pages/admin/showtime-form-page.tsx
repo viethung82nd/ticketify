@@ -135,7 +135,8 @@ function PreviewPanel({ params }: { params: CreateShowtimeRequest | null }) {
       </p>
     );
   } else {
-    const { endsAt, startsAt, cleanupMinutes, dayType, conflicts, prices } = preview.data;
+    const { endsAt, startsAt, cleanupMinutes, dayType, conflicts, prices, ticketSurcharge } =
+      preview.data;
     const nextDay = cinemaDate(endsAt) !== cinemaDate(startsAt);
     content = (
       <div className="space-y-3">
@@ -174,6 +175,11 @@ function PreviewPanel({ params }: { params: CreateShowtimeRequest | null }) {
                 </span>
               </li>
             ))}
+            {ticketSurcharge > 0 && (
+              <li className="text-xs text-muted-foreground">
+                Đã gồm phụ thu phim {formatVnd(ticketSurcharge)} ₫ mỗi ghế.
+              </li>
+            )}
           </ul>
         )}
         {conflicts.length > 0 && (
