@@ -10,6 +10,7 @@ import {
   type ShowtimeListItem,
   type ShowtimeSeatMap,
   ShowtimeStatus,
+  onSaleOnlineAfter,
 } from '@ticketify/shared';
 import { apiException } from '../../common/errors/api-error';
 import { ClockService } from '../../infra/clock/clock.service';
@@ -83,6 +84,8 @@ export class ScheduleService {
     cinemaId?: string,
   ): Promise<ShowtimeListItem[]> {
     const now = this.clock.now();
+    // Customers see only showtimes still on sale online (closes before the start; POS sells on).
+    const onSaleAfter = onSaleOnlineAfter(now);
     const day = date ?? this.pricing.cinemaDay(now).date;
     // `date` is a day on the cinema's calendar: [00:00, 24:00) there, converted to UTC.
     const { from, to } = this.pricing.cinemaDayRange(day);
@@ -104,7 +107,7 @@ export class ScheduleService {
       LEFT JOIN seats seat ON seat.id = ss.seat_id
       WHERE s.movie_id = ${movieId}::uuid
         AND s.status = 'SCHEDULED'
-        AND s.starts_at > ${now}::timestamptz
+        AND s.starts_at > ${onSaleAfter}::timestamptz
         AND s.starts_at >= ${from}::timestamptz
         AND s.starts_at < ${to}::timestamptz
         AND (${cinemaId ?? null}::uuid IS NULL OR r.cinema_id = ${cinemaId ?? null}::uuid)
@@ -130,7 +133,7 @@ export class ScheduleService {
       where: {
         movieId,
         status: ShowtimeStatus.SCHEDULED,
-        startsAt: { gt: this.clock.now() },
+        startsAt: { gt: onSaleOnlineAfter(this.clock.now()) },
         room: { cinemaId, cinema: { status: CinemaStatus.ACTIVE } },
       },
       select: { startsAt: true },

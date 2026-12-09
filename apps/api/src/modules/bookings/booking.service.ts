@@ -165,10 +165,20 @@ const voucherBusy = () =>
 
 const showtimeNotFound = () =>
   apiException(HttpStatus.NOT_FOUND, ShowtimeErrorCode.SHOWTIME_NOT_FOUND, 'Showtime not found');
+const SHOWTIME_REFUSAL_MESSAGES: Record<ShowtimeRefusal, string> = {
+  [BookingErrorCode.SHOWTIME_CANCELLED]: 'The showtime has been cancelled',
+  [BookingErrorCode.SHOWTIME_STARTED]: 'The showtime has already started',
+  [BookingErrorCode.ONLINE_SALES_CLOSED]:
+    'Online sales for this showtime have closed; tickets are still sold at the counter',
+};
 const showtimeRefused = (code: ShowtimeRefusal) =>
-  code === BookingErrorCode.SHOWTIME_CANCELLED
-    ? apiException(HttpStatus.CONFLICT, code, 'The showtime has been cancelled')
-    : apiException(HttpStatus.UNPROCESSABLE_ENTITY, code, 'The showtime has already started');
+  apiException(
+    code === BookingErrorCode.SHOWTIME_CANCELLED
+      ? HttpStatus.CONFLICT
+      : HttpStatus.UNPROCESSABLE_ENTITY,
+    code,
+    SHOWTIME_REFUSAL_MESSAGES[code],
+  );
 const seatLocked = () =>
   apiException(
     HttpStatus.CONFLICT,
@@ -391,7 +401,12 @@ export class BookingService {
       FROM showtimes s JOIN rooms r ON r.id = s.room_id JOIN cinemas c ON c.id = r.cinema_id
       WHERE s.id = ${showtimeId}::uuid`;
     if (!showtime) throw showtimeNotFound();
-    const early = showtimeRefusal({ status: showtime.status, startsAt: showtime.starts_at }, now);
+    const channel = input.channel ?? SalesChannel.WEB;
+    const early = showtimeRefusal(
+      { status: showtime.status, startsAt: showtime.starts_at },
+      now,
+      channel,
+    );
     if (early) throw showtimeRefused(early);
     // A closed cinema takes no new bookings; holds made before it closed run their course.
     if (showtime.cinema_status !== CinemaStatus.ACTIVE) {
@@ -423,7 +438,11 @@ export class BookingService {
     const [current] = await tx.$queryRaw<Pick<ShowtimeRow, 'status' | 'starts_at'>[]>`
       SELECT status::text AS status, starts_at FROM showtimes WHERE id = ${showtimeId}::uuid`;
     if (!current) throw showtimeNotFound();
-    const refusal = showtimeRefusal({ status: current.status, startsAt: current.starts_at }, now);
+    const refusal = showtimeRefusal(
+      { status: current.status, startsAt: current.starts_at },
+      now,
+      channel,
+    );
     if (refusal) throw showtimeRefused(refusal);
 
     // 4. Seat checks: sold for this showtime, couple pairs complete, free (or expired hold).
@@ -473,7 +492,7 @@ export class BookingService {
         userId,
         showtimeId,
         status: BookingStatus.PENDING,
-        channel: input.channel ?? SalesChannel.WEB,
+        channel,
         customerPhone: input.customerPhone ?? null,
         ...totals,
         expiresAt,

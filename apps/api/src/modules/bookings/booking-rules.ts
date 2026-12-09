@@ -2,8 +2,10 @@ import { randomInt } from 'node:crypto';
 import {
   BookingErrorCode,
   BookingStatus,
+  SalesChannel,
   ShowtimeSeatStatus,
   ShowtimeStatus,
+  onlineSalesCloseAt,
 } from '@ticketify/shared';
 
 const SECOND_MS = 1_000;
@@ -20,15 +22,28 @@ export function holdDeadlines(
 }
 
 export type ShowtimeRefusal =
-  typeof BookingErrorCode.SHOWTIME_CANCELLED | typeof BookingErrorCode.SHOWTIME_STARTED;
+  | typeof BookingErrorCode.SHOWTIME_CANCELLED
+  | typeof BookingErrorCode.SHOWTIME_STARTED
+  | typeof BookingErrorCode.ONLINE_SALES_CLOSED;
 
-/** Why seats of this showtime cannot be held now, or `null` when they can. */
+/**
+ * Why seats of this showtime cannot be held now through `channel`, or `null` when they can. The
+ * web stops selling `onlineSalesCutoffMinutes` before the start; the counter (POS, KIOSK) sells
+ * until the start.
+ */
 export function showtimeRefusal(
   showtime: { status: ShowtimeStatus; startsAt: Date },
   now: Date,
+  channel: SalesChannel = SalesChannel.WEB,
 ): ShowtimeRefusal | null {
   if (showtime.status === ShowtimeStatus.CANCELLED) return BookingErrorCode.SHOWTIME_CANCELLED;
   if (showtime.startsAt.getTime() <= now.getTime()) return BookingErrorCode.SHOWTIME_STARTED;
+  if (
+    channel === SalesChannel.WEB &&
+    onlineSalesCloseAt(showtime.startsAt).getTime() <= now.getTime()
+  ) {
+    return BookingErrorCode.ONLINE_SALES_CLOSED;
+  }
   return null;
 }
 
