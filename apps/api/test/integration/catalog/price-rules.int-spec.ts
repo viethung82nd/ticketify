@@ -40,6 +40,7 @@ describe('Price rules (UC-A06, real Postgres + Redis)', () => {
   let app: INestApplication<App>;
   let adminToken: string;
   let userToken: string;
+  let mainId: string;
   const clock = new FakeClock(NOW);
 
   beforeAll(async () => {
@@ -53,6 +54,7 @@ describe('Price rules (UC-A06, real Postgres + Redis)', () => {
     app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
     await app.listen(0, '127.0.0.1');
     fixtures = createFixtures(db.prisma);
+    mainId = (await db.prisma.cinema.findUniqueOrThrow({ where: { code: 'MAIN' } })).id;
     [adminToken, userToken] = await Promise.all([
       accessTokenFor(app, db.prisma, Role.ADMIN),
       accessTokenFor(app, db.prisma, Role.USER),
@@ -108,13 +110,14 @@ describe('Price rules (UC-A06, real Postgres + Redis)', () => {
 
   let roomCounter = 0;
   /** A 1 × 2 room: seat 1 STANDARD, seat 2 VIP. */
-  async function createRoom(format = 'F2D'): Promise<AdminRoom> {
+  async function createRoom(format = 'F2D', cinemaId = mainId): Promise<AdminRoom> {
     roomCounter += 1;
     const res = await admin('post', '/admin/rooms', {
       name: `Phòng giá ${roomCounter}`,
       rows: 1,
       cols: 2,
       format,
+      cinemaId,
     });
     expect(res.status).toBe(201);
     const room = bodyOf<AdminRoom>(res);
@@ -242,6 +245,57 @@ describe('Price rules (UC-A06, real Postgres + Redis)', () => {
     // …only while it is valid.
     const after = await showtime(room.id, vn('2026-11-04', '19:00'));
     expect(pricesOf(after)).toEqual([130_000, 200_000]);
+  });
+
+  it('rules for one cinema and one day of the week (ROADMAP C.3)', async () => {
+    const other = (
+      await db.prisma.cinema.create({
+        data: { code: 'GIA-B', name: 'Rạp giá B', address: '2 Đường B', status: 'ACTIVE' },
+      })
+    ).id;
+    const mainRoom = await createRoom('F2D');
+    const otherRoom = await createRoom('F2D', other);
+
+    const monday = await createRule({ name: 'Thứ Hai', dayOfWeek: 1, price: 45_000 });
+    expect(monday).toMatchObject({ cinemaId: null, dayOfWeek: 1 });
+    const local = await createRule({ name: 'Rạp B', cinemaId: other, price: 80_000 });
+
+    // Same conditions at another cinema, or on another weekday, do not tie.
+    await createRule({ name: 'Thứ Hai rạp B', dayOfWeek: 1, cinemaId: other, price: 40_000 });
+    await createRule({ name: 'Thứ Ba', dayOfWeek: 2, price: 55_000 });
+    const tie = await admin('post', '/admin/price-rules', rule({ cinemaId: other }));
+    expect(tie.status).toBe(409);
+
+    // 2026-11-02 is a Monday, 2026-11-04 a Wednesday.
+    expect(pricesOf(await showtime(mainRoom.id, vn('2026-11-02', '19:00')))).toEqual([
+      45_000, 45_000,
+    ]);
+    expect(pricesOf(await showtime(otherRoom.id, vn('2026-11-02', '19:00')))).toEqual([
+      40_000, 40_000,
+    ]);
+    expect(pricesOf(await showtime(otherRoom.id, vn('2026-11-04', '19:00')))).toEqual([
+      80_000, 80_000,
+    ]);
+    expect(pricesOf(await showtime(mainRoom.id, vn('2026-11-04', '19:00')))).toEqual([
+      TABLE.STANDARD.WEEKDAY,
+      TABLE.VIP.WEEKDAY,
+    ]);
+
+    // A partial update keeps both conditions; null clears one.
+    const renamed = await admin('patch', `/admin/price-rules/${local.id}`, { name: 'Rạp B mới' });
+    expect(bodyOf<PriceRule>(renamed)).toMatchObject({ cinemaId: other, dayOfWeek: null });
+    const cleared = await admin('patch', `/admin/price-rules/${monday.id}`, { dayOfWeek: null });
+    expect(bodyOf<PriceRule>(cleared).dayOfWeek).toBeNull();
+
+    const unknown = await admin(
+      'post',
+      '/admin/price-rules',
+      rule({ cinemaId: '00000000-0000-7000-8000-000000000bad' }),
+    );
+    expect(unknown.status).toBe(404);
+    expect(errorOf(unknown).code).toBe('CINEMA_NOT_FOUND');
+    const badDay = await admin('post', '/admin/price-rules', rule({ dayOfWeek: 7 }));
+    expect(badDay.status).toBe(400);
   });
 
   it('preview names the time slot and the rule behind each price', async () => {

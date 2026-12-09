@@ -12,6 +12,7 @@ import {
 } from '@ticketify/shared';
 import { formatIsoDate, parseIsoDate } from '../../common/calendar-date';
 import { apiException } from '../../common/errors/api-error';
+import { cinemaNotFound } from '../cinemas/cinemas.service';
 import type { PriceRule, Prisma } from '../../generated/prisma/client';
 import {
   isConstraintViolation,
@@ -52,6 +53,8 @@ const invalidRange = () =>
 export const toPriceRuleView = (rule: PriceRule): PriceRuleView => ({
   id: rule.id,
   name: rule.name,
+  cinemaId: rule.cinemaId,
+  dayOfWeek: rule.dayOfWeek,
   roomFormat: rule.roomFormat,
   seatType: rule.seatType,
   dayType: rule.dayType,
@@ -67,6 +70,10 @@ export const toPriceRuleView = (rule: PriceRule): PriceRuleView => ({
 
 /** What a showtime's seats are priced by, apart from the seat type. */
 export interface ShowtimePriceContext {
+  /** The cinema of the showtime's room. */
+  cinemaId: string;
+  /** Day of the week of the start's cinema day, 0 = Sunday … 6 = Saturday. */
+  dayOfWeek: number;
   roomFormat: RoomFormat;
   dayType: DayType;
   timeSlot: TimeSlot;
@@ -96,10 +103,13 @@ export class PriceRulesService {
 
   async create(dto: PriceRuleDto): Promise<PriceRuleView> {
     if (dto.validTo && dto.validTo < dto.validFrom) throw invalidRange();
+    await this.assertCinema(dto.cinemaId);
     try {
       const rule = await this.prisma.priceRule.create({
         data: {
           name: dto.name,
+          cinemaId: dto.cinemaId ?? null,
+          dayOfWeek: dto.dayOfWeek ?? null,
           roomFormat: dto.roomFormat,
           seatType: dto.seatType,
           dayType: dto.dayType,
@@ -119,6 +129,7 @@ export class PriceRulesService {
   }
 
   async update(id: string, dto: UpdatePriceRuleDto): Promise<PriceRuleView> {
+    await this.assertCinema(dto.cinemaId);
     try {
       const rule = await this.prisma.$transaction(async (tx) => {
         const current = await tx.priceRule.findUnique({ where: { id } });
@@ -133,6 +144,8 @@ export class PriceRulesService {
           where: { id },
           data: {
             name: dto.name,
+            cinemaId: dto.cinemaId,
+            dayOfWeek: dto.dayOfWeek,
             roomFormat: dto.roomFormat,
             seatType: dto.seatType,
             dayType: dto.dayType,
@@ -150,6 +163,13 @@ export class PriceRulesService {
     } catch (error) {
       if (isConstraintViolation(error, NO_OVERLAP)) throw conflict();
       throw error;
+    }
+  }
+
+  /** 404 CINEMA_NOT_FOUND when a rule names a cinema that does not exist (cinemas are never deleted). */
+  private async assertCinema(cinemaId: string | null | undefined): Promise<void> {
+    if (cinemaId && (await this.prisma.cinema.count({ where: { id: cinemaId } })) === 0) {
+      throw cinemaNotFound();
     }
   }
 

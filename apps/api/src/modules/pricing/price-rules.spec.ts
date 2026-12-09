@@ -6,7 +6,12 @@ import {
   timeSlotOf,
 } from '@ticketify/shared';
 
+const CINEMA = '00000000-0000-7000-8000-00000000c1a0';
+const OTHER_CINEMA = '00000000-0000-7000-8000-00000000c1a1';
+
 const ctx: PriceContext = {
+  cinemaId: CINEMA,
+  dayOfWeek: 6,
   roomFormat: 'IMAX',
   seatType: 'VIP',
   dayType: 'WEEKEND',
@@ -19,6 +24,8 @@ const rule = (overrides: Partial<RuleCandidate> = {}): RuleCandidate => {
   next += 1;
   return {
     id: `00000000-0000-7000-8000-${String(next).padStart(12, '0')}`,
+    cinemaId: null,
+    dayOfWeek: null,
     roomFormat: null,
     seatType: null,
     dayType: null,
@@ -61,6 +68,17 @@ describe('pickPriceRule (UC-A06)', () => {
     expect(pickPriceRule([rule({ seatType: 'STANDARD' })], ctx)).toBeUndefined();
     expect(pickPriceRule([rule({ dayType: 'WEEKDAY' })], ctx)).toBeUndefined();
     expect(pickPriceRule([rule({ timeSlot: 'MORNING' })], ctx)).toBeUndefined();
+    expect(pickPriceRule([rule({ cinemaId: OTHER_CINEMA })], ctx)).toBeUndefined();
+    expect(pickPriceRule([rule({ dayOfWeek: 1 })], ctx)).toBeUndefined();
+    const here = rule({ cinemaId: CINEMA, dayOfWeek: 6 });
+    expect(pickPriceRule([here], ctx)).toBe(here);
+  });
+
+  it('a cinema rule beats the chain-wide one of the same priority (more specific)', () => {
+    const chain = rule({ seatType: 'VIP' });
+    const local = rule({ seatType: 'VIP', cinemaId: CINEMA });
+    expect(pickPriceRule([chain, local], ctx)).toBe(local);
+    expect(pickPriceRule([chain, local], { ...ctx, cinemaId: OTHER_CINEMA })).toBe(chain);
   });
 
   it('skips inactive rules and rules outside their dates (both ends inclusive)', () => {
@@ -88,5 +106,6 @@ describe('pickPriceRule (UC-A06)', () => {
   it('specificity counts named conditions', () => {
     expect(specificityOf(rule())).toBe(0);
     expect(specificityOf(rule({ roomFormat: 'IMAX', timeSlot: 'PRIME' }))).toBe(2);
+    expect(specificityOf(rule({ cinemaId: CINEMA, dayOfWeek: 0 }))).toBe(2);
   });
 });
