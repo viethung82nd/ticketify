@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import {
+  type AdminMovie,
   type AdminRoom,
   type Booking,
   type CreatedShowtime,
@@ -353,6 +354,52 @@ describe('Price rules (UC-A06, real Postgres + Redis)', () => {
     }).set('Idempotency-Key', randomUUID());
     expect(counter.status).toBe(201);
     expect(bodyOf<Booking>(counter).total).toBe(70_000);
+  });
+
+  it("a movie's surcharge is added to both prices and locked in (C.3c)", async () => {
+    const room = await createRoom('F2D');
+    await createRule({ name: 'Thứ Tư thành viên', dayOfWeek: 3, membersOnly: true, price: 45_000 });
+    const movie = await fixtures.movie();
+    const patched = await admin('patch', `/admin/movies/${movie.id}`, { ticketSurcharge: 5_000 });
+    expect(patched.status).toBe(200);
+    expect(bodyOf<AdminMovie>(patched).ticketSurcharge).toBe(5_000);
+    const tooMuch = await admin('patch', `/admin/movies/${movie.id}`, { ticketSurcharge: -1 });
+    expect(tooMuch.status).toBe(400);
+
+    const startsAt = vn('2026-11-04', '19:00'); // a Wednesday
+    const preview = bodyOf<ShowtimePreview>(
+      await admin(
+        'get',
+        `/admin/showtimes/preview?roomId=${room.id}&movieId=${movie.id}&startsAt=${encodeURIComponent(startsAt)}`,
+      ),
+    );
+    expect(preview.ticketSurcharge).toBe(5_000);
+    expect(preview.prices[0]).toMatchObject({
+      price: TABLE.STANDARD.WEEKDAY + 5_000,
+      memberPrice: 50_000,
+    });
+
+    const created = await admin('post', '/admin/showtimes', {
+      movieId: movie.id,
+      roomId: room.id,
+      startsAt,
+    });
+    expect(created.status).toBe(201);
+    const seats = bodyOf<CreatedShowtime>(created).seats;
+    expect(seats.map((seat) => [seat.price, seat.memberPrice])).toEqual([
+      [TABLE.STANDARD.WEEKDAY + 5_000, 50_000],
+      [TABLE.VIP.WEEKDAY + 5_000, 50_000],
+    ]);
+
+    // Changing the surcharge later does not reprice the showtime.
+    await admin('patch', `/admin/movies/${movie.id}`, { ticketSurcharge: 0 });
+    const stored = await db.prisma.showtimeSeat.findMany({
+      where: { showtimeId: bodyOf<CreatedShowtime>(created).id },
+      select: { price: true },
+    });
+    expect(stored.map((seat) => seat.price).sort()).toEqual(
+      [TABLE.STANDARD.WEEKDAY + 5_000, TABLE.VIP.WEEKDAY + 5_000].sort(),
+    );
   });
 
   it('preview names the time slot and the rule behind each price', async () => {

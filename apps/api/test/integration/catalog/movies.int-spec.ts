@@ -279,6 +279,7 @@ describe('Movies & genres (real Postgres + Redis, fake object storage)', () => {
         posterKey: null,
         posterUrl: null,
         backdropKey: null,
+        ticketSurcharge: 0,
         backdropUrl: null,
       });
       expect(created.genres.map((g) => g.id).sort()).toEqual([a.id, b.id].sort());
