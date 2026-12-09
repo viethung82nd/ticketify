@@ -536,26 +536,28 @@ enum TimeSlot {
 /// conditions and priority may not overlap in dates: exclusion constraint price_rules_no_overlap
 /// (raw SQL), plus CHECKs price > 0 and valid_to >= valid_from.
 model PriceRule {
-  id         String      @id @default(uuid(7)) @db.Uuid
-  name       String
+  id          String      @id @default(uuid(7)) @db.Uuid
+  name        String
   /// ROADMAP C.3: only showtimes at this cinema (NULL = every cinema).
-  cinemaId   String?     @map("cinema_id") @db.Uuid
+  cinemaId    String?     @map("cinema_id") @db.Uuid
   /// ROADMAP C.3: 0 = Sunday … 6 = Saturday of the start's cinema day. CHECK 0..6.
-  dayOfWeek  Int?        @map("day_of_week") @db.SmallInt
-  roomFormat RoomFormat? @map("room_format")
-  seatType   SeatType?   @map("seat_type")
-  dayType    DayType?    @map("day_type")
-  timeSlot   TimeSlot?   @map("time_slot")
+  dayOfWeek   Int?        @map("day_of_week") @db.SmallInt
+  /// ROADMAP C.3b: only prices the member price of a seat (online sales), never the counter's.
+  membersOnly Boolean     @default(false) @map("members_only")
+  roomFormat  RoomFormat? @map("room_format")
+  seatType    SeatType?   @map("seat_type")
+  dayType     DayType?    @map("day_type")
+  timeSlot    TimeSlot?   @map("time_slot")
   /// VND per seat.
-  price      Int
+  price       Int
   /// Higher wins; among equal priorities the more specific rule (fewer NULLs) wins.
-  priority   Int         @default(0)
+  priority    Int         @default(0)
   /// First and last cinema day the rule applies (valid_to NULL = open-ended).
-  validFrom  DateTime    @map("valid_from") @db.Date
-  validTo    DateTime?   @map("valid_to") @db.Date
-  isActive   Boolean     @default(true) @map("is_active")
-  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt  DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  validFrom   DateTime    @map("valid_from") @db.Date
+  validTo     DateTime?   @map("valid_to") @db.Date
+  isActive    Boolean     @default(true) @map("is_active")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   cinema Cinema? @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
 
@@ -673,8 +675,12 @@ model ShowtimeSeat {
   status      ShowtimeSeatStatus @default(AVAILABLE)
   bookingId   String?            @map("booking_id") @db.Uuid
   heldUntil   DateTime?          @map("held_until") @db.Timestamptz(3)
-  /// Price locked when the showtime is created.
+  /// Price locked when the showtime is created: the counter's, and the website's when
+  /// memberPrice is null.
   price       Int
+  /// ROADMAP C.3b: price for members (every online buyer), locked with price; NULL = same as price.
+  /// CHECK > 0.
+  memberPrice Int?               @map("member_price")
   /// Seat type when the showtime was created (UC-A02). Filled by the BEFORE INSERT trigger
   /// `showtime_seats_layout_snapshot` when not given; CHECK NOT NULL in raw SQL. Nullable here
   /// only so inserts may leave it to the trigger.

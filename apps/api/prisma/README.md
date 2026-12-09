@@ -19,7 +19,7 @@
 | `price_rules_price_check` | `price_rules` | `price > 0` (`*_price_rules` migration, UC-A06; exercised in `catalog/price-rules.int-spec.ts`) |
 | `price_rules_valid_range_check` | `price_rules` | `valid_to IS NULL OR valid_to >= valid_from` |
 | `price_rules_day_of_week_check` | `price_rules` | `day_of_week IS NULL OR day_of_week BETWEEN 0 AND 6` (`*_price_rule_cinema_weekday` migration, ROADMAP C.3) |
-| `price_rules_no_overlap` | `price_rules` | `EXCLUDE USING gist` on the six conditions (cinema, day of the week, room format, seat type, day type, time slot) (NULL compared as `'*'`), `priority` and `daterange(valid_from, valid_to, '[]')` `WHERE is_active`: two active rules that tie cannot apply on the same day |
+| `price_rules_no_overlap` | `price_rules` | `EXCLUDE USING gist` on the seven conditions (cinema, day of the week, room format, seat type, day type, time slot, members only) (NULL compared as `'*'`), `priority` and `daterange(valid_from, valid_to, '[]')` `WHERE is_active`: two active rules that tie cannot apply on the same day |
 | `product_stocks_quantity_check` | `product_stocks` | `quantity >= 0` (`*_product_stock_per_cinema` migration, ROADMAP C.2; replaces `products_stock_check`; exercised in `booking/combo-stock.int-spec.ts`) |
 | `combo_items_quantity_check` | `combo_items` | `quantity > 0` |
 | `booking_stock_reservations_quantity_check` | `booking_stock_reservations` | `quantity > 0` |
@@ -32,6 +32,7 @@
 | `email_otps_attempts_check` | `email_otps` | `attempts >= 0` |
 | `loyalty_point_ledger_one_earn_per_booking` | `loyalty_point_ledger` | `UNIQUE (booking_id) WHERE reason = 'EARN'`: a payment confirmed twice earns once (`INSERT … ON CONFLICT DO NOTHING`) |
 | `showtime_seats_seat_type_check` | `showtime_seats` | `seat_type IS NOT NULL`; the BEFORE INSERT trigger `showtime_seats_layout_snapshot` copies `type` and `couple_group` from `seats` when an insert leaves them out (`*_showtime_seat_layout_snapshot` migration, UC-A02) |
+| `showtime_seats_member_price_check` | `showtime_seats` | `member_price IS NULL OR member_price > 0` (`*_member_price` migration, ROADMAP C.3b) |
 | `showtime_seats_available_check` | `showtime_seats` | `AVAILABLE ⇒ booking_id IS NULL` |
 | `showtime_seats_held_check` | `showtime_seats` | `HELD ⇒ booking_id IS NOT NULL AND held_until IS NOT NULL` |
 | `showtime_seats_sold_check` | `showtime_seats` | `SOLD ⇒ booking_id IS NOT NULL` (a sold seat always traces back to the paying booking) |

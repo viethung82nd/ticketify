@@ -278,6 +278,7 @@ erDiagram
         text name
         uuid cinema_id FK "nullable = every cinema"
         smallint day_of_week "0 = Sunday … 6 = Saturday, CHECK 0..6, nullable = any"
+        boolean members_only "prices member_price only"
         room_format room_format "nullable = any"
         seat_type seat_type "nullable = any"
         day_type day_type "nullable = any"
@@ -339,7 +340,8 @@ erDiagram
         showtime_seat_status status "AVAILABLE | HELD | SOLD | BLOCKED (CHECKs)"
         uuid booking_id FK "nullable; NULL iff AVAILABLE"
         timestamptz held_until "required when HELD"
-        int price "locked at showtime creation"
+        int price "locked at showtime creation; the counter's"
+        int member_price "nullable = same as price; online (members), CHECK > 0"
         seat_type seat_type "copied from seats on insert (trigger), CHECK NOT NULL"
         int couple_group "nullable, copied from seats on insert"
     }
