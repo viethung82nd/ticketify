@@ -49,6 +49,9 @@ erDiagram
     combos ||--o{ booking_combos : ""
     combos ||--o{ combo_items : "made of"
     products ||--o{ combo_items : ""
+    products ||--o{ product_stocks : "stock per cinema"
+    cinemas ||--o{ product_stocks : ""
+    cinemas ||--o{ concession_orders : "snacks sold there"
     bookings ||--o{ booking_stock_reservations : "holds stock"
     products ||--o{ booking_stock_reservations : ""
     bookings ||--o{ tickets : "issues"
@@ -125,6 +128,7 @@ erDiagram
         uuid id PK
         text code UK
         uuid staff_id FK "UK(staff_id, idempotency_key)"
+        uuid cinema_id FK "whose stock the order took"
         text idempotency_key
         text request_hash
         payment_provider method "CASH | CARD_POS (CHECK)"
@@ -298,9 +302,15 @@ erDiagram
     products {
         uuid id PK
         text name UK
-        int stock_quantity "CHECK >= 0; units left to sell"
         boolean is_active
         timestamptz created_at
+        timestamptz updated_at
+    }
+
+    product_stocks {
+        uuid product_id PK,FK "ON DELETE CASCADE"
+        uuid cinema_id PK,FK "ON DELETE RESTRICT"
+        int quantity "CHECK >= 0; units left to sell there; no row = 0"
         timestamptz updated_at
     }
 
@@ -528,4 +538,4 @@ erDiagram
 - `outbox_events` and `notifications` are written by the API and consumed by the worker (phase 4).
 - `audit_logs` is append-only: one row per admin action taken by hand (ROADMAP 3.8). `bookings.review_resolved_at` is the current state, the log is the history; marking a NEEDS_REVIEW booking handled changes neither the booking status nor the payment, because refunds are manual.
 - `vouchers` has no usage counter: uses are counted from `voucher_usages` (`RESERVED` + `CONSUMED`) under `SELECT … FOR UPDATE` on the voucher (PLAN section 6). A voucher that any booking used cannot be deleted (`ON DELETE RESTRICT`); switch it off instead.
-- Counter sales (UC-S01–S06, docs/STAFF_PLAN.md): a counter booking is an ordinary booking with `channel = POS`, owned by the member of staff who sold it and paid by a `CASH` or `CARD_POS` payment. Snacks sold without a ticket are `concession_orders`; they take product stock directly. A `BLOCKED` seat belongs to no booking and has an open `seat_incidents` row.
+- Counter sales (UC-S01–S06, docs/STAFF_PLAN.md): a counter booking is an ordinary booking with `channel = POS`, owned by the member of staff who sold it and paid by a `CASH` or `CARD_POS` payment. Snacks sold without a ticket are `concession_orders`; they take the stock of the cinema they are sold at directly. Product stock is counted per cinema in `product_stocks` (ROADMAP C.2): a hold takes it from the cinema of the showtime's room. A `BLOCKED` seat belongs to no booking and has an open `seat_incidents` row.
