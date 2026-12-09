@@ -39,12 +39,13 @@ const parseInteger = (text: string, signed = false): number | undefined => {
   return Number(trimmed);
 };
 
-function AddProductForm() {
+function AddProductForm({ cinemaId }: { cinemaId: string }) {
   const refresh = useRefreshStock();
   const [name, setName] = useState('');
   const [stock, setStock] = useState('0');
   const create = useMutation({
-    mutationFn: () => createProduct({ name: name.trim(), stockQuantity: parseInteger(stock) ?? 0 }),
+    mutationFn: () =>
+      createProduct(cinemaId, { name: name.trim(), stockQuantity: parseInteger(stock) ?? 0 }),
     onSuccess: async () => {
       setName('');
       setStock('0');
@@ -72,7 +73,7 @@ function AddProductForm() {
         />
       </label>
       <label className="grid gap-1 text-sm">
-        <span className="text-muted-foreground">Tồn kho ban đầu</span>
+        <span className="text-muted-foreground">Tồn kho ban đầu tại rạp này</span>
         <Input
           inputMode="numeric"
           value={stock}
@@ -93,19 +94,19 @@ function AddProductForm() {
   );
 }
 
-function ProductRow({ product }: { product: Product }) {
+function ProductRow({ product, cinemaId }: { product: Product; cinemaId: string }) {
   const refresh = useRefreshStock();
   const [delta, setDelta] = useState('');
   const deltaValue = parseInteger(delta, true);
   const adjust = useMutation({
-    mutationFn: (stockDelta: number) => updateProduct(product.id, { stockDelta }),
+    mutationFn: (stockDelta: number) => updateProduct(product.id, cinemaId, { stockDelta }),
     onSuccess: async () => {
       setDelta('');
       await refresh();
     },
   });
   const toggle = useMutation({
-    mutationFn: () => updateProduct(product.id, { isActive: !product.isActive }),
+    mutationFn: () => updateProduct(product.id, cinemaId, { isActive: !product.isActive }),
     onSuccess: refresh,
   });
   const remove = useMutation({ mutationFn: () => deleteProduct(product.id), onSuccess: refresh });
@@ -185,11 +186,12 @@ function ProductRow({ product }: { product: Product }) {
 }
 
 /**
- * Products and their stock (UC-A04). Stock changes by a signed amount (a delivery, spoilage):
- * unpaid bookings hold units at the same time, so the page never sets an absolute number.
+ * Products and their stock at one cinema (UC-A04, ROADMAP C.2). Stock changes by a signed amount
+ * (a delivery, spoilage): unpaid bookings hold units at the same time, so the page never sets an
+ * absolute number.
  */
-export function ProductsSection() {
-  const { data, isPending, error, refetch } = useProducts();
+export function ProductsSection({ cinemaId }: { cinemaId: string }) {
+  const { data, isPending, error, refetch } = useProducts(cinemaId);
   return (
     <section aria-labelledby="products-heading" className="mt-10 space-y-4">
       <div>
@@ -201,11 +203,12 @@ export function ProductsSection() {
           Sản phẩm và tồn kho
         </h2>
         <p className="text-sm text-muted-foreground">
-          Mỗi combo gồm các sản phẩm bên dưới. Khi khách giữ ghế, hệ thống trừ tồn kho ngay; đơn hết
-          hạn hoặc bị hủy sẽ trả lại. “Đang giữ” là số đã trừ cho các đơn chưa thanh toán.
+          Mỗi combo gồm các sản phẩm bên dưới. Tồn kho tính riêng cho từng rạp: khách giữ ghế ở rạp
+          nào thì trừ kho rạp đó ngay; đơn hết hạn hoặc bị hủy sẽ trả lại. “Đang giữ” là số đã trừ
+          cho các đơn chưa thanh toán.
         </p>
       </div>
-      <AddProductForm />
+      <AddProductForm cinemaId={cinemaId} />
       {isPending ? (
         <div
           role="status"
@@ -244,7 +247,11 @@ export function ProductsSection() {
             </thead>
             <tbody className="divide-y divide-line/5">
               {data.map((product) => (
-                <ProductRow key={`${product.id}:${product.updatedAt}`} product={product} />
+                <ProductRow
+                  key={`${product.id}:${product.updatedAt}:${product.stockQuantity}`}
+                  product={product}
+                  cinemaId={cinemaId}
+                />
               ))}
             </tbody>
           </table>
@@ -255,9 +262,9 @@ export function ProductsSection() {
 }
 
 /** What a combo is made of, with an inline editor (UC-A04). Empty = no stock limit. */
-export function ComboItemsCell({ combo }: { combo: AdminCombo }) {
+export function ComboItemsCell({ combo, cinemaId }: { combo: AdminCombo; cinemaId: string }) {
   const refresh = useRefreshStock();
-  const products = useProducts();
+  const products = useProducts(cinemaId);
   const [editing, setEditing] = useState(false);
   const [items, setItems] = useState<ComboItemInput[]>(() =>
     combo.items.map(({ productId, quantity }) => ({ productId, quantity })),

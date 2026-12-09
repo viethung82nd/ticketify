@@ -7,9 +7,12 @@ import {
 import { CircleCheck, Minus, Plus, Printer } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
+import { useCinemas } from '@/features/cinemas/cinemas-api';
 import { useCombos } from '@/features/combos/combos-api';
 import { cashOf } from '@/features/staff/cash';
 import { sellConcessions } from '@/features/staff/pos-api';
+import { useStaffScope } from '@/features/staff/staff-api';
 import { usePrintJob } from '@/features/staff/use-print';
 import { apiErrorOf, isNetworkError } from '@/lib/api-error';
 import { CashTender } from './cash-tender';
@@ -26,6 +29,10 @@ function errorText(error: unknown): string {
       return 'Một số combo vừa ngừng bán.';
     case 'CASH_NOT_ENOUGH':
       return 'Tiền khách đưa chưa đủ.';
+    case 'CINEMA_INACTIVE':
+      return 'Rạp này đang tạm ngừng bán.';
+    case 'ROOM_OUT_OF_SCOPE':
+      return 'Bạn không làm việc ở rạp này.';
     default:
       return 'Không bán được. Vui lòng thử lại.';
   }
@@ -33,7 +40,16 @@ function errorText(error: unknown): string {
 
 /** Snacks sold on their own (UC-S02): tap a combo to add it, take the money, print the receipt. */
 export function PosConcessions() {
-  const combos = useCombos();
+  // Snacks come out of one cinema's stock (ROADMAP C.2): the open cinemas the staff works in.
+  const scope = useStaffScope();
+  const open = useCinemas();
+  const cinemas = (open.data ?? []).filter(
+    (cinema) =>
+      scope.data?.allRooms === true || scope.data?.rooms.some((r) => r.cinemaId === cinema.id),
+  );
+  const [chosenCinema, setChosenCinema] = useState<string | null>(null);
+  const cinemaId = chosenCinema ?? cinemas[0]?.id;
+  const combos = useCombos(cinemaId);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [method, setMethod] = useState<PosPaymentMethod>(PosPaymentMethod.CASH);
   const [cash, setCash] = useState('');
@@ -51,7 +67,9 @@ export function PosConcessions() {
     setQuantities((current) => ({ ...current, [id]: Math.max(0, Math.min(20, n)) }));
   };
   const canPay =
-    lines.length > 0 && (method === PosPaymentMethod.CARD_POS || cashOf(cash) >= total);
+    cinemaId !== undefined &&
+    lines.length > 0 &&
+    (method === PosPaymentMethod.CARD_POS || cashOf(cash) >= total);
 
   const pay = async () => {
     setBusy(true);
@@ -60,6 +78,7 @@ export function PosConcessions() {
       key.current ??= crypto.randomUUID();
       const order = await sellConcessions(
         {
+          cinemaId: cinemaId!,
           items: lines.map((combo) => ({ comboId: combo.id, quantity: quantities[combo.id]! })),
           method,
           ...(method === PosPaymentMethod.CASH ? { cashReceived: cashOf(cash) } : {}),
@@ -110,8 +129,33 @@ export function PosConcessions() {
 
   return (
     <div className="grid gap-4 p-4 lg:grid-cols-[1fr_400px]">
+      {cinemas.length > 1 && (
+        <label className="flex items-center gap-2 text-sm lg:col-span-2">
+          <span className="text-muted-foreground">Bán tại rạp</span>
+          <Select
+            value={cinemaId ?? ''}
+            onChange={(e) => {
+              setChosenCinema(e.target.value);
+              setQuantities({});
+              key.current = null;
+            }}
+            className="h-9 w-64"
+          >
+            {cinemas.map((cinema) => (
+              <option key={cinema.id} value={cinema.id}>
+                {cinema.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+      )}
       <ul className="grid content-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {combos.isPending && <li className="h-24 animate-pulse rounded-xl bg-line/5" />}
+        {!scope.isPending && !open.isPending && cinemaId === undefined && (
+          <li className="text-sm text-muted-foreground">
+            Bạn chưa được giao phòng ở rạp nào đang mở.
+          </li>
+        )}
+        {combos.isLoading && <li className="h-24 animate-pulse rounded-xl bg-line/5" />}
         {combos.data?.length === 0 && (
           <li className="text-sm text-muted-foreground">Không có combo đang bán.</li>
         )}
