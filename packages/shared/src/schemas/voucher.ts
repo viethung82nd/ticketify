@@ -277,6 +277,8 @@ export const VoucherErrorCode = {
    * cannot be probed for ones that exist (like `COMBO_NOT_AVAILABLE`).
    */
   VOUCHER_NOT_AVAILABLE: 'VOUCHER_NOT_AVAILABLE',
+  /** 422: the showtime is a special one (ROADMAP C.3d), which takes no voucher. */
+  VOUCHER_NOT_FOR_SPECIAL_SHOWTIME: 'VOUCHER_NOT_FOR_SPECIAL_SHOWTIME',
   /** 422: `now` is before `startsAt` or at/after `endsAt`; `details` = voucherPeriodDetails. */
   VOUCHER_NOT_IN_EFFECT: 'VOUCHER_NOT_IN_EFFECT',
   /**
