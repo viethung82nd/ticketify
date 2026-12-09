@@ -8,9 +8,7 @@ import {
   PriceRuleErrorCode,
   RoomFormat,
   SeatType,
-  TIME_SLOT_BOUNDS,
   TIME_SLOT_ORDER,
-  TimeSlot,
 } from '@ticketify/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
@@ -23,6 +21,13 @@ import { TableScroll } from '@/components/ui/table-scroll';
 import { FormAlert } from '@/features/auth/auth-card';
 import { catalogErrorMessage, errorCodeOf } from '@/features/catalog/catalog-errors';
 import { useAdminCinemas } from '@/features/cinemas/cinemas-api';
+import {
+  DAY_LABELS,
+  SEAT_LABELS,
+  SLOT_LABELS,
+  WEEKDAY_ORDER,
+  WEEKDAY_LABELS,
+} from './price-labels';
 import { ROOM_FORMAT_LABELS } from '@/features/rooms/room-format';
 import {
   createPriceRule,
@@ -31,28 +36,6 @@ import {
   updatePriceRule,
   usePriceRules,
 } from './pricing-api';
-
-const SEAT_LABELS: Record<SeatType, string> = {
-  [SeatType.STANDARD]: 'Thường',
-  [SeatType.VIP]: 'VIP',
-  [SeatType.COUPLE]: 'Sweetbox (đôi)',
-};
-const DAY_LABELS: Record<DayType, string> = {
-  [DayType.WEEKDAY]: 'Ngày thường',
-  [DayType.WEEKEND]: 'Cuối tuần',
-  [DayType.HOLIDAY]: 'Ngày lễ',
-};
-const SLOT_LABELS: Record<TimeSlot, string> = {
-  [TimeSlot.MORNING]: `Sáng (từ ${TIME_SLOT_BOUNDS.MORNING})`,
-  [TimeSlot.AFTERNOON]: `Chiều (từ ${TIME_SLOT_BOUNDS.AFTERNOON})`,
-  [TimeSlot.PRIME]: `Giờ vàng (từ ${TIME_SLOT_BOUNDS.PRIME})`,
-  [TimeSlot.LATE_NIGHT]: `Khuya (từ ${TIME_SLOT_BOUNDS.LATE_NIGHT})`,
-};
-
-/** Index = `dayOfWeek` (0 = Sunday), as the API and `Date#getDay()` count. */
-const WEEKDAY_LABELS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-/** Monday first, as Vietnamese calendars list the week. */
-const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 const ANY = '';
 

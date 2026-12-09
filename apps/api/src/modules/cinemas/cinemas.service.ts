@@ -2,10 +2,14 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   type AdminCinema,
   type AdminCinemaDetail,
+  type CinemaSpecialShowtime,
   CinemaErrorCode,
   type CinemaManagerView,
   CinemaStatus,
+  onSaleOnlineAfter,
+  type PriceRule,
   type PublicCinema,
+  ShowtimeStatus,
   Role,
 } from '@ticketify/shared';
 import { apiException } from '../../common/errors/api-error';
@@ -14,6 +18,8 @@ import { AuditAction, AuditEntity, writeAuditLog } from '../../infra/audit/audit
 import { ClockService } from '../../infra/clock/clock.service';
 import { isPrismaError, PrismaErrorCode } from '../../infra/prisma/prisma-errors';
 import { PrismaService } from '../../infra/prisma/prisma.service';
+import { toPriceRuleView } from '../pricing/price-rules.service';
+import { PricingService } from '../pricing/pricing.service';
 import type { CreateCinemaDto, UpdateCinemaDto } from './dto/cinema.dto';
 
 type Tx = Prisma.TransactionClient;
@@ -54,6 +60,7 @@ const toPublic = (row: {
   code: string;
   name: string;
   address: string;
+  city: string;
   phone: string | null;
   email: string | null;
 }): PublicCinema => ({
@@ -61,6 +68,7 @@ const toPublic = (row: {
   code: row.code,
   name: row.name,
   address: row.address,
+  city: row.city,
   phone: row.phone,
   email: row.email,
 });
@@ -93,6 +101,7 @@ export class CinemasService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: ClockService,
+    private readonly pricing: PricingService,
   ) {}
 
   // ─── Public ───
@@ -110,6 +119,41 @@ export class CinemasService {
     });
     if (!row) throw cinemaNotFound();
     return toPublic(row);
+  }
+
+  /** Upcoming SCHEDULED special showtimes still on sale online (ROADMAP C.4). */
+  async listSpecialShowtimes(cinemaId: string): Promise<CinemaSpecialShowtime[]> {
+    await this.getActive(cinemaId);
+    const rows = await this.prisma.showtime.findMany({
+      where: {
+        isSpecial: true,
+        status: ShowtimeStatus.SCHEDULED,
+        startsAt: { gt: onSaleOnlineAfter(this.clock.now()) },
+        room: { cinemaId },
+      },
+      include: { room: true, movie: true },
+      orderBy: { startsAt: 'asc' },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      startsAt: row.startsAt.toISOString(),
+      endsAt: row.endsAt.toISOString(),
+      room: { id: row.room.id, name: row.room.name },
+      movie: { id: row.movie.id, slug: row.movie.slug, title: row.movie.title },
+    }));
+  }
+
+  /** The active price rules of this cinema and of every cinema, not yet expired (ROADMAP C.4). */
+  async listPriceRules(cinemaId: string): Promise<PriceRule[]> {
+    await this.getActive(cinemaId);
+    const today = this.pricing.cinemaDay(this.clock.now()).date;
+    const rules = await this.prisma.priceRule.findMany({
+      where: { isActive: true, OR: [{ cinemaId }, { cinemaId: null }] },
+      orderBy: [{ priority: 'desc' }, { name: 'asc' }],
+    });
+    return rules
+      .map(toPriceRuleView)
+      .filter((rule) => rule.validTo === null || rule.validTo >= today);
   }
 
   // ─── Manager ───
@@ -174,6 +218,7 @@ export class CinemasService {
             code: dto.code,
             name: dto.name,
             address: dto.address,
+            city: dto.city,
             phone: dto.phone ?? null,
             email: dto.email ?? null,
             status: dto.managerId ? CinemaStatus.ACTIVE : CinemaStatus.INACTIVE,
@@ -195,7 +240,13 @@ export class CinemasService {
     try {
       await this.prisma.cinema.update({
         where: { id },
-        data: { name: dto.name, address: dto.address, phone: dto.phone, email: dto.email },
+        data: {
+          name: dto.name,
+          address: dto.address,
+          city: dto.city,
+          phone: dto.phone,
+          email: dto.email,
+        },
       });
     } catch (error) {
       if (isPrismaError(error, PrismaErrorCode.recordNotFound)) throw cinemaNotFound();

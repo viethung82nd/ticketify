@@ -18,7 +18,11 @@ const COLUMNS: FooterColumn[] = [
   },
   {
     title: 'Rạp',
-    items: [{ label: 'Thông tin rạp' }, { label: 'Giá vé' }, { label: 'Combo bắp nước' }],
+    items: [
+      { label: 'Thông tin rạp', to: '/cinemas' },
+      { label: 'Giá vé', to: '/cinemas' },
+      { label: 'Combo bắp nước' },
+    ],
   },
   {
     title: 'Công ty',

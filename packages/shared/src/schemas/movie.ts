@@ -360,6 +360,7 @@ export const movieListQuerySchema = z.object({
   status: z.enum(MovieStatus).optional().catch(undefined),
   ageRating: z.enum(AgeRating).optional().catch(undefined),
   genre: z.string().regex(SLUG_PATTERN).optional().catch(undefined),
+  cinemaId: z.uuid().optional().catch(undefined),
   q: z.string().trim().max(CATALOG_LIMITS.searchMax).optional().catch(undefined),
 });
 export type MovieListQuery = z.infer<typeof movieListQuerySchema>;
