@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   type AdminCombo,
   COMBO_LIMITS,
+  ComboCategory,
   ComboErrorCode,
   createComboRequestSchema,
   formatVnd,
@@ -36,6 +37,7 @@ import {
   updateCombo,
   useAdminCombos,
 } from '@/features/combos/combos-api';
+import { CATEGORY_LABELS } from '@/features/combos/categories';
 import { ComboItemsCell, ProductsSection } from '@/features/combos/stock-section';
 import { cn } from '@/lib/utils';
 
@@ -64,13 +66,13 @@ function AddComboForm() {
     formState: { errors, isSubmitting },
   } = useForm<ComboFormInput, unknown, ComboFormValues>({
     resolver: zodResolver(createComboRequestSchema),
-    defaultValues: { name: '', description: '' },
+    defaultValues: { name: '', description: '', category: ComboCategory.COMBO },
   });
 
   const onSubmit = async (values: ComboFormValues) => {
     try {
       await createCombo(values);
-      reset({ name: '', description: '', price: undefined });
+      reset({ name: '', description: '', category: ComboCategory.COMBO, price: undefined });
       await refresh();
     } catch (error) {
       const message = catalogErrorMessage(error);
@@ -83,7 +85,7 @@ function AddComboForm() {
       noValidate
       aria-label="Thêm combo"
       onSubmit={(e) => void handleSubmit(onSubmit)(e)}
-      className="mb-6 grid gap-4 rounded-2xl border border-line/10 bg-surface p-5 md:grid-cols-[1fr_180px_1.4fr_auto] md:items-start"
+      className="mb-6 grid gap-4 rounded-2xl border border-line/10 bg-surface p-5 md:grid-cols-[1fr_140px_180px_1.4fr_auto] md:items-start"
     >
       <FormField label="Tên combo" error={errors.name}>
         <Input
@@ -91,6 +93,15 @@ function AddComboForm() {
           maxLength={COMBO_LIMITS.nameMax}
           {...register('name')}
         />
+      </FormField>
+      <FormField label="Loại" error={errors.category}>
+        <Select {...register('category')}>
+          {Object.values(ComboCategory).map((category) => (
+            <option key={category} value={category}>
+              {CATEGORY_LABELS[category]}
+            </option>
+          ))}
+        </Select>
       </FormField>
       <FormField label="Giá (VND)" error={errors.price}>
         <Input
@@ -237,6 +248,11 @@ function ComboRow({
         <>
           <td className="px-4 py-3">
             <span className="font-medium text-cream">{combo.name}</span>
+            {combo.category !== ComboCategory.COMBO && (
+              <span className="ml-2 text-xs text-muted-foreground">
+                {CATEGORY_LABELS[combo.category]}
+              </span>
+            )}
             {combo.description && (
               <span className="block text-xs text-muted-foreground">{combo.description}</span>
             )}

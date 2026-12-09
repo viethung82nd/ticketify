@@ -316,6 +316,7 @@ Chủ dự án so Ticketify với cinestar.com.vn ngày 09/12/2026 và chọn l�
   - [x] **C.3b** Giá chỉ cho thành viên
   - [x] **C.3c** Phụ thu theo phim (phim bom tấn)
   - [x] **C.3d** Cờ suất chiếu đặc biệt
+- [x] **C.8** Bán lẻ nước và snack theo nhóm, ngoài combo. Quyết định (Claude, **chờ duyệt**): một món lẻ là một combo gồm một sản phẩm, thêm `combos.category` (`COMBO` | `DRINK` | `SNACK`, mặc định `COMBO`), nên tồn kho theo rạp, giữ hàng cùng vé, hóa đơn và quầy POS dùng lại nguyên; trang chọn ghế và POS gom theo nhóm Combo, Nước uống, Snack. Chưa làm: sửa nhóm của combo cũ trên giao diện admin (API `PATCH` đã hỗ trợ), ảnh sản phẩm
 - [x] **C.5** Khách chưa đăng nhập xem và chọn ghế trên sơ đồ; chỉ bắt đăng nhập khi bấm "Tiếp tục" (quay lại đúng suất sau khi đăng nhập). Quyết định (Claude, **chờ duyệt**): khách không có realtime (socket cần token), sơ đồ là ảnh chụp tải lại mỗi 10 giây; ghế đã chọn không được giữ lại qua bước đăng nhập
 
 ---

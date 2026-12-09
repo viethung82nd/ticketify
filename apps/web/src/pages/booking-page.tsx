@@ -29,6 +29,7 @@ import {
 import { holdBooking, pendingBookingOf, seatIdsOf } from '@/features/bookings/bookings-api';
 import { errorCodeOf } from '@/features/catalog/catalog-errors';
 import { useCombos } from '@/features/combos/combos-api';
+import { CATEGORY_LABELS, groupByCategory } from '@/features/combos/categories';
 import { SeatLegend, SeatMap } from '@/features/seats/seat-map';
 import {
   dropTaken,
@@ -455,27 +456,35 @@ export function BookingPage() {
             ) : combos.data.length === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">Hiện chưa có combo.</p>
             ) : (
-              <ul className="mt-2 space-y-3" aria-label="Combo">
-                {combos.data.map((combo) => (
-                  <li key={combo.id} className="flex items-center justify-between gap-3">
-                    <div className="min-w-0 text-sm">
-                      <p className="truncate font-medium text-cream">{combo.name}</p>
-                      <p className="text-muted-foreground tabular-nums">
-                        {vnd(combo.price)}
-                        {combo.inStock ? null : (
-                          <span className="ml-2 font-medium text-destructive">Hết hàng</span>
-                        )}
-                      </p>
-                    </div>
-                    <QuantityStepper
-                      label={combo.name}
-                      disabled={!combo.inStock}
-                      value={quantities[combo.id] ?? 0}
-                      onChange={(next) => setQuantity(combo.id, next)}
-                    />
-                  </li>
+              <>
+                {groupByCategory(combos.data).map(([category, list]) => (
+                  <ul
+                    key={category}
+                    className="mt-2 space-y-3"
+                    aria-label={CATEGORY_LABELS[category]}
+                  >
+                    {list.map((combo) => (
+                      <li key={combo.id} className="flex items-center justify-between gap-3">
+                        <div className="min-w-0 text-sm">
+                          <p className="truncate font-medium text-cream">{combo.name}</p>
+                          <p className="text-muted-foreground tabular-nums">
+                            {vnd(combo.price)}
+                            {combo.inStock ? null : (
+                              <span className="ml-2 font-medium text-destructive">Hết hàng</span>
+                            )}
+                          </p>
+                        </div>
+                        <QuantityStepper
+                          label={combo.name}
+                          disabled={!combo.inStock}
+                          value={quantities[combo.id] ?? 0}
+                          onChange={(next) => setQuantity(combo.id, next)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
                 ))}
-              </ul>
+              </>
             )}
           </div>
 
