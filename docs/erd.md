@@ -195,6 +195,7 @@ erDiagram
         text language "nullable"
         text subtitle "nullable"
         text trailer_url "nullable, https YouTube or Vimeo"
+        int ticket_surcharge "VND per seat, added at showtime creation, CHECK 0..500000"
         movie_status status "COMING_SOON | NOW_SHOWING | ENDED"
         int tmdb_id UK "nullable, TMDB movie id of an imported movie"
         timestamptz created_at
