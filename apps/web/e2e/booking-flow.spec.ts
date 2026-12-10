@@ -71,7 +71,8 @@ test('sign in, pick seats, pay, see the confirmed booking and its tickets', asyn
     await expect(page.getByRole('status').filter({ hasText: 'Đã xác nhận' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Tải vé PDF' })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Vé của tôi' }).first().click();
+    await page.getByRole('button', { name: scene.user.fullName }).click();
+    await page.getByRole('menuitem', { name: 'Vé của tôi' }).click();
     const row = page.getByRole('listitem').filter({ hasText: scene.room.name });
     await expect(row).toContainText('Đã xác nhận');
     await expect(row).toContainText('Ghế A3, A4');
