@@ -1,12 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiError } from '@/test/api-error';
 import { BookingDetailPage } from './booking-detail-page';
 
 // Only the HTTP client is fake.
-const { get } = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock('@/lib/api-client', () => ({ apiClient: { get, post: vi.fn() } }));
+const { get, del } = vi.hoisted(() => ({ get: vi.fn(), del: vi.fn() }));
+vi.mock('@/lib/api-client', () => ({ apiClient: { get, post: vi.fn(), delete: del } }));
 
 const BOOKING_ID = '01a17e75-7100-7679-b8b1-000000000001';
 
@@ -69,6 +71,7 @@ function renderPage() {
 
 beforeEach(() => {
   get.mockReset();
+  del.mockReset();
   document.title = 'Ticketify';
 });
 
@@ -115,5 +118,34 @@ describe('BookingDetailPage: title and focus when the booking changes under the 
 
     const line = await screen.findByText(/Trạng thái: Đã xác nhận/);
     await waitFor(() => expect(line).toHaveFocus());
+  });
+});
+
+describe('BookingDetailPage: cancel', () => {
+  it('cancels after a confirm and says the booking was cancelled', async () => {
+    let status = 'PENDING';
+    answerWith(() => status);
+    del.mockImplementation(() => {
+      status = 'EXPIRED';
+      return Promise.resolve({ data: undefined });
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Hủy thanh toán' }));
+    expect(del).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Hủy đơn' }));
+    expect(del).toHaveBeenCalledWith(`/bookings/${BOOKING_ID}`);
+    expect(await screen.findByRole('heading', { name: 'Đã hủy đơn' })).toBeInTheDocument();
+  });
+
+  it('keeps the booking and explains a refusal', async () => {
+    answerWith(() => 'PENDING');
+    del.mockRejectedValue(apiError(409, 'BOOKING_HAS_PAYMENT_IN_PROGRESS'));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Hủy thanh toán' }));
+    await user.click(screen.getByRole('button', { name: 'Hủy đơn' }));
+    expect(await screen.findByText(/giao dịch thanh toán chưa xong/)).toBeInTheDocument();
+    expect(screen.getByTestId('countdown')).toBeInTheDocument();
   });
 });

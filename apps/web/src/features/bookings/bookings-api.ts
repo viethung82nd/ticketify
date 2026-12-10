@@ -124,3 +124,8 @@ export const useMyBookings = (query: MyBookingsQuery = {}) =>
     queryFn: () => listMyBookings(query),
     staleTime: 30_000,
   });
+
+/** `DELETE /bookings/:id`: gives up a PENDING booking; its seats go back on sale at once. */
+export async function cancelBooking(id: string): Promise<void> {
+  await apiClient.delete(`/bookings/${id}`);
+}
