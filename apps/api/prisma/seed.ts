@@ -17,7 +17,10 @@ import { TmdbError } from '../src/modules/movies/tmdb/tmdb-client';
 import {
   buildRoomLayout,
   CINEMAS,
+  COMBOS,
   GENRES,
+  PRODUCT_START_STOCK,
+  PRODUCTS,
   ROOMS,
   SEAT_PRICES,
   type SeedRoom,
@@ -127,6 +130,46 @@ async function seedGenres(prisma: PrismaClient): Promise<void> {
 }
 
 /**
+ * The concessions menu. Combos have no unique key, so they are matched by name. Stock is only
+ * set when a product has no row at a cinema yet: a re-seed never overwrites what was sold or
+ * restocked since.
+ */
+async function seedConcessions(
+  prisma: PrismaClient,
+  cinemaIds: Map<string, string>,
+): Promise<void> {
+  const productIds = new Map<string, string>();
+  for (const name of PRODUCTS) {
+    const product = await prisma.product.upsert({ where: { name }, update: {}, create: { name } });
+    productIds.set(name, product.id);
+    for (const cinemaId of cinemaIds.values()) {
+      await prisma.productStock.upsert({
+        where: { productId_cinemaId: { productId: product.id, cinemaId } },
+        update: {},
+        create: { productId: product.id, cinemaId, quantity: PRODUCT_START_STOCK },
+      });
+    }
+  }
+  for (const { items, ...combo } of COMBOS) {
+    const existing = await prisma.combo.findFirst({
+      where: { name: combo.name },
+      select: { id: true },
+    });
+    const { id } = existing
+      ? await prisma.combo.update({ where: { id: existing.id }, data: combo })
+      : await prisma.combo.create({ data: combo });
+    for (const [name, quantity] of Object.entries(items)) {
+      const productId = productIds.get(name)!;
+      await prisma.comboItem.upsert({
+        where: { comboId_productId: { comboId: id, productId } },
+        update: { quantity },
+        create: { comboId: id, productId, quantity },
+      });
+    }
+  }
+}
+
+/**
  * TMDB "now playing" (region VN) through the API's own import, which needs the API's full
  * configuration (database, object storage for the posters). A TMDB failure is reported, not
  * fatal: users, rooms and prices are still seeded.
@@ -172,7 +215,9 @@ async function main(): Promise<void> {
   try {
     await seedUsers(prisma, env);
     await seedPrices(prisma);
-    await seedRooms(prisma, await seedCinemas(prisma));
+    const cinemaIds = await seedCinemas(prisma);
+    await seedRooms(prisma, cinemaIds);
+    await seedConcessions(prisma, cinemaIds);
     await seedStaffScopes(prisma);
     await seedGenres(prisma);
     const imported = await importTmdbMovies();

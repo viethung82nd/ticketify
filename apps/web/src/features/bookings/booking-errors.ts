@@ -95,3 +95,16 @@ export function holdErrorMessage(error: unknown): string {
       return voucherErrorMessage(error) ?? 'Không giữ được ghế. Vui lòng thử lại.';
   }
 }
+
+/** Vietnamese message for a refused `DELETE /bookings/:id`. */
+export function cancelErrorMessage(error: unknown): string {
+  if (isNetworkError(error)) return 'Không kết nối được máy chủ. Vui lòng thử lại.';
+  switch (apiErrorOf(error)?.code) {
+    case BookingErrorCode.BOOKING_HAS_PAYMENT_IN_PROGRESS:
+      return 'Đơn đang có một giao dịch thanh toán chưa xong. Vui lòng chờ kết quả rồi thử lại.';
+    case BookingErrorCode.BOOKING_NOT_CANCELLABLE:
+      return 'Đơn đã được thanh toán hoặc đang được kiểm tra nên không thể hủy.';
+    default:
+      return 'Không hủy được đơn. Vui lòng thử lại.';
+  }
+}

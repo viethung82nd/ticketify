@@ -1,4 +1,4 @@
-import type { DayType, Role, SeatType } from '../../src/generated/prisma/enums';
+import type { ComboCategory, DayType, Role, SeatType } from '../../src/generated/prisma/enums';
 
 export interface SeedUser {
   email: string;
@@ -145,3 +145,90 @@ export function buildRoomLayout(rows: number, cols: number): SeatSpec[] {
   }
   return seats;
 }
+
+/** Products in the concessions catalogue (names are unique); each cinema starts with this stock. */
+export const PRODUCTS = [
+  'Bắp rang bơ',
+  'Bắp caramel',
+  'Coca-Cola 22oz',
+  'Sprite 22oz',
+  'Nước suối Aquafina',
+  "Snack khoai tây Lay's",
+] as const;
+export const PRODUCT_START_STOCK = 200;
+
+export interface SeedCombo {
+  name: string;
+  description: string;
+  price: number;
+  category: ComboCategory;
+  /** Product name → quantity in one combo. */
+  items: Partial<Record<(typeof PRODUCTS)[number], number>>;
+}
+
+/** The concessions menu: combos, then single drinks and snacks (one-product combos, see C.8). */
+export const COMBOS: SeedCombo[] = [
+  {
+    name: 'Combo Solo',
+    description: '1 bắp rang bơ + 1 Coca-Cola 22oz',
+    price: 79_000,
+    category: 'COMBO',
+    items: { 'Bắp rang bơ': 1, 'Coca-Cola 22oz': 1 },
+  },
+  {
+    name: 'Combo Đôi',
+    description: '1 bắp caramel + 2 Coca-Cola 22oz',
+    price: 115_000,
+    category: 'COMBO',
+    items: { 'Bắp caramel': 1, 'Coca-Cola 22oz': 2 },
+  },
+  {
+    name: 'Combo Gia đình',
+    description: '2 bắp rang bơ + 2 Coca-Cola 22oz + 2 Sprite 22oz',
+    price: 199_000,
+    category: 'COMBO',
+    items: { 'Bắp rang bơ': 2, 'Coca-Cola 22oz': 2, 'Sprite 22oz': 2 },
+  },
+  {
+    name: 'Coca-Cola 22oz',
+    description: 'Ly 22oz',
+    price: 35_000,
+    category: 'DRINK',
+    items: { 'Coca-Cola 22oz': 1 },
+  },
+  {
+    name: 'Sprite 22oz',
+    description: 'Ly 22oz',
+    price: 35_000,
+    category: 'DRINK',
+    items: { 'Sprite 22oz': 1 },
+  },
+  {
+    name: 'Nước suối Aquafina',
+    description: 'Chai 500ml',
+    price: 20_000,
+    category: 'DRINK',
+    items: { 'Nước suối Aquafina': 1 },
+  },
+  {
+    name: 'Bắp rang bơ',
+    description: 'Ly lớn',
+    price: 55_000,
+    category: 'SNACK',
+    items: { 'Bắp rang bơ': 1 },
+  },
+  {
+    name: 'Bắp caramel',
+    description: 'Ly lớn',
+    price: 65_000,
+    category: 'SNACK',
+    items: { 'Bắp caramel': 1 },
+  },
+  {
+    name: "Snack khoai tây Lay's",
+    description: 'Gói 56g',
+    price: 30_000,
+    category: 'SNACK',
+    items: { "Snack khoai tây Lay's": 1 },
+  },
+];

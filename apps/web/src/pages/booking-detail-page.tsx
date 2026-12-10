@@ -1,12 +1,23 @@
 import { type Booking, BookingStatus, formatVnd } from '@ticketify/shared';
-import { AlertTriangle, CircleCheck, Clock, Download, Info, TimerOff } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, CircleCheck, Clock, Download, Info, Loader2, TimerOff } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { EmptyState, ErrorState } from '@/components/catalog/query-states';
 import { BookingStepper } from '@/components/booking/booking-stepper';
 import { PriceSummary } from '@/components/booking/price-summary';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { useBooking } from '@/features/bookings/bookings-api';
+import { FormAlert } from '@/features/auth/auth-card';
+import { cancelErrorMessage } from '@/features/bookings/booking-errors';
+import { cancelBooking, myBookingKeys, useBooking } from '@/features/bookings/bookings-api';
 import { formatCountdown, useCountdown } from '@/features/bookings/use-countdown';
 import { errorCodeOf } from '@/features/catalog/catalog-errors';
 import { PaymentOptions } from '@/features/payments/payment-options';
@@ -77,7 +88,16 @@ function Countdown({
  * the user may have been on are gone. Focus moves to the heading, which a screen reader reads,
  * instead of an alert reading the same words a second time.
  */
-function ExpiredScreen({ booking, takeFocus }: { booking: Booking; takeFocus: boolean }) {
+function ExpiredScreen({
+  booking,
+  takeFocus,
+  cancelled,
+}: {
+  booking: Booking;
+  takeFocus: boolean;
+  /** The user cancelled it on this page (the API stores a cancel as EXPIRED too). */
+  cancelled: boolean;
+}) {
   const heading = useFocusOnMount<HTMLHeadingElement>(takeFocus);
   return (
     <div
@@ -93,10 +113,12 @@ function ExpiredScreen({ booking, takeFocus }: { booking: Booking; takeFocus: bo
           data-focus-target
           className="text-xl font-medium text-cream"
         >
-          Đơn đã hết hạn
+          {cancelled ? 'Đã hủy đơn' : 'Đơn đã hết hạn'}
         </h2>
         <p className="max-w-md text-sm text-muted-foreground">
-          Thời gian giữ ghế của đơn {booking.code} đã kết thúc. Ghế sẽ được trả lại cho suất chiếu.
+          {cancelled
+            ? `Đơn ${booking.code} đã được hủy và ghế đã được trả lại cho suất chiếu.`
+            : `Thời gian giữ ghế của đơn ${booking.code} đã kết thúc. Ghế sẽ được trả lại cho suất chiếu.`}
         </p>
       </div>
       <Button asChild className="h-11 px-6">
@@ -158,6 +180,65 @@ function TicketPdfButton({ bookingId }: { bookingId: string }) {
   );
 }
 
+/** "Hủy thanh toán": after a confirm, gives the held seats back and ends the booking. */
+function CancelBookingButton({
+  booking,
+  onCancelled,
+}: {
+  booking: Booking;
+  onCancelled: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const cancel = useMutation({
+    mutationFn: () => cancelBooking(booking.id),
+    onSuccess: async () => {
+      setOpen(false);
+      onCancelled();
+      await queryClient.invalidateQueries({ queryKey: myBookingKeys.all });
+    },
+  });
+
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) cancel.reset();
+        setOpen(next);
+      }}
+    >
+      <AlertDialogTrigger asChild>
+        <Button variant="outline" className="h-11 w-full rounded-xl">
+          Hủy thanh toán
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogTitle>Hủy đơn {booking.code}?</AlertDialogTitle>
+        <AlertDialogDescription>
+          Ghế đang giữ sẽ được trả lại ngay cho suất chiếu. Muốn xem phim này bạn cần chọn ghế lại.
+        </AlertDialogDescription>
+        <FormAlert message={cancel.error ? cancelErrorMessage(cancel.error) : null} />
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
+          <AlertDialogCancel asChild>
+            <Button variant="outline" className="rounded-xl">
+              Tiếp tục thanh toán
+            </Button>
+          </AlertDialogCancel>
+          <Button
+            variant="destructive"
+            className="rounded-xl"
+            disabled={cancel.isPending}
+            onClick={() => cancel.mutate()}
+          >
+            {cancel.isPending && <Loader2 className="animate-spin" aria-hidden />}
+            Hủy đơn
+          </Button>
+        </div>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 /**
  * `/bookings/:id` (ROADMAP 2.13): the booking and, while it is PENDING, a countdown to `expiresAt`
  * anchored to the server clock. Past it, or once the API reports `expired`, the "Đơn đã hết hạn"
@@ -170,6 +251,7 @@ export function BookingDetailPage() {
   const shownSubtotal = (location.state as BookingPageState | null)?.localSubtotal;
   /** The countdown reached 0 on the server clock (the API may still say PENDING: grace period). */
   const [clockElapsed, setClockElapsed] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
   const onElapsed = useCallback(() => {
     setClockElapsed(true);
     void refetch();
@@ -249,7 +331,7 @@ export function BookingDetailPage() {
       )}
 
       {expired ? (
-        <ExpiredScreen booking={booking} takeFocus={phaseChanged} />
+        <ExpiredScreen booking={booking} takeFocus={phaseChanged} cancelled={cancelled} />
       ) : showClock ? (
         <>
           <Countdown booking={booking} serverOffsetMs={serverOffsetMs ?? 0} onElapsed={onElapsed} />
@@ -312,9 +394,16 @@ export function BookingDetailPage() {
             />
             <p className="text-xs text-muted-foreground">
               VNPay và MoMo: bạn sẽ được chuyển sang cổng thanh toán đã chọn. Chuyển khoản: quét mã
-              VietQR, đơn được xác nhận khi ngân hàng báo nhận tiền. Hiện chưa thể hủy giữ ghế trên
-              trang này: nếu bạn rời trang, ghế vẫn được giữ đến khi hết hạn.
+              VietQR, đơn được xác nhận khi ngân hàng báo nhận tiền. Nếu bạn rời trang mà không hủy,
+              ghế vẫn được giữ đến khi hết hạn.
             </p>
+            <CancelBookingButton
+              booking={booking}
+              onCancelled={() => {
+                setCancelled(true);
+                void refetch();
+              }}
+            />
           </div>
         )}
       </section>

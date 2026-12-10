@@ -410,32 +410,90 @@ export function BookingPage() {
       <LiveBand live={live} />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <section
-          aria-label="Sơ đồ ghế"
-          className="theme-ink space-y-8 overflow-x-auto rounded-3xl bg-background p-5 sm:p-8"
-        >
-          <SeatMap
-            rows={showtime.room.rows}
-            cols={showtime.room.cols}
-            seats={seats}
-            selected={selected}
-            onToggle={toggle}
-            label={`Sơ đồ ghế ${showtime.room.name}`}
-          />
-          <SeatLegend />
-          <p
-            role="status"
-            aria-live="polite"
-            data-testid="seat-announcer"
-            className="min-h-5 text-center text-sm text-cream"
+        <div className="min-w-0 space-y-6">
+          <section
+            aria-label="Sơ đồ ghế"
+            className="theme-ink space-y-8 overflow-x-auto rounded-3xl bg-background p-5 sm:p-8"
           >
-            {announcement}
-          </p>
-        </section>
+            <SeatMap
+              rows={showtime.room.rows}
+              cols={showtime.room.cols}
+              seats={seats}
+              selected={selected}
+              onToggle={toggle}
+              label={`Sơ đồ ghế ${showtime.room.name}`}
+            />
+            <SeatLegend />
+            <p
+              role="status"
+              aria-live="polite"
+              data-testid="seat-announcer"
+              className="min-h-5 text-center text-sm text-cream"
+            >
+              {announcement}
+            </p>
+          </section>
+
+          {selected.length > 0 && (
+            <section
+              aria-labelledby="food-heading"
+              className="space-y-5 rounded-2xl border border-line/8 bg-surface p-5 sm:p-6"
+            >
+              <div>
+                <h2 id="food-heading" className="text-lg font-medium text-cream">
+                  Đồ ăn & uống
+                </h2>
+                <p className="text-sm text-muted-foreground">Không bắt buộc. Nhận tại quầy rạp.</p>
+              </div>
+              {combos.isPending ? (
+                <p className="text-sm text-muted-foreground">Đang tải combo…</p>
+              ) : combos.error ? (
+                <p className="text-sm text-destructive">Không tải được danh sách combo.</p>
+              ) : combos.data.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Hiện chưa có combo.</p>
+              ) : (
+                groupByCategory(combos.data).map(([category, list]) => (
+                  <section key={category} aria-labelledby={`combo-group-${category}`}>
+                    <h3 id={`combo-group-${category}`} className="text-sm text-muted-foreground">
+                      {CATEGORY_LABELS[category]}
+                    </h3>
+                    <ul className="mt-2 grid gap-3 sm:grid-cols-2">
+                      {list.map((combo) => (
+                        <li
+                          key={combo.id}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-line/8 p-3"
+                        >
+                          <div className="min-w-0 text-sm">
+                            <p className="font-medium text-cream">{combo.name}</p>
+                            {combo.description && (
+                              <p className="text-xs text-muted-foreground">{combo.description}</p>
+                            )}
+                            <p className="mt-1 text-cream tabular-nums">
+                              {vnd(combo.price)}
+                              {combo.inStock ? null : (
+                                <span className="ml-2 font-medium text-destructive">Hết hàng</span>
+                              )}
+                            </p>
+                          </div>
+                          <QuantityStepper
+                            label={combo.name}
+                            disabled={!combo.inStock}
+                            value={quantities[combo.id] ?? 0}
+                            onChange={(next) => setQuantity(combo.id, next)}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))
+              )}
+            </section>
+          )}
+        </div>
 
         <aside
           aria-label="Tóm tắt đơn"
-          className="relative flex h-fit flex-col gap-5 rounded-2xl border border-line/8 bg-surface p-5"
+          className="relative flex h-fit flex-col gap-5 rounded-2xl border border-line/8 bg-surface p-5 lg:sticky lg:top-24"
         >
           <div>
             <h2 className="flex items-baseline justify-between font-medium text-cream">
@@ -458,47 +516,6 @@ export function BookingPage() {
                   </li>
                 ))}
               </ul>
-            )}
-          </div>
-
-          <div className="border-t border-line/10 pt-4">
-            <h2 className="font-medium text-cream">Đồ ăn & uống</h2>
-            {combos.isPending ? (
-              <p className="mt-2 text-sm text-muted-foreground">Đang tải combo…</p>
-            ) : combos.error ? (
-              <p className="mt-2 text-sm text-destructive">Không tải được danh sách combo.</p>
-            ) : combos.data.length === 0 ? (
-              <p className="mt-2 text-sm text-muted-foreground">Hiện chưa có combo.</p>
-            ) : (
-              <>
-                {groupByCategory(combos.data).map(([category, list]) => (
-                  <ul
-                    key={category}
-                    className="mt-2 space-y-3"
-                    aria-label={CATEGORY_LABELS[category]}
-                  >
-                    {list.map((combo) => (
-                      <li key={combo.id} className="flex items-center justify-between gap-3">
-                        <div className="min-w-0 text-sm">
-                          <p className="truncate font-medium text-cream">{combo.name}</p>
-                          <p className="text-muted-foreground tabular-nums">
-                            {vnd(combo.price)}
-                            {combo.inStock ? null : (
-                              <span className="ml-2 font-medium text-destructive">Hết hàng</span>
-                            )}
-                          </p>
-                        </div>
-                        <QuantityStepper
-                          label={combo.name}
-                          disabled={!combo.inStock}
-                          value={quantities[combo.id] ?? 0}
-                          onChange={(next) => setQuantity(combo.id, next)}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                ))}
-              </>
             )}
           </div>
 
