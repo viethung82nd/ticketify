@@ -1,15 +1,14 @@
-import { LogIn, LogOut, Menu, UserRound, X } from 'lucide-react';
+import { ChevronDown, LogIn, LogOut, Menu, UserRound, X } from 'lucide-react';
+import { DropdownMenu } from 'radix-ui';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Logo } from '@/components/brand/logo';
 import { logout } from '@/features/auth/auth-api';
 import { useAuthStore } from '@/features/auth/auth-store';
-import { useGenres } from '@/features/catalog/use-catalog';
 import { NotificationBell } from '@/features/notifications/notification-bell';
 import { cn } from '@/lib/utils';
-import { GenreMenu } from './genre-menu';
 import { HeaderSearch } from './header-search';
-import { isGenreMenuActive, navItemsFor } from './nav-items';
+import { navItemsFor } from './nav-items';
 
 /** Nav links: the page on screen gets a red underline, the rest are quiet ink. */
 const pillClass = (active: boolean) =>
@@ -20,15 +19,14 @@ const pillClass = (active: boolean) =>
 
 function useNav() {
   const role = useAuthStore((state) => state.user?.role);
-  const { pathname, search } = useLocation();
-  const params = new URLSearchParams(search);
-  return {
-    items: navItemsFor(role).map((item) => ({ ...item, active: item.isActive(pathname, params) })),
-    genresActive: isGenreMenuActive(pathname, params),
-  };
+  const { pathname } = useLocation();
+  return navItemsFor(role).map((item) => ({ ...item, active: item.isActive(pathname) }));
 }
 
-/** Right-hand side: guest links or the signed-in user's name + logout. */
+const menuItemClass =
+  'flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground outline-none data-highlighted:bg-secondary data-highlighted:text-cream data-disabled:opacity-50';
+
+/** Right-hand side: guest links, or the profile menu (account, tickets, logout). */
 function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
   const status = useAuthStore((state) => state.status);
   const user = useAuthStore((state) => state.user);
@@ -45,23 +43,38 @@ function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
       void logout().finally(() => setPending(false));
     };
     return (
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="flex min-w-0 items-center gap-2 text-sm text-cream">
+      <DropdownMenu.Root modal={false}>
+        <DropdownMenu.Trigger className="flex h-9 min-w-0 items-center gap-2 rounded-lg px-2 text-sm text-cream transition-colors outline-none hover:bg-line/8 focus-visible:ring-2 focus-visible:ring-ring/60">
           <UserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <span className="max-w-40 truncate" title={user.email}>
             {user.fullName}
           </span>
-        </span>
-        <button
-          type="button"
-          onClick={handleLogout}
-          disabled={pending}
-          className="flex h-9 shrink-0 items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:text-cream disabled:opacity-50"
-        >
-          <LogOut className="size-4" aria-hidden />
-          Đăng xuất
-        </button>
-      </div>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            align="end"
+            sideOffset={10}
+            className="z-50 w-56 rounded-xl border border-line/8 bg-popover p-2 shadow-[0_8px_24px_rgb(0_0_0/0.45)] data-[state=open]:animate-in data-[state=open]:fade-in-0"
+          >
+            <DropdownMenu.Item asChild>
+              <Link to="/me/bookings" onClick={onNavigate} className={menuItemClass}>
+                Vé của tôi
+              </Link>
+            </DropdownMenu.Item>
+            <DropdownMenu.Item asChild>
+              <Link to="/me/profile" onClick={onNavigate} className={menuItemClass}>
+                Tài khoản và điểm
+              </Link>
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator className="my-1 h-px bg-line/8" />
+            <DropdownMenu.Item disabled={pending} onSelect={handleLogout} className={menuItemClass}>
+              <LogOut className="size-4" aria-hidden />
+              Đăng xuất
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
     );
   }
 
@@ -87,7 +100,7 @@ function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export function SiteHeader() {
-  const { items, genresActive } = useNav();
+  const items = useNav();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
 
@@ -110,7 +123,6 @@ export function SiteHeader() {
               {item.label}
             </Link>
           ))}
-          <GenreMenu triggerClassName={pillClass(genresActive)} />
         </nav>
 
         <div className="ml-auto flex min-w-0 items-center gap-3">
@@ -154,7 +166,6 @@ export function SiteHeader() {
                 </Link>
               ))}
             </nav>
-            <GenreChips onNavigate={closeMenu} />
             <div className="border-t border-line/8 pt-4">
               <AuthActions onNavigate={closeMenu} />
             </div>
@@ -162,29 +173,5 @@ export function SiteHeader() {
         </div>
       )}
     </header>
-  );
-}
-
-/** Genres as chips in the mobile menu (a dropdown inside a disclosure is awkward to use). */
-function GenreChips({ onNavigate }: { onNavigate: () => void }) {
-  const genres = useGenres();
-  if (!genres.data?.length) return null;
-  return (
-    <div className="space-y-2">
-      <p className="text-xs text-muted-foreground">Thể loại</p>
-      <ul className="flex flex-wrap gap-2">
-        {genres.data.map((genre) => (
-          <li key={genre.id}>
-            <Link
-              to={`/movies?genre=${genre.slug}`}
-              onClick={onNavigate}
-              className="flex h-9 items-center rounded-full border border-line/15 bg-surface px-4 text-sm text-cream transition-colors hover:border-line/40"
-            >
-              {genre.name}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
