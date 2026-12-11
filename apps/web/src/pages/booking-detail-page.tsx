@@ -37,6 +37,8 @@ const STATUS_LABELS: Record<BookingStatus, string> = {
   [BookingStatus.CONFIRMED]: 'Đã xác nhận',
   [BookingStatus.NEEDS_REVIEW]: 'Đang được xử lý',
   [BookingStatus.EXPIRED]: 'Đã hết hạn',
+  [BookingStatus.REFUNDED]: 'Đã hoàn tiền',
+  [BookingStatus.EXCHANGED]: 'Đã đổi sang đơn khác',
 };
 
 function Countdown({

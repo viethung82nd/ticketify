@@ -41,6 +41,12 @@ export const AuditAction = {
   SHOWTIME_SCHEDULE_COPIED: 'showtime.schedule_copied',
   /** UC-M02: moved to another room, with the seat mapping. */
   SHOWTIME_REASSIGNED: 'showtime.reassigned',
+  /** UC-M04: refund asked, approved (booking REFUNDED) or rejected. */
+  REFUND_REQUESTED: 'refund.requested',
+  REFUND_APPROVED: 'refund.approved',
+  REFUND_REJECTED: 'refund.rejected',
+  /** UC-M05: booking replaced by a new one (another showtime and/or seats). */
+  BOOKING_EXCHANGED: 'booking.exchanged',
   /** UC-M03: room status; seats put under / taken out of long-term maintenance. */
   ROOM_STATUS_CHANGED: 'room.status_changed',
   SEATS_MAINTENANCE: 'room.seats_maintenance',
@@ -51,6 +57,7 @@ export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 /** The kind of row an action was about; `entityId` is that row's id. */
 export const AuditEntity = {
   BOOKING: 'booking',
+  REFUND_REQUEST: 'refund_request',
   PAYMENT: 'payment',
   USER: 'user',
   SEAT_INCIDENT: 'seat_incident',

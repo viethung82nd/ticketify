@@ -1,5 +1,17 @@
 import { z } from 'zod';
-import { Role, RoomStatus, ShiftSlot } from '../enums.js';
+import {
+  BookingStatus,
+  PaymentProvider,
+  PaymentStatus,
+  RefundMethod,
+  RefundReason,
+  RefundStatus,
+  Role,
+  RoomStatus,
+  SalesChannel,
+  ShiftSlot,
+  TicketStatus,
+} from '../enums.js';
 import { AUTH_LIMITS, PHONE_PATTERN } from './auth.js';
 
 /**
@@ -209,3 +221,166 @@ export const upcomingShowtimeSchema = z.object({
   heldCount: z.number().int(),
 });
 export type UpcomingShowtime = z.infer<typeof upcomingShowtimeSchema>;
+
+// ─── Booking case: what a manager sees before refunding / exchanging / reprinting ───
+
+export const bookingCaseSchema = z.object({
+  id: z.uuid(),
+  code: z.string(),
+  status: z.enum(BookingStatus),
+  channel: z.enum(SalesChannel),
+  customer: z.object({ name: z.string(), email: z.string(), phone: z.string().nullable() }),
+  total: z.number().int(),
+  confirmedAt: z.string().nullable(),
+  showtime: z.object({
+    id: z.uuid(),
+    startsAt: z.string(),
+    endsAt: z.string(),
+    movieTitle: z.string(),
+    roomName: z.string(),
+  }),
+  tickets: z.array(
+    z.object({
+      id: z.uuid(),
+      code: z.string(),
+      seatLabel: z.string(),
+      status: z.enum(TicketStatus),
+      checkedInAt: z.string().nullable(),
+    }),
+  ),
+  payments: z.array(
+    z.object({
+      id: z.uuid(),
+      provider: z.enum(PaymentProvider),
+      status: z.enum(PaymentStatus),
+      amount: z.number().int(),
+      txnRef: z.string(),
+      processedAt: z.string().nullable(),
+    }),
+  ),
+  /** UC-M04 policy for this booking now. */
+  refund: z.object({
+    allowed: z.boolean(),
+    /** After the start or checked in: TECHNICAL_FAULT or an exception reason is required (2a). */
+    needsException: z.boolean(),
+    method: z.enum(RefundMethod).nullable(),
+    pendingRequestId: z.uuid().nullable(),
+  }),
+});
+export type BookingCase = z.infer<typeof bookingCaseSchema>;
+
+// ─── UC-M04 refunds ───
+
+export const REFUND_LIMITS = { noteMax: 500, exceptionMin: 10 } as const;
+
+/** POS staff (or the manager) asks for a refund of a paid booking of their cinema. */
+export const createRefundRequestSchema = z.object({
+  bookingCode: z.string().trim().min(1).max(32),
+  reason: z.enum(RefundReason),
+  note: z.string().trim().max(REFUND_LIMITS.noteMax).optional(),
+});
+export type CreateRefundRequest = z.infer<typeof createRefundRequestSchema>;
+
+/** The manager approves with their PIN; past the start, an exception reason unless TECHNICAL_FAULT. */
+export const approveRefundSchema = managerApprovalSchema.extend({
+  exceptionReason: z
+    .string()
+    .trim()
+    .min(REFUND_LIMITS.exceptionMin)
+    .max(REFUND_LIMITS.noteMax)
+    .optional(),
+});
+export type ApproveRefund = z.infer<typeof approveRefundSchema>;
+
+export const rejectRefundSchema = z.object({
+  note: z.string().trim().min(1).max(REFUND_LIMITS.noteMax),
+});
+export type RejectRefund = z.infer<typeof rejectRefundSchema>;
+
+export const refundRequestSchema = z.object({
+  id: z.uuid(),
+  status: z.enum(RefundStatus),
+  reason: z.enum(RefundReason),
+  note: z.string().nullable(),
+  booking: z.object({
+    id: z.uuid(),
+    code: z.string(),
+    status: z.enum(BookingStatus),
+    total: z.number().int(),
+  }),
+  showtime: z.object({ startsAt: z.string(), movieTitle: z.string() }),
+  requestedBy: z.string(),
+  requestedAt: z.string(),
+  decidedBy: z.string().nullable(),
+  decidedAt: z.string().nullable(),
+  decisionNote: z.string().nullable(),
+  method: z.enum(RefundMethod).nullable(),
+  amount: z.number().int().nullable(),
+  policyException: z.boolean(),
+  exceptionReason: z.string().nullable(),
+  pointsReversed: z.number().int(),
+  stockReturned: z.boolean(),
+});
+export type RefundRequestView = z.infer<typeof refundRequestSchema>;
+
+export const RefundErrorCode = {
+  BOOKING_NOT_REFUNDABLE: 'BOOKING_NOT_REFUNDABLE',
+  /** 2a: past the start (or checked in) without TECHNICAL_FAULT or an exception reason. */
+  REFUND_POLICY_VIOLATION: 'REFUND_POLICY_VIOLATION',
+  REFUND_REQUEST_NOT_FOUND: 'REFUND_REQUEST_NOT_FOUND',
+  REFUND_ALREADY_REQUESTED: 'REFUND_ALREADY_REQUESTED',
+} as const;
+export type RefundErrorCode = (typeof RefundErrorCode)[keyof typeof RefundErrorCode];
+
+// ─── UC-M05 exchange (showtime and/or seats) ───
+
+export const EXCHANGE_LIMITS = { overrideReasonMax: 300 } as const;
+
+/**
+ * `POST …/exchanges`: the whole booking moves to `seatIds` (as many as its tickets) of a
+ * showtime of the same cinema. `dryRun` prices it without the PIN or any change.
+ */
+export const exchangeRequestSchema = z.object({
+  bookingCode: z.string().trim().min(1).max(32),
+  showtimeId: z.uuid(),
+  seatIds: z.array(z.uuid()).min(1).max(20),
+  /** Δ > 0 is collected at the counter. */
+  paymentMethod: z.enum([PaymentProvider.CASH, PaymentProvider.CARD_POS]).optional(),
+  cashReceived: z.number().int().nonnegative().optional(),
+  /** 2a: confirm the orphan-seat override with a reason. */
+  orphanOverrideReason: z.string().trim().min(1).max(EXCHANGE_LIMITS.overrideReasonMax).optional(),
+  dryRun: z.boolean().optional(),
+  managerPin: z.string().regex(MANAGER_PIN).optional(),
+});
+export type ExchangeRequest = z.infer<typeof exchangeRequestSchema>;
+
+export const exchangeResultSchema = z.object({
+  dryRun: z.boolean(),
+  oldBooking: z.object({ id: z.uuid(), code: z.string() }),
+  newBooking: z.object({ id: z.uuid(), code: z.string() }).nullable(),
+  /** What the customer paid for the old seats. */
+  oldValue: z.number().int(),
+  /** The new seats, each with the old seat's audience discount. */
+  newValue: z.number().int(),
+  /** newValue − oldValue. */
+  delta: z.number().int(),
+  /** max(delta, 0), taken at the counter. Δ ≤ 0 keeps the value (nothing given back). */
+  toCollect: z.number().int(),
+  change: z.number().int().nullable(),
+  orphanSeatLabels: z.array(z.string()),
+  ticketCodes: z.array(z.string()),
+});
+export type ExchangeResult = z.infer<typeof exchangeResultSchema>;
+
+export const ExchangeErrorCode = {
+  BOOKING_NOT_EXCHANGEABLE: 'BOOKING_NOT_EXCHANGEABLE',
+  /** A ticket was already scanned at the door. */
+  TICKET_CHECKED_IN: 'TICKET_CHECKED_IN',
+  SEAT_COUNT_MISMATCH: 'SEAT_COUNT_MISMATCH',
+  SEATS_NOT_AVAILABLE: 'SEATS_NOT_AVAILABLE',
+  /** 2a: give `orphanOverrideReason`. */
+  ORPHAN_SEAT: 'ORPHAN_SEAT',
+  PAYMENT_REQUIRED: 'PAYMENT_REQUIRED',
+  CASH_NOT_ENOUGH: 'CASH_NOT_ENOUGH',
+} as const;
+export type ExchangeErrorCode = (typeof ExchangeErrorCode)[keyof typeof ExchangeErrorCode];

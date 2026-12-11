@@ -13,6 +13,8 @@ const STATUS: Record<BookingStatus, string> = {
   [BookingStatus.CONFIRMED]: 'Đã thanh toán',
   [BookingStatus.NEEDS_REVIEW]: 'Cần xử lý',
   [BookingStatus.EXPIRED]: 'Hết hạn',
+  [BookingStatus.REFUNDED]: 'Đã hoàn',
+  [BookingStatus.EXCHANGED]: 'Đã đổi',
 };
 
 /** A button that fetches a booking's paper tickets and opens the print dialog (UC-S03). */

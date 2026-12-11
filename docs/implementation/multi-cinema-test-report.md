@@ -71,3 +71,17 @@ pnpm --filter @ticketify/api test:integration -- test/integration/cinema-ops/uc-
 pnpm --filter @ticketify/api test:unit                                                      Tests: 1260 passed, 1260 total
 pnpm --filter @ticketify/api test:integration -- test/integration/delivery/notifications test/integration/delivery/outbox   Tests: 18 passed, 18 total
 ```
+
+## UC-M04 + UC-M05 (12/12/2026)
+
+```
+pnpm --filter @ticketify/api test:integration -- test/integration/cinema-ops/uc-m04     Tests: 7 passed, 7 total
+Full regression after UC-M04 (jest --maxWorkers=3):
+Test Suites: 1 failed, 2 skipped, 52 passed, 53 of 55 total
+Tests:       4 failed, 6 skipped, 935 passed, 945 total      (the 4: delivery/emails SMTP timeout, environment)
+pnpm --filter @ticketify/api test:integration -- test/integration/cinema-ops/uc-m05     Tests: 6 passed, 6 total
+test/integration/booking/admin-reports + sales-report (MC-14b report change)             Tests: 25 passed, 25 total
+test/integration/schema + test/integration/cinema-ops                                    Tests: 126 passed, 126 total
+pnpm --filter @ticketify/api test:unit                                                   Tests: 1263 passed, 1263 total
+apps/web: tsc --noEmit clean (new booking statuses mapped)
+```

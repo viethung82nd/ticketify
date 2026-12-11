@@ -86,8 +86,10 @@ export class SalesReportService {
       this.prisma.$queryRaw<SalesRow[]>`
         SELECT to_char(b.confirmed_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day,
                m.id AS movie_id, m.title AS movie_title,
-               count(*)::int AS bookings,
-               coalesce(sum(seat.tickets), 0)::int AS tickets,
+               -- MC-14: an exchanged booking keeps its money in the figures (the new booking only
+               -- adds the difference it collected); bookings and tickets count the live ones.
+               (count(*) FILTER (WHERE b.status = 'CONFIRMED'))::int AS bookings,
+               coalesce(sum(seat.tickets) FILTER (WHERE b.status = 'CONFIRMED'), 0)::int AS tickets,
                coalesce(sum(seat.amount), 0)::bigint AS ticket_revenue,
                coalesce(sum(combo.amount), 0)::bigint AS combo_revenue,
                sum(b.discount)::bigint AS voucher_discount,
@@ -104,7 +106,7 @@ export class SalesReportService {
           SELECT sum(bc.unit_price * bc.quantity) AS amount
           FROM booking_combos bc WHERE bc.booking_id = b.id
         ) combo ON true
-        WHERE b.status = 'CONFIRMED'
+        WHERE b.status IN ('CONFIRMED', 'EXCHANGED')
           AND b.confirmed_at >= ${start}::timestamptz AND b.confirmed_at < ${end}::timestamptz
           ${where}
         GROUP BY 1, m.id, m.title`,

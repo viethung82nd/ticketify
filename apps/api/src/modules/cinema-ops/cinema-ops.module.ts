@@ -7,6 +7,10 @@ import { RealtimeModule } from '../realtime/realtime.module';
 import { EmployeesService } from './employees.service';
 import { ManagerStaffController, MyShiftsController } from './manager-staff.controller';
 import { ManagerApprovalService } from './manager-approval.service';
+import { ManagerRefundsController, StaffRefundsController } from './refunds.controller';
+import { RefundsService } from './refunds.service';
+import { ExchangesService } from './exchanges.service';
+import { TicketCodes } from '../payment/seat-settlement';
 import { RoomOpsController } from './room-ops.controller';
 import { RoomOpsService } from './room-ops.service';
 
@@ -16,13 +20,22 @@ import { RoomOpsService } from './room-ops.service';
  */
 @Module({
   imports: [CinemasModule, PricingModule, RealtimeModule],
-  controllers: [ManagerStaffController, MyShiftsController, RoomOpsController],
+  controllers: [
+    ManagerStaffController,
+    MyShiftsController,
+    RoomOpsController,
+    ManagerRefundsController,
+    StaffRefundsController,
+  ],
   providers: [
     ManagerApprovalService,
     PasswordHasher,
     RateLimitService,
     EmployeesService,
     RoomOpsService,
+    RefundsService,
+    ExchangesService,
+    TicketCodes,
   ],
   exports: [ManagerApprovalService],
 })

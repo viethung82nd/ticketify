@@ -82,6 +82,10 @@ export const BookingStatus = {
   CONFIRMED: 'CONFIRMED',
   NEEDS_REVIEW: 'NEEDS_REVIEW',
   EXPIRED: 'EXPIRED',
+  /** UC-M04: cancelled by the cinema, money going back. */
+  REFUNDED: 'REFUNDED',
+  /** UC-M05: replaced by a new booking. */
+  EXCHANGED: 'EXCHANGED',
 } as const;
 export type BookingStatus = ValueOf<typeof BookingStatus>;
 
@@ -243,3 +247,25 @@ export const RoomStatus = {
   MAINTENANCE: 'MAINTENANCE',
 } as const;
 export type RoomStatus = ValueOf<typeof RoomStatus>;
+
+export const RefundStatus = {
+  PENDING: 'PENDING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+} as const;
+export type RefundStatus = ValueOf<typeof RefundStatus>;
+
+export const RefundReason = {
+  CUSTOMER_CANCEL: 'CUSTOMER_CANCEL',
+  TECHNICAL_FAULT: 'TECHNICAL_FAULT',
+  POS_MISTAKE: 'POS_MISTAKE',
+  OTHER: 'OTHER',
+} as const;
+export type RefundReason = ValueOf<typeof RefundReason>;
+
+export const RefundMethod = {
+  COUNTER: 'COUNTER',
+  PROVIDER: 'PROVIDER',
+  NONE: 'NONE',
+} as const;
+export type RefundMethod = ValueOf<typeof RefundMethod>;

@@ -159,3 +159,25 @@ export async function consumeStock(tx: Tx, bookingId: string, now: Date): Promis
     await addStock(tx, productId, cinemaId, -quantity, now, true);
   }
 }
+
+/**
+ * UC-M04: a refunded booking whose combos were not handed out gives its CONSUMED units back to the
+ * cinema's stock, exactly once (CONSUMED → RELEASED decides). Returns the units given back.
+ */
+export async function returnConsumedStock(
+  tx: Tx,
+  bookingId: string,
+  now: Date,
+): Promise<StockNeeds> {
+  const rows = await tx.$queryRaw<{ product_id: string; quantity: number }[]>`
+    UPDATE booking_stock_reservations SET status = 'RELEASED', updated_at = ${now}
+    WHERE booking_id = ${bookingId}::uuid AND status = 'CONSUMED'
+    RETURNING product_id, quantity`;
+  const back: StockNeeds = new Map(rows.map((row) => [row.product_id, row.quantity]));
+  if (back.size === 0) return back;
+  const cinemaId = await cinemaOfBooking(tx, bookingId);
+  for (const [productId, quantity] of ordered(back)) {
+    await addStock(tx, productId, cinemaId, quantity, now);
+  }
+  return back;
+}

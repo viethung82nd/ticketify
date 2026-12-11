@@ -30,6 +30,11 @@ erDiagram
     cinemas ||--o{ cinema_staff : "employs"
     users ||--o| cinema_staff : "works at"
     cinema_staff ||--o{ staff_shifts : "plans"
+    bookings ||--o{ refund_requests : "UC-M04"
+    cinemas ||--o{ refund_requests : ""
+    payments |o--o{ refund_requests : "the payment refunded"
+    bookings ||--o| booking_exchanges : "old (EXCHANGED)"
+    bookings ||--o| booking_exchanges : "new (CONFIRMED)"
     rooms ||--o{ seats : "contains"
     users ||--o{ staff_room_scopes : "may act in"
     rooms ||--o{ staff_room_scopes : ""
@@ -128,6 +133,42 @@ erDiagram
         date date "cinema calendar day; index (cinema_id, date)"
         shift_slot slot "MORNING | AFTERNOON | EVENING"
         uuid created_by_id FK "nullable, users ON DELETE SET NULL"
+        timestamptz created_at
+    }
+
+    refund_requests {
+        uuid id PK
+        uuid cinema_id FK "the booking's cinema, never the client's"
+        uuid booking_id FK "one PENDING and one APPROVED per booking (partial UK)"
+        refund_status status "PENDING | APPROVED | REJECTED"
+        refund_reason reason "CUSTOMER_CANCEL | TECHNICAL_FAULT | POS_MISTAKE | OTHER"
+        text note
+        uuid requested_by_id FK
+        timestamptz requested_at
+        uuid decided_by_id FK "approver (PIN) or rejecter"
+        timestamptz decided_at
+        text decision_note
+        refund_method method "COUNTER | PROVIDER | NONE"
+        int amount "CHECK >= 0"
+        uuid payment_id FK
+        boolean policy_exception "after the start / check-in without TECHNICAL_FAULT"
+        text exception_reason
+        int points_reversed
+        boolean stock_returned
+    }
+
+    booking_exchanges {
+        uuid id PK
+        uuid cinema_id FK
+        uuid old_booking_id FK "UK; becomes EXCHANGED, tickets VOID"
+        uuid new_booking_id FK "UK; CONFIRMED, total = collected"
+        int old_value "paid for the old seats"
+        int new_value "new seats, same audiences"
+        int delta "CHECK = new_value - old_value"
+        int collected "CHECK = GREATEST(delta, 0)"
+        uuid payment_id FK "CASH / CARD_POS on the new booking; NULL iff collected = 0"
+        uuid approved_by_id FK "manager (PIN)"
+        text orphan_override_reason
         timestamptz created_at
     }
 
@@ -382,7 +423,7 @@ erDiagram
         text code UK
         uuid user_id FK "UK(user_id, idempotency_key)"
         uuid showtime_id FK
-        booking_status status "PENDING | CONFIRMED | NEEDS_REVIEW | EXPIRED"
+        booking_status status "PENDING | CONFIRMED | NEEDS_REVIEW | EXPIRED | REFUNDED | EXCHANGED"
         sales_channel channel "WEB | POS | KIOSK, default WEB"
         text customer_phone "nullable; walk-in customer at the counter"
         int subtotal

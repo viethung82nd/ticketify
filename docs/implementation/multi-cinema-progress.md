@@ -2,9 +2,9 @@
 
 ## NEXT ACTION
 
-- Unfinished task: Phase C backend, UC-M04 (refund approval) — then M05, M06, M09.
-- Last completed test: `pnpm test:integration -- test/integration/cinema-ops/uc-m02` → 7/7 (12/12/2026); unit 1260/1260.
-- Next command / file: new `modules/cinema-ops/refunds.service.ts`, migration for `refund_requests`, BookingStatus REFUNDED/EXCHANGED (MC-8).
+- Unfinished task: Phase C backend, UC-M06 (reprint approval, ticket print_count) then UC-M09.
+- Last completed test: `pnpm test:integration -- test/integration/schema test/integration/cinema-ops` → 126/126; unit 1263/1263 (12/12/2026).
+- Next command / file: migration `tickets.print_count` + `ticket_reprints`; `modules/staff/desk.service.ts` print path.
 - Web screens (all UCs) are done in one pass after the backend (decision MC-32).
 
 ## Session log
@@ -20,8 +20,8 @@
 | UC-M01 | IMPLEMENTED (API) | 15/15 integration; web pending |
 | UC-M02 | IMPLEMENTED (API) | 7/7 integration; web pending |
 | UC-M03 | IMPLEMENTED (API) | 9/9 integration; web pending |
-| UC-M04 | NOT_STARTED | |
-| UC-M05 | NOT_STARTED | |
+| UC-M04 | IMPLEMENTED (API) | 7/7 integration; automatic gateway refund BLOCKED (MC-9); web pending |
+| UC-M05 | IMPLEMENTED (API) | 6/6 integration; web pending |
 | UC-M06 | NOT_STARTED | |
 | UC-M07 | NOT_STARTED | |
 | UC-M08 | NOT_STARTED | |
@@ -71,3 +71,20 @@
 - Tests: `uc-m02-reassign.int-spec.ts` (7): occupancy + proposal; no booking → re-created 18 seats; with bookings → same ticket codes, same labels in new room, SOLD, outbox payload valid, audit; missing label → 409 unchanged; other format → 409; busy target → 409 overlap, other cinema 404 both ways; maintenance room 422, started 409. Unit `booking-changed-text.spec.ts` (3).
 - Result: 7/7; unit 1260/1260; delivery notifications/outbox 18/18.
 - Remaining: web occupancy board + reassign dialog; email for room change (MC-34).
+
+### UC-M04 — IMPLEMENTED (API); automatic gateway refund BLOCKED
+
+- Features: `GET …/bookings/:code` booking case (status, tickets with check-in, payments, refund policy and method); POS `POST /staff/refund-requests` (scope = staff's cinema); manager list / approve (PIN) / reject; manager one-step `POST …/refunds` (MC-39). Approval: booking → REFUNDED, tickets VOID, seats AVAILABLE (maintenance trigger respected), combos returned before start (MC-36), points reversed capped at balance (MC-10), payment → REFUNDED (counter) or REFUND_REQUIRED (gateway, MC-9/MC-38), policy 2a (MC-11), customer notified for online bookings (MC-34), audited without PIN.
+- BLOCKED part: calling VNPay/MoMo/SePay refund APIs. No sandbox refund credentials/flows are configured in this repo, and MASTER_PROMPT forbids simulating a provider refund. The gateway refund is done by an admin outside the system and marked with the existing `POST /admin/payments/:id/mark-refunded`.
+- Files: migration `20261212140000_refund_requests`; `modules/cinema-ops/{refunds.service,refunds.controller,dto/refund.dto}.ts`; `modules/combos/combo-stock.ts` (`returnConsumedStock`); `modules/users/loyalty.ts` (`reversePoints`); shared `enums.ts`, `schemas/cinema-ops.ts`; web status labels for REFUNDED/EXCHANGED (4 files).
+- Tests: `uc-m04-refunds.int-spec.ts` (7): POS request → PIN approval → REFUNDED/VOID/AVAILABLE/payment REFUNDED/audit without PIN, second refund 409; online booking → REFUND_REQUIRED, points 50→0 (capped), lifetime spend back, stock +2, outbox payload; wrong PIN 403 nothing changed; after start 422 then exception reason / TECHNICAL_FAULT pass and are flagged; one pending per booking, reject; two concurrent approvals → 200 + 404; other cinema's staff / manager / customer kept out.
+- Result: 7/7.
+- Remaining: web screens (POS request button, manager approval queue with PIN dialog, booking case).
+
+### UC-M05 — IMPLEMENTED (API)
+
+- Features: `POST …/exchanges` (dry run for the price, then PIN): whole booking to new seats of a showtime of the same cinema (or the same showtime), not checked in; Δ computed (MC-40), Δ > 0 collected CASH/CARD_POS (change given), Δ ≤ 0 kept; orphan-seat warning with override reason (2a, recorded); old booking EXCHANGED + VOID tickets + seats freed, new booking CONFIRMED with new ticket codes, `booking_exchanges` link, customer notified (online), audit. Reports count exchanged money once (MC-14b).
+- Files: migration `20261212150000_booking_exchanges`; `modules/cinema-ops/{exchanges.service,refunds.controller,dto/refund.dto}.ts`; `modules/reports/{dashboard,sales-report}.service.ts`; shared `schemas/cinema-ops.ts`.
+- Tests: `uc-m05-exchanges.int-spec.ts` (6): same price → EXCHANGED/VOID/freed, new CONFIRMED, old payment untouched, link row; Δ>0 payment required then cash with change, cinema report revenue = paid + Δ; Δ<0 kept; orphan override recorded; refusals (taken seat, count, wrong PIN, other cinema, checked in); online booking notified.
+- Result: 6/6; report suites (admin-reports, sales-report) 25/25.
+- Remaining: web exchange dialog (seat map picker reuse).

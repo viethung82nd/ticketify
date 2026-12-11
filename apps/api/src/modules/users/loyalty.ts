@@ -41,3 +41,30 @@ export async function awardPoints(tx: Tx, bookingId: string, now: Date): Promise
     WHERE id = ${earned.user_id}::uuid`;
   return earned.delta;
 }
+
+/**
+ * UC-M04 (MC-10): a refunded booking takes back the points it earned, capped at the balance (the
+ * customer may have spent some), and its total leaves the lifetime spend; the tier stays (it
+ * never goes down). One REFUND row per booking at most: the caller holds the booking FOR UPDATE
+ * and refunds a booking once. Returns the points taken back.
+ */
+export async function reversePoints(tx: Tx, bookingId: string, now: Date): Promise<number> {
+  const [earn] = await tx.$queryRaw<{ user_id: string; delta: number; total: number }[]>`
+    SELECT l.user_id, l.delta, b.total FROM loyalty_point_ledger l JOIN bookings b ON b.id = l.booking_id
+    WHERE l.booking_id = ${bookingId}::uuid AND l.reason = 'EARN'`;
+  if (!earn) return 0;
+  const [user] = await tx.$queryRaw<{ points_balance: number }[]>`
+    SELECT points_balance FROM users WHERE id = ${earn.user_id}::uuid FOR UPDATE`;
+  const taken = Math.min(earn.delta, user?.points_balance ?? 0);
+  if (taken > 0) {
+    await tx.loyaltyPointLedger.create({
+      data: { userId: earn.user_id, delta: -taken, reason: 'REFUND', bookingId, createdAt: now },
+    });
+  }
+  await tx.$executeRaw`
+    UPDATE users SET points_balance = points_balance - ${taken},
+                     lifetime_spend = GREATEST(lifetime_spend - ${earn.total}, 0),
+                     updated_at = ${now}
+    WHERE id = ${earn.user_id}::uuid`;
+  return taken;
+}

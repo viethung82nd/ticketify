@@ -143,6 +143,10 @@ enum BookingStatus {
   CONFIRMED
   NEEDS_REVIEW
   EXPIRED
+  /// UC-M04: cancelled by the cinema with the money going back (refund_requests).
+  REFUNDED
+  /// UC-M05: replaced by a new booking (booking_exchanges); its tickets are VOID.
+  EXCHANGED
 
   @@map("booking_status")
 }
@@ -271,10 +275,13 @@ model User {
 
   cinemaAssignments CinemaManager[]
   /// MC-3: the cinema a POS_STAFF or TICKET_CHECKER works for (at most one).
-  cinemaStaff       CinemaStaff?    @relation("CinemaStaffMember")
-  staffAssigned     CinemaStaff[]   @relation("CinemaStaffAssignedBy")
-  shiftsCreated     StaffShift[]    @relation("StaffShiftCreatedBy")
-  favoriteCinema    Cinema?         @relation("FavoriteCinema", fields: [favoriteCinemaId], references: [id], onDelete: SetNull)
+  cinemaStaff       CinemaStaff?      @relation("CinemaStaffMember")
+  staffAssigned     CinemaStaff[]     @relation("CinemaStaffAssignedBy")
+  shiftsCreated     StaffShift[]      @relation("StaffShiftCreatedBy")
+  refundsRequested  RefundRequest[]   @relation("RefundRequestedBy")
+  refundsDecided    RefundRequest[]   @relation("RefundDecidedBy")
+  exchangesApproved BookingExchange[]
+  favoriteCinema    Cinema?           @relation("FavoriteCinema", fields: [favoriteCinemaId], references: [id], onDelete: SetNull)
 
   seatIncidentsOpened   SeatIncident[]    @relation("SeatIncidentOpenedBy")
   seatIncidentsResolved SeatIncident[]    @relation("SeatIncidentResolvedBy")
@@ -444,11 +451,13 @@ model Cinema {
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  rooms    Room[]
-  managers CinemaManager[]
-  staff    CinemaStaff[]
-  audits   AuditLog[]
-  fans     User[]          @relation("FavoriteCinema")
+  rooms     Room[]
+  managers  CinemaManager[]
+  staff     CinemaStaff[]
+  audits    AuditLog[]
+  refunds   RefundRequest[]
+  exchanges BookingExchange[]
+  fans      User[]            @relation("FavoriteCinema")
 
   productStocks    ProductStock[]
   concessionOrders ConcessionOrder[]
@@ -844,7 +853,10 @@ model Booking {
   voucherUsage      VoucherUsage?
   stockReservations BookingStockReservation[]
 
-  pointLedger LoyaltyPointLedger[]
+  pointLedger   LoyaltyPointLedger[]
+  refunds       RefundRequest[]
+  exchangedTo   BookingExchange?     @relation("ExchangeOld")
+  exchangedFrom BookingExchange?     @relation("ExchangeNew")
 
   @@unique([userId, idempotencyKey])
   @@index([status, holdUntil])
@@ -999,6 +1011,8 @@ model Payment {
 
   booking             Booking              @relation(fields: [bookingId], references: [id])
   sepayTransactions   SepayTransaction[]
+  refunds             RefundRequest[]
+  exchanges           BookingExchange[]
   reconciliationLines ReconciliationLine[]
 
   @@unique([provider, providerTransactionId])
@@ -1300,4 +1314,90 @@ model ConcessionOrderItem {
   @@index([orderId])
   @@index([comboId])
   @@map("concession_order_items")
+}
+
+// ───────────────────────────── Cinema operations: refunds (UC-M04) ─────────────────────────────
+
+enum RefundStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@map("refund_status")
+}
+
+enum RefundReason {
+  CUSTOMER_CANCEL
+  TECHNICAL_FAULT
+  POS_MISTAKE
+  OTHER
+
+  @@map("refund_reason")
+}
+
+/// COUNTER: cash/card back at the counter (counter bookings). PROVIDER: the gateway payment goes
+/// to REFUND_REQUIRED for an admin. NONE: nothing was paid.
+enum RefundMethod {
+  COUNTER
+  PROVIDER
+  NONE
+
+  @@map("refund_method")
+}
+
+/// A refund asked by POS staff or the manager and decided by the manager with their PIN.
+/// One PENDING and one APPROVED per booking at most (partial unique indexes, raw SQL).
+model RefundRequest {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  cinemaId        String        @map("cinema_id") @db.Uuid
+  bookingId       String        @map("booking_id") @db.Uuid
+  status          RefundStatus  @default(PENDING)
+  reason          RefundReason
+  note            String?
+  requestedById   String        @map("requested_by_id") @db.Uuid
+  requestedAt     DateTime      @map("requested_at") @db.Timestamptz(3)
+  decidedById     String?       @map("decided_by_id") @db.Uuid
+  decidedAt       DateTime?     @map("decided_at") @db.Timestamptz(3)
+  decisionNote    String?       @map("decision_note")
+  method          RefundMethod?
+  amount          Int?
+  paymentId       String?       @map("payment_id") @db.Uuid
+  policyException Boolean       @default(false) @map("policy_exception")
+  exceptionReason String?       @map("exception_reason")
+  pointsReversed  Int           @default(0) @map("points_reversed")
+  stockReturned   Boolean       @default(false) @map("stock_returned")
+
+  cinema      Cinema   @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
+  booking     Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  requestedBy User     @relation("RefundRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  decidedBy   User?    @relation("RefundDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  payment     Payment? @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([cinemaId, status, requestedAt])
+  @@map("refund_requests")
+}
+
+/// UC-M05: the old booking (EXCHANGED) and the new one (CONFIRMED), with the money between them.
+model BookingExchange {
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  cinemaId             String   @map("cinema_id") @db.Uuid
+  oldBookingId         String   @unique @map("old_booking_id") @db.Uuid
+  newBookingId         String   @unique @map("new_booking_id") @db.Uuid
+  oldValue             Int      @map("old_value")
+  newValue             Int      @map("new_value")
+  delta                Int
+  collected            Int
+  paymentId            String?  @map("payment_id") @db.Uuid
+  approvedById         String   @map("approved_by_id") @db.Uuid
+  orphanOverrideReason String?  @map("orphan_override_reason")
+  createdAt            DateTime @map("created_at") @db.Timestamptz(3)
+
+  cinema     Cinema   @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
+  oldBooking Booking  @relation("ExchangeOld", fields: [oldBookingId], references: [id], onDelete: Restrict)
+  newBooking Booking  @relation("ExchangeNew", fields: [newBookingId], references: [id], onDelete: Restrict)
+  payment    Payment? @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  approvedBy User     @relation(fields: [approvedById], references: [id], onDelete: Restrict)
+
+  @@index([cinemaId, createdAt])
+  @@map("booking_exchanges")
 }
