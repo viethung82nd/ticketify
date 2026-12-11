@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Role, ShiftSlot } from '../enums.js';
+import { Role, RoomStatus, ShiftSlot } from '../enums.js';
 import { AUTH_LIMITS, PHONE_PATTERN } from './auth.js';
 
 /**
@@ -56,6 +56,10 @@ export const CinemaOpsErrorCode = {
   ROLE_NOT_ALLOWED: 'ROLE_NOT_ALLOWED',
   /** UC-M10: a shift outside the week being planned, or for a suspended employee. */
   INVALID_SHIFTS: 'INVALID_SHIFTS',
+  /** UC-M03 (MC-17): the room has scheduled showtimes still to come in that period. */
+  ROOM_HAS_UPCOMING_SHOWTIMES: 'ROOM_HAS_UPCOMING_SHOWTIMES',
+  /** UC-M03 3a: some seats are held or sold in showtimes to come; `details.affected`. */
+  SEATS_HAVE_BOOKINGS: 'SEATS_HAVE_BOOKINGS',
 } as const;
 export type CinemaOpsErrorCode = (typeof CinemaOpsErrorCode)[keyof typeof CinemaOpsErrorCode];
 
@@ -122,3 +126,86 @@ export const weekShiftsSchema = z.object({
   entries: z.array(staffShiftSchema.extend({ fullName: z.string() })),
 });
 export type WeekShifts = z.infer<typeof weekShiftsSchema>;
+
+// ─── UC-M03 room status and long-term seat maintenance ───
+
+export const ROOM_OPS_LIMITS = { reasonMax: 200, seatsMax: 60 } as const;
+
+/** `PATCH …/rooms/:roomId/status`. INACTIVE and MAINTENANCE need a reason. */
+export const updateRoomStatusRequestSchema = z
+  .object({
+    status: z.enum(RoomStatus),
+    reason: z.string().trim().min(1).max(ROOM_OPS_LIMITS.reasonMax).optional(),
+    /** Expected end of the maintenance (informative). */
+    until: z.iso.datetime({ offset: true }).optional(),
+  })
+  .refine((body) => body.status === RoomStatus.ACTIVE || body.reason !== undefined, {
+    error: 'Nhập lý do tạm ngưng',
+    path: ['reason'],
+  });
+export type UpdateRoomStatusRequest = z.infer<typeof updateRoomStatusRequestSchema>;
+
+/**
+ * `POST …/rooms/:roomId/maintenance`: take broken seats out of sale for every showtime to come.
+ * Seats already held or sold stay with their customer; the answer lists them (with the booking
+ * codes) and, unless `acknowledgeBookings`, nothing is changed (409 SEATS_HAVE_BOOKINGS).
+ */
+export const seatMaintenanceRequestSchema = z.object({
+  seatIds: z.array(z.uuid()).min(1).max(ROOM_OPS_LIMITS.seatsMax),
+  reason: z.string().trim().min(1).max(ROOM_OPS_LIMITS.reasonMax),
+  acknowledgeBookings: z.boolean().optional(),
+});
+export type SeatMaintenanceRequest = z.infer<typeof seatMaintenanceRequestSchema>;
+
+/** `POST …/rooms/:roomId/maintenance/restore`: back on sale wherever still free. */
+export const restoreSeatsRequestSchema = z.object({
+  seatIds: z.array(z.uuid()).min(1).max(ROOM_OPS_LIMITS.seatsMax),
+});
+export type RestoreSeatsRequest = z.infer<typeof restoreSeatsRequestSchema>;
+
+/** A seat under maintenance that a booking still holds in a showtime to come. */
+export const affectedBookingSchema = z.object({
+  showtimeId: z.uuid(),
+  startsAt: z.string(),
+  movieTitle: z.string(),
+  seatId: z.uuid(),
+  seatLabel: z.string(),
+  bookingId: z.uuid(),
+  bookingCode: z.string(),
+  /** HELD (payment not finished) or SOLD. */
+  seatStatus: z.string(),
+});
+export type AffectedBooking = z.infer<typeof affectedBookingSchema>;
+
+export const roomMaintenanceSchema = z.object({
+  room: z.object({
+    id: z.uuid(),
+    name: z.string(),
+    status: z.enum(RoomStatus),
+    statusReason: z.string().nullable(),
+    statusUntil: z.string().nullable(),
+  }),
+  seats: z.array(
+    z.object({
+      incidentId: z.uuid(),
+      seatId: z.uuid(),
+      seatLabel: z.string(),
+      reason: z.string(),
+      since: z.string(),
+      openedByName: z.string(),
+    }),
+  ),
+  /** Bookings on maintenance seats to move with UC-M05 (or refund, UC-M04). */
+  affected: z.array(affectedBookingSchema),
+});
+export type RoomMaintenance = z.infer<typeof roomMaintenanceSchema>;
+
+/** One showtime that keeps a room from being closed (UC-M03, MC-17). */
+export const upcomingShowtimeSchema = z.object({
+  id: z.uuid(),
+  startsAt: z.string(),
+  movieTitle: z.string(),
+  soldCount: z.number().int(),
+  heldCount: z.number().int(),
+});
+export type UpcomingShowtime = z.infer<typeof upcomingShowtimeSchema>;

@@ -3,18 +3,27 @@ import { RateLimitService } from '../../common/rate-limit/rate-limit.service';
 import { PasswordHasher } from '../auth/password/password-hasher';
 import { CinemasModule } from '../cinemas/cinemas.module';
 import { PricingModule } from '../pricing/pricing.module';
+import { RealtimeModule } from '../realtime/realtime.module';
 import { EmployeesService } from './employees.service';
 import { ManagerStaffController, MyShiftsController } from './manager-staff.controller';
 import { ManagerApprovalService } from './manager-approval.service';
+import { RoomOpsController } from './room-ops.controller';
+import { RoomOpsService } from './room-ops.service';
 
 /**
  * Cinema operations of UC-M01–M12 (docs/implementation/multi-cinema-architecture.md). Every manager
  * route here sits under `/manager/cinemas/:cinemaId` behind `CinemaAccessGuard`.
  */
 @Module({
-  imports: [CinemasModule, PricingModule],
-  controllers: [ManagerStaffController, MyShiftsController],
-  providers: [ManagerApprovalService, PasswordHasher, RateLimitService, EmployeesService],
+  imports: [CinemasModule, PricingModule, RealtimeModule],
+  controllers: [ManagerStaffController, MyShiftsController, RoomOpsController],
+  providers: [
+    ManagerApprovalService,
+    PasswordHasher,
+    RateLimitService,
+    EmployeesService,
+    RoomOpsService,
+  ],
   exports: [ManagerApprovalService],
 })
 export class CinemaOpsModule {}
