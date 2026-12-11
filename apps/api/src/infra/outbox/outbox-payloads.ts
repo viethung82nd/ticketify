@@ -61,6 +61,28 @@ export const bookingNeedsReviewPayloadSchema = z.object({
 });
 export type BookingNeedsReviewPayload = z.infer<typeof bookingNeedsReviewPayloadSchema>;
 
+/** What happened to the booking; the notification text follows it. */
+export const BookingChange = {
+  ROOM_CHANGED: 'ROOM_CHANGED',
+  REFUNDED: 'REFUNDED',
+  EXCHANGED: 'EXCHANGED',
+} as const;
+export type BookingChange = (typeof BookingChange)[keyof typeof BookingChange];
+
+export const bookingChangedPayloadSchema = z.object({
+  bookingId: uuid,
+  bookingCode: z.string().min(1),
+  userId: uuid,
+  showtimeId: uuid,
+  change: z.enum(Object.values(BookingChange)),
+  /** ROOM_CHANGED: the room's name before. EXCHANGED: the new booking's code. */
+  previous: z.string().optional(),
+  /** REFUNDED: amount refunded and how. */
+  amount: z.number().int().optional(),
+  method: z.string().optional(),
+});
+export type BookingChangedPayload = z.infer<typeof bookingChangedPayloadSchema>;
+
 export const paymentRefundRequiredPayloadSchema = z.object({
   paymentId: uuid,
   txnRef: z.string().min(1),

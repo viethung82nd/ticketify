@@ -2,9 +2,9 @@
 
 ## NEXT ACTION
 
-- Unfinished task: Phase B backend, UC-M02 (cinema price rules by the manager).
-- Last completed test: `node … jest --config jest.integration.config.js --maxWorkers=3 test/integration/{staff,schema,cinema-ops,booking}` → 16 suites, 277/277 passed (12/12/2026); UC-M01 15/15, UC-M03 9/9.
-- Next command / file: inspect `apps/api/src/modules/pricing/price-rules.service.ts` and the admin price-rule routes; add manager-scoped routes.
+- Unfinished task: Phase C backend, UC-M04 (refund approval) — then M05, M06, M09.
+- Last completed test: `pnpm test:integration -- test/integration/cinema-ops/uc-m02` → 7/7 (12/12/2026); unit 1260/1260.
+- Next command / file: new `modules/cinema-ops/refunds.service.ts`, migration for `refund_requests`, BookingStatus REFUNDED/EXCHANGED (MC-8).
 - Web screens (all UCs) are done in one pass after the backend (decision MC-32).
 
 ## Session log
@@ -18,7 +18,7 @@
 |---|---|---|
 | Phase A foundation | IMPLEMENTED (API) | web: manager PIN form pending |
 | UC-M01 | IMPLEMENTED (API) | 15/15 integration; web pending |
-| UC-M02 | NOT_STARTED | |
+| UC-M02 | IMPLEMENTED (API) | 7/7 integration; web pending |
 | UC-M03 | IMPLEMENTED (API) | 9/9 integration; web pending |
 | UC-M04 | NOT_STARTED | |
 | UC-M05 | NOT_STARTED | |
@@ -63,3 +63,11 @@
 - Tests: `test/integration/cinema-ops/uc-m03-rooms.int-spec.ts` (9): closing with a showtime → 409 list, then closes, refuses new showtimes, reopens, 2 audit rows; showtime after `until` doesn't block; reason required; seat locked in existing + later showtimes and shown UNAVAILABLE; 3a warning with booking code, nothing changed; acknowledged: SOLD kept, others BLOCKED, release re-blocked by the trigger; restore reopens except where a showtime incident remains; other room's seat 400, other cinema 404, POS 403; room list carries status.
 - Result: 9/9.
 - Remaining: web room status + seat map maintenance screen.
+
+### UC-M02 — IMPLEMENTED (API)
+
+- Features: `GET …/showtimes/occupancy?date=` (rate, high demand > 80 %, additional-showtime proposal, MC-35); `POST …/showtimes/:id/reassign {roomId}` (MC-33): same cinema / format, ACTIVE, free (exclusion constraint → 409 with suggestion), no booking → seats re-created, bookings → mapped by label keeping tickets and prices, incompatible → 409 ROOM_INCOMPATIBLE with labels, all in one transaction; customers notified through outbox `booking.changed` (MC-34); audited with the mapping.
+- Files: `modules/showtimes/{showtimes.service,dto/showtime.dto}.ts`, `modules/cinemas/manager-cinemas.controller.ts`, `infra/outbox/{outbox-events,outbox-payloads}.ts`, `infra/queue/delivery-queue.ts`, `modules/delivery/{delivery.processor,delivery-text}.ts`, shared `schemas/showtime.ts`, `schemas/notification.ts`.
+- Tests: `uc-m02-reassign.int-spec.ts` (7): occupancy + proposal; no booking → re-created 18 seats; with bookings → same ticket codes, same labels in new room, SOLD, outbox payload valid, audit; missing label → 409 unchanged; other format → 409; busy target → 409 overlap, other cinema 404 both ways; maintenance room 422, started 409. Unit `booking-changed-text.spec.ts` (3).
+- Result: 7/7; unit 1260/1260; delivery notifications/outbox 18/18.
+- Remaining: web occupancy board + reassign dialog; email for room change (MC-34).

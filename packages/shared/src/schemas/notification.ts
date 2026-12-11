@@ -15,6 +15,8 @@ export const NotificationType = {
   BOOKING_NEEDS_REVIEW: 'BOOKING_NEEDS_REVIEW',
   /** One booking was paid twice: the second payment must be refunded by hand. Admins only. */
   PAYMENT_REFUND_REQUIRED: 'PAYMENT_REFUND_REQUIRED',
+  /** A cinema changed a paid booking: room moved (UC-M02), refunded (UC-M04), exchanged (UC-M05). */
+  BOOKING_CHANGED: 'BOOKING_CHANGED',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
 

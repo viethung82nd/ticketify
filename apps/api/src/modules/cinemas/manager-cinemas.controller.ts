@@ -29,7 +29,9 @@ import {
   type AdminShowtime,
   type CinemaReport,
   type CreatedShowtime,
+  type OccupancyItem,
   type Page,
+  type ReassignShowtimeResult,
   Role,
   type ScheduleCopyResult,
   type ShowtimePreview,
@@ -46,6 +48,7 @@ import {
   CopyScheduleDto,
   CreateShowtimeDto,
   PreviewShowtimeQueryDto,
+  ReassignShowtimeDto,
   UpdateShowtimeDto,
 } from '../showtimes/dto/showtime.dto';
 import { ShowtimesService } from '../showtimes/showtimes.service';
@@ -167,6 +170,32 @@ export class ManagerCinemaController {
     @Query() query: AdminShowtimesQueryDto,
   ): Promise<AdminShowtime[]> {
     return this.showtimes.listByDate(query.date, cinemaId);
+  }
+
+  /** UC-M02: occupancy of the day's showtimes, with an additional-showtime proposal when > 80 %. */
+  @Get('showtimes/occupancy')
+  occupancy(
+    @Param('cinemaId') cinemaId: string,
+    @Query() query: AdminShowtimesQueryDto,
+  ): Promise<OccupancyItem[]> {
+    return this.showtimes.occupancy(cinemaId, query.date);
+  }
+
+  /** UC-M02: move a showtime to another room of the cinema (booked seats mapped by label). */
+  @Post('showtimes/:showtimeId/reassign')
+  @HttpCode(HttpStatus.OK)
+  @ApiConflictResponse({
+    description:
+      'ROOM_INCOMPATIBLE (format, missing label or seat type), SHOWTIME_OVERLAP, SHOWTIME_STARTED',
+  })
+  @ApiUnprocessableEntityResponse({ description: 'ROOM_NOT_ACTIVE, ROOM_INCOMPATIBLE (same room)' })
+  reassign(
+    @CurrentUser() actor: AuthUser,
+    @Param('cinemaId') cinemaId: string,
+    @Param('showtimeId', uuid) showtimeId: string,
+    @Body() dto: ReassignShowtimeDto,
+  ): Promise<ReassignShowtimeResult> {
+    return this.showtimes.reassign(showtimeId, cinemaId, dto.roomId, actor.id);
   }
 
   @Get('showtimes/preview')

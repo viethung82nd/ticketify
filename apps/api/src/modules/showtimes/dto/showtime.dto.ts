@@ -60,6 +60,13 @@ export class UpdateShowtimeDto {
   audio?: ShowtimeAudio;
 }
 
+/** Mirrors `reassignShowtimeRequestSchema` (UC-M02). */
+export class ReassignShowtimeDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  roomId: string;
+}
+
 /** Mirrors `copyScheduleRequestSchema` (UC-M01 3a). */
 export class CopyScheduleDto {
   @ApiProperty({ example: '2026-12-02' })

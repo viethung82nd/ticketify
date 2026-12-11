@@ -63,3 +63,11 @@ Tests:       6 failed, 6 skipped, 910 passed, 922 total
 After UC-M03: `--maxWorkers=3 test/integration/{staff,schema,cinema-ops,booking}` →
 16 suites, 277/277 passed (includes the ERD check of the new columns).
 Unit: `pnpm test:unit` → 77 suites, 1257/1257 passed. `tsc --noEmit` clean, eslint clean.
+
+## UC-M02 (12/12/2026)
+
+```
+pnpm --filter @ticketify/api test:integration -- test/integration/cinema-ops/uc-m02         Tests: 7 passed, 7 total
+pnpm --filter @ticketify/api test:unit                                                      Tests: 1260 passed, 1260 total
+pnpm --filter @ticketify/api test:integration -- test/integration/delivery/notifications test/integration/delivery/outbox   Tests: 18 passed, 18 total
+```

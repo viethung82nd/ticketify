@@ -266,6 +266,8 @@ export const ShowtimeErrorCode = {
   OUTSIDE_RELEASE_WINDOW: 'OUTSIDE_RELEASE_WINDOW',
   /** 409 (UC-M01 3a): copying the schedule would break a rule; `details.problems`. */
   SCHEDULE_COPY_CONFLICTS: 'SCHEDULE_COPY_CONFLICTS',
+  /** UC-M02 5b: the target room lacks a booked seat label, has another type there, or another format. */
+  ROOM_INCOMPATIBLE: 'ROOM_INCOMPATIBLE',
 } as const;
 export type ShowtimeErrorCode = (typeof ShowtimeErrorCode)[keyof typeof ShowtimeErrorCode];
 
@@ -291,3 +293,30 @@ export const scheduleCopyResultSchema = z.object({
   problems: z.array(scheduleCopyProblemSchema),
 });
 export type ScheduleCopyResult = z.infer<typeof scheduleCopyResultSchema>;
+
+// ─── UC-M02 occupancy, additional showtimes, room reassignment ───
+
+/** Occupancy above which a showtime is high demand (UC-M02: > 80 %). */
+export const HIGH_DEMAND_OCCUPANCY = 0.8;
+
+export const occupancyItemSchema = adminShowtimeSchema.extend({
+  /** soldCount / seatCount, 0–1. */
+  occupancyRate: z.number(),
+  /** Over HIGH_DEMAND_OCCUPANCY and not started. */
+  highDemand: z.boolean(),
+  /** For a high-demand showtime: the nearest free start for the same movie in an ACTIVE room. */
+  additional: z.object({ roomId: z.uuid(), roomName: z.string(), startsAt: z.string() }).nullable(),
+});
+export type OccupancyItem = z.infer<typeof occupancyItemSchema>;
+
+export const reassignShowtimeRequestSchema = z.object({ roomId: z.uuid() });
+export type ReassignShowtimeRequest = z.infer<typeof reassignShowtimeRequestSchema>;
+
+export const reassignShowtimeResultSchema = z.object({
+  showtime: adminShowtimeSchema,
+  /** Seats that kept a booking and were mapped to the same label in the new room. */
+  remappedSeats: z.number().int(),
+  /** Customers told about the change (in-app). */
+  notifiedBookings: z.number().int(),
+});
+export type ReassignShowtimeResult = z.infer<typeof reassignShowtimeResultSchema>;

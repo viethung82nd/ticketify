@@ -7,6 +7,7 @@ import { type MailAttachment, Mailer } from '../../infra/mailer/mailer';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { OutboxEventType } from '../../infra/outbox/outbox-events';
 import {
+  bookingChangedPayloadSchema,
   bookingConfirmedPayloadSchema,
   bookingNeedsReviewPayloadSchema,
   paymentRefundRequiredPayloadSchema,
@@ -27,6 +28,7 @@ import { ticketToken } from '../tickets/ticket-token';
 import { BookingDelivery, BookingGoneError, type DeliveryBooking } from './booking-delivery';
 import { confirmedEmail, needsReviewEmail } from './email-templates';
 import {
+  bookingChangedText,
   confirmedText,
   needsReviewAdminText,
   needsReviewUserText,
@@ -142,6 +144,13 @@ export class DeliveryProcessor implements OnApplicationBootstrap {
           await this.notifications.adminIds(),
           refundRequiredAdminText(payload),
         );
+        return;
+      }
+      case OutboxEventType.BOOKING_CHANGED: {
+        const payload = this.parse(bookingChangedPayloadSchema, data);
+        const booking = await this.booking(payload.bookingId, data);
+        if (!booking) return;
+        await this.push(data, [payload.userId], bookingChangedText(booking, payload, timeZone));
         return;
       }
       default:

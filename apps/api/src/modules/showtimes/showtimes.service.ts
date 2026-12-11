@@ -6,8 +6,11 @@ import {
   type CopyScheduleRequest,
   type CreatedShowtime,
   type DayType,
+  HIGH_DEMAND_OCCUPANCY,
   type LockedSeat,
   MovieStatus,
+  type OccupancyItem,
+  type ReassignShowtimeResult,
   RoomErrorCode,
   type RoomFormat,
   RoomStatus,
@@ -30,6 +33,8 @@ import { AppConfig } from '../../config/app-config.service';
 import { Prisma } from '../../generated/prisma/client';
 import { AuditAction, AuditEntity, writeAuditLog } from '../../infra/audit/audit-log';
 import { ClockService } from '../../infra/clock/clock.service';
+import { OutboxEventType, writeOutboxEvent } from '../../infra/outbox/outbox-events';
+import { BookingChange } from '../../infra/outbox/outbox-payloads';
 import { isConstraintViolation, SQLSTATE } from '../../infra/prisma/prisma-errors';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { PriceRulesService, type ShowtimePriceContext } from '../pricing/price-rules.service';
@@ -663,6 +668,282 @@ export class ShowtimesService {
       }
     });
     return this.getAdmin(id, cinemaId);
+  }
+
+  // ─── UC-M02 ───
+
+  /**
+   * The day's showtimes of the cinema with their occupancy (sold / seats). A high-demand one
+   * (> 80 %, not started) carries the nearest free start for an additional showtime of the movie
+   * in any ACTIVE room of the cinema, for the create form to prefill (advisory, not reserved).
+   */
+  async occupancy(cinemaId: string, date?: string): Promise<OccupancyItem[]> {
+    const now = this.clock.now();
+    const items = await this.listByDate(date, cinemaId);
+    const rooms = await this.prisma.room.findMany({
+      where: { cinemaId, status: RoomStatus.ACTIVE },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+    const result: OccupancyItem[] = [];
+    for (const item of items) {
+      const occupancyRate = item.seatCount === 0 ? 0 : item.soldCount / item.seatCount;
+      const highDemand =
+        item.status === ShowtimeStatus.SCHEDULED &&
+        occupancyRate > HIGH_DEMAND_OCCUPANCY &&
+        new Date(item.startsAt).getTime() > now.getTime();
+      let additional: OccupancyItem['additional'] = null;
+      if (highDemand) {
+        const startsAt = new Date(item.startsAt);
+        const endsAt = new Date(item.endsAt);
+        for (const room of rooms) {
+          const at = await this.suggestStart(this.prisma, room.id, startsAt, endsAt);
+          if (
+            at &&
+            (!additional ||
+              Math.abs(at.getTime() - startsAt.getTime()) <
+                Math.abs(new Date(additional.startsAt).getTime() - startsAt.getTime()))
+          ) {
+            additional = { roomId: room.id, roomName: room.name, startsAt: at.toISOString() };
+          }
+        }
+      }
+      result.push({ ...item, occupancyRate, highDemand, additional });
+    }
+    return result;
+  }
+
+  /**
+   * UC-M02: moves a showtime that has not started to another room of the same cinema, same format
+   * (MC-18, MC-33), free over the showtime's range (exclusion constraint).
+   *
+   * Every seat row that a booking ever referenced (and every HELD/SOLD seat) is mapped to the seat
+   * with the same label in the new room: `showtime_seats.seat_id` is updated and the foreign keys
+   * of `booking_seats` / `tickets` follow (ON UPDATE CASCADE), so tickets, prices paid and QR
+   * codes stay as they are. A HELD/SOLD seat needs the same seat type at the target, else 409
+   * ROOM_INCOMPATIBLE and nothing changes. The other rows are dropped and the new room's remaining
+   * seats added at today's prices; without any booking that is a plain re-creation (5a/5b).
+   * Customers of online bookings are notified through the outbox; the mapping is audited.
+   *
+   * Locks: both rooms FOR NO KEY UPDATE in id order, then the showtime, then its seats.
+   */
+  async reassign(
+    id: string,
+    cinemaId: string,
+    roomId: string,
+    actorId: string,
+  ): Promise<ReassignShowtimeResult> {
+    const now = this.clock.now();
+    const current = await this.prisma.showtime.findFirst({
+      where: { id, room: { cinemaId } },
+      select: { roomId: true, startsAt: true, endsAt: true },
+    });
+    if (!current) throw showtimeNotFound();
+    if (current.roomId === roomId) {
+      throw apiException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        ShowtimeErrorCode.ROOM_INCOMPATIBLE,
+        'The showtime is already in this room',
+        { field: 'roomId' },
+      );
+    }
+    let outcome: { remapped: number; notified: number };
+    try {
+      outcome = await this.prisma.$transaction(async (tx) => {
+        const rooms = await this.lockRooms(tx, [current.roomId, roomId].sort(), cinemaId);
+        const from = rooms.find((room) => room.id === current.roomId);
+        const to = rooms.find((room) => room.id === roomId);
+        if (!to) throw roomNotFound();
+        const showtime = await this.lockShowtime(tx, id, cinemaId);
+        // Moved by someone else between the read and the locks: the caller retries.
+        if (!from || showtime.room_id !== from.id) {
+          throw apiException(
+            HttpStatus.CONFLICT,
+            ShowtimeErrorCode.SHOWTIME_OVERLAP,
+            'The showtime changed meanwhile, reload and retry',
+          );
+        }
+        if (showtime.status === ShowtimeStatus.CANCELLED) throw showtimeNotFound();
+        if (showtime.starts_at.getTime() <= now.getTime()) throw started();
+        if (to.status !== RoomStatus.ACTIVE) throw roomNotActive(to.status);
+        if (to.format !== from.format) {
+          throw apiException(
+            HttpStatus.CONFLICT,
+            ShowtimeErrorCode.ROOM_INCOMPATIBLE,
+            'The target room has another projection format',
+            { from: from.format, to: to.format },
+          );
+        }
+
+        const rows = await tx.$queryRaw<
+          {
+            seat_id: string;
+            row: string;
+            number: number;
+            status: string;
+            seat_type: SeatType | null;
+            referenced: boolean;
+          }[]
+        >`
+          SELECT ss.seat_id, s.row, s.number, ss.status::text AS status, ss.seat_type::text AS seat_type,
+                 (EXISTS (SELECT 1 FROM booking_seats bs
+                          WHERE bs.showtime_id = ss.showtime_id AND bs.seat_id = ss.seat_id)
+                  OR EXISTS (SELECT 1 FROM tickets t
+                             WHERE t.showtime_id = ss.showtime_id AND t.seat_id = ss.seat_id)) AS referenced
+          FROM showtime_seats ss JOIN seats s ON s.id = ss.seat_id
+          WHERE ss.showtime_id = ${id}::uuid
+          ORDER BY ss.seat_id
+          FOR UPDATE OF ss`;
+        const targets = await tx.seat.findMany({
+          where: { roomId, isActive: true },
+          select: { id: true, row: true, number: true, type: true, coupleGroup: true },
+        });
+        const byLabel = new Map(targets.map((seat) => [seatLabel(seat), seat]));
+        const kept = rows.filter(
+          (row) => row.referenced || row.status === 'HELD' || row.status === 'SOLD',
+        );
+        const incompatible = kept.filter((row) => {
+          const target = byLabel.get(seatLabel(row));
+          if (!target) return true;
+          const live = row.status === 'HELD' || row.status === 'SOLD';
+          return live && row.seat_type !== null && target.type !== row.seat_type;
+        });
+        if (incompatible.length > 0) {
+          throw apiException(
+            HttpStatus.CONFLICT,
+            ShowtimeErrorCode.ROOM_INCOMPATIBLE,
+            'The target room cannot take every booked seat (missing label or other seat type)',
+            { seatLabels: incompatible.map((row) => seatLabel(row)) },
+          );
+        }
+
+        // The constraint checks the target room over the same range.
+        await tx.showtime.update({ where: { id }, data: { roomId } });
+        // Incidents for this showtime named seats of the old room.
+        await tx.seatIncident.updateMany({
+          where: { showtimeId: id, resolvedAt: null },
+          data: { resolvedAt: now, resolvedById: actorId },
+        });
+        const keptIds = kept.map((row) => row.seat_id);
+        await tx.showtimeSeat.deleteMany({
+          where: { showtimeId: id, seatId: { notIn: keptIds } },
+        });
+        const dayType = await this.pricing.dayType(showtime.starts_at, tx);
+        const movie = await this.readMovie(tx, showtime.movie_id, true);
+        const priceOf = await this.pricesFor(
+          tx,
+          [...new Set(targets.map((seat) => seat.type))],
+          this.priceContext(showtime.starts_at, to, dayType),
+          movie.ticket_surcharge,
+          showtime.is_special,
+        );
+        const mapping: Record<string, string> = {};
+        for (const row of kept) {
+          const target = byLabel.get(seatLabel(row))!;
+          const live = row.status === 'HELD' || row.status === 'SOLD';
+          mapping[row.seat_id] = target.id;
+          await tx.showtimeSeat.update({
+            where: { showtimeId_seatId: { showtimeId: id, seatId: row.seat_id } },
+            // A booked seat keeps the price its customer paid; a free one takes today's price.
+            data: {
+              seatId: target.id,
+              seatType: target.type,
+              coupleGroup: target.coupleGroup,
+              ...(live ? {} : priceOf(target.type)),
+            },
+          });
+        }
+        const mapped = new Set(Object.values(mapping));
+        const broken = new Set(
+          (
+            await tx.seatIncident.findMany({
+              where: { roomId, showtimeId: null, resolvedAt: null },
+              select: { seatId: true },
+            })
+          ).map((incident) => incident.seatId),
+        );
+        await tx.showtimeSeat.createMany({
+          data: targets
+            .filter((seat) => !mapped.has(seat.id))
+            .map((seat) => ({
+              showtimeId: id,
+              seatId: seat.id,
+              ...(broken.has(seat.id) ? { status: ShowtimeSeatStatus.BLOCKED } : {}),
+              ...priceOf(seat.type),
+              seatType: seat.type,
+              coupleGroup: seat.coupleGroup,
+            })),
+        });
+        // A kept free seat under maintenance in the new room goes out of sale too.
+        if (broken.size > 0) {
+          await tx.showtimeSeat.updateMany({
+            where: {
+              showtimeId: id,
+              seatId: { in: [...broken] },
+              status: ShowtimeSeatStatus.AVAILABLE,
+            },
+            data: { status: ShowtimeSeatStatus.BLOCKED },
+          });
+        }
+
+        const toNotify = await tx.booking.findMany({
+          where: {
+            showtimeId: id,
+            channel: { not: 'POS' },
+            status: {
+              in: [BookingStatus.PENDING, BookingStatus.CONFIRMED, BookingStatus.NEEDS_REVIEW],
+            },
+          },
+          select: { id: true, code: true, userId: true },
+        });
+        for (const booking of toNotify) {
+          await writeOutboxEvent(
+            tx,
+            {
+              type: OutboxEventType.BOOKING_CHANGED,
+              aggregateId: booking.id,
+              payload: {
+                bookingId: booking.id,
+                bookingCode: booking.code,
+                userId: booking.userId,
+                showtimeId: id,
+                change: BookingChange.ROOM_CHANGED,
+                previous: from.name,
+              },
+            },
+            now,
+          );
+        }
+        await writeAuditLog(
+          tx,
+          {
+            action: AuditAction.SHOWTIME_REASSIGNED,
+            entityType: AuditEntity.SHOWTIME,
+            entityId: id,
+            actorId,
+            cinemaId,
+            note: `room ${from.name} → ${to.name}`,
+            before: { roomId: from.id },
+            after: { roomId: to.id, seatMapping: mapping },
+          },
+          now,
+        );
+        return { remapped: kept.length, notified: toNotify.length };
+      }, SHOWTIME_TX);
+    } catch (error) {
+      if (isConstraintViolation(error, NO_OVERLAP)) {
+        throw overlap(
+          await this.conflictsOf(this.prisma, roomId, current.startsAt, current.endsAt),
+          await this.suggestStart(this.prisma, roomId, current.startsAt, current.endsAt),
+        );
+      }
+      throw error;
+    }
+    return {
+      showtime: await this.getAdmin(id, cinemaId),
+      remappedSeats: outcome.remapped,
+      notifiedBookings: outcome.notified,
+    };
   }
 
   // ─── Helpers ───
