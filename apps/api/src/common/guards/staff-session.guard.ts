@@ -15,6 +15,8 @@ import { apiException } from '../errors/api-error';
  * - gone, or its role is no longer the token's → `403 FORBIDDEN` (sign in again).
  * Customer routes (no `@Roles`, or role USER) are not slowed down.
  */
+const SESSION_TX = { maxWait: 2_000, timeout: 5_000 } as const;
+
 @Injectable()
 export class StaffSessionGuard implements CanActivate {
   constructor(
@@ -32,10 +34,13 @@ export class StaffSessionGuard implements CanActivate {
     const { user } = context.switchToHttp().getRequest<AuthenticatedRequest>();
     if (!user || user.role === Role.USER) return true;
 
-    const account = await this.prisma.user.findUnique({
-      where: { id: user.id },
-      select: { role: true, lockedAt: true },
-    });
+    // In a transaction only for its maxWait: with the pool saturated, the request answers
+    // 503 DATABASE_BUSY within 2 s like the handlers do, instead of queueing for a connection.
+    const account = await this.prisma.$transaction(
+      (tx) =>
+        tx.user.findUnique({ where: { id: user.id }, select: { role: true, lockedAt: true } }),
+      SESSION_TX,
+    );
     if (account?.lockedAt) {
       throw apiException(HttpStatus.UNAUTHORIZED, AuthErrorCode.ACCOUNT_LOCKED, 'Account locked');
     }

@@ -182,3 +182,18 @@ Tests:       4 failed, 6 skipped, 965 passed, 975 total
 The only failing suite is `delivery/emails.int-spec.ts` (4 tests): SMTP timeout on this machine,
 same as the baseline before any change (see above). Every cinema-ops, payment, staff, booking,
 schema and security suite passed.
+
+## CI on draft PR #106, first run, and fix (12/12/2026)
+
+All jobs passed except `lint · typecheck · test · build`: one test failed,
+`booking/showtime-pool-pressure.int-spec.ts` › "pool exhausted longer than maxWait". It expected
+`{201: 1, 409: 1, 503: 8}` and got `{201: 1, 409: 8, 503: 1}`. Cause: the Phase A `StaffSessionGuard` reads
+the account with a plain query. A plain query waits up to 5 s (`connectionTimeoutMillis`) for a pool
+connection, instead of the transactions' 2 s `maxWait`. Fix: run the lookup in a transaction with that
+maxWait (MC-57).
+
+```
+pnpm test:integration -- test/integration/booking/showtime-pool-pressure test/integration/cinema-ops/foundation   Tests: 14 passed
+pnpm test:unit                                                                                                  Tests: 1268 passed
+jest integration, all suites   Test Suites: 1 failed, 2 skipped, 59 passed   Tests: 4 failed, 6 skipped, 965 passed (emails SMTP only)
+```
