@@ -10,7 +10,7 @@ Decisions: `multi-cinema-architecture.md` §3.
 **Not fully complete under MASTER_PROMPT §8.** All twelve use cases have a tested API and a web screen.
 Two pieces are blocked by design or by missing credentials (gateway refunds, ZaloPay). Real gateway
 sandbox queries are not verified. Most web screens are checked only by typecheck, lint and build: no
-web test covers them and nobody has opened them in a browser. CI has not run yet (it runs on pull requests only).
+web test covers them and nobody has opened them in a browser. CI passed on draft PR #106 (§9).
 
 | | |
 |---|---|
@@ -123,12 +123,21 @@ No existing page was moved or restyled. The new blocks sit after the existing co
   - The 4 failures are all `delivery/emails.int-spec.ts`. Local SMTP times out, the same as before any change.
   - Every cinema-ops, payment, staff, booking, schema and security suite passed.
 - Web: 130/130 (vitest); typecheck, lint and build clean.
-- E2E (Playwright): not run locally; left to CI.
+- E2E (Playwright): not run locally; passed in CI (§9).
+- CI: all 6 jobs green on 4464842.
 
 ## 9. CI
 
-CI runs on pull requests only (`ci.yml`). A draft PR was opened for it; see §12. Its result was not
-known when this report was written.
+Draft PR #106, commit 4464842. All 6 jobs passed:
+- lint · typecheck · test · build: API unit + integration with the coverage gate, including the email suite, which needs a working SMTP server that CI provides;
+- commitlint;
+- E2E (Playwright) "booking flow in a browser";
+- booking scenarios A, B and C;
+- scenario D "delivery under a crash, SMTP and storage outages";
+- worker shutdown on SIGTERM.
+
+The first CI run had failed `showtime-pool-pressure.int-spec.ts` (503 vs 409 under pool saturation),
+caused by the Phase A session guard. It was fixed in 4464842 (MC-57), see the test report.
 
 ## 10. Known limitations
 
@@ -149,7 +158,7 @@ known when this report was written.
 ## 12. Git
 
 - Branch `feature/multi-cinema` (not merged into main; no force push).
-- Commits: 5103f45, 1af6d62, 0c800e4, 73d82b3, fdb8812, 2d0e502, d6cdd4c, eb92533, 904aebe, ec5a804, ae2c5a9, 9a00287, 66c1f74, 0a17700, 666ad5c, then the docs commit.
+- Commits: 5103f45, 1af6d62, 0c800e4, 73d82b3, fdb8812, 2d0e502, d6cdd4c, eb92533, 904aebe, ec5a804, ae2c5a9, 9a00287, 66c1f74, 0a17700, 666ad5c, 1a68024, b6ab6f9 (docs), 4464842 (session guard fix, MC-57).
 - PR (draft, not merged): https://github.com/viethung82nd/ticketify/pull/106
 
 ## 13. Decisions to review
@@ -169,4 +178,5 @@ All decisions are in `multi-cinema-architecture.md` §3. These ones change busin
 - **MC-26:** managers create employee accounts with an initial password.
 - **MC-17 / MC-31:** a room cannot be closed while showtimes are still to come in that period.
 - **MC-52:** hiding feedback is immediate and reversible. Feedback is never deleted.
+- **MC-57:** the session check now fails fast with 503 when the pool is saturated.
 - **MC-53 to MC-56:** where the new screens and the new blocks on existing pages were placed.

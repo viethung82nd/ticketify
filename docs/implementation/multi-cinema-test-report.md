@@ -197,3 +197,5 @@ pnpm test:integration -- test/integration/booking/showtime-pool-pressure test/in
 pnpm test:unit                                                                                                  Tests: 1268 passed
 jest integration, all suites   Test Suites: 1 failed, 2 skipped, 59 passed   Tests: 4 failed, 6 skipped, 965 passed (emails SMTP only)
 ```
+
+CI rerun on 4464842: all 6 jobs passed (lint · typecheck · test · build, commitlint, E2E booking flow, scenarios A–C, scenario D delivery, worker shutdown).
