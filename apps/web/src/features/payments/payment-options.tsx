@@ -123,7 +123,7 @@ export function PaymentOptions({
               }}
               disabled={busy}
               aria-busy={loading}
-              className="h-12 w-full rounded-xl text-base font-semibold"
+              className="h-12 w-full text-base"
               data-testid={gateway.testId}
             >
               {loading ? <Loader2 className="animate-spin" aria-hidden /> : gateway.icon}
@@ -146,7 +146,7 @@ export function PaymentOptions({
           }}
           disabled={busy}
           aria-busy={sepayLoading}
-          className="h-12 w-full rounded-xl text-base font-semibold sm:col-span-2"
+          className="h-12 w-full text-base sm:col-span-2"
           data-testid="pay-sepay"
         >
           {sepayLoading ? (

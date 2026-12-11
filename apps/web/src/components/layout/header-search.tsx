@@ -40,7 +40,7 @@ export function HeaderSearch({
       role="search"
       onSubmit={handleSubmit}
       className={cn(
-        'flex h-11 items-center gap-2 rounded-full pr-1.5 pl-4 transition-shadow focus-within:ring-2 focus-within:ring-ring/40',
+        'flex h-11 items-center gap-2 rounded-lg pr-1.5 pl-4 transition-shadow focus-within:ring-2 focus-within:ring-ring/40',
         className,
       )}
     >
@@ -58,7 +58,7 @@ export function HeaderSearch({
       />
       <button
         type="submit"
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-brand-foreground transition-[background-color,transform] hover:bg-brand/90 active:scale-95"
+        className="flex size-8 shrink-0 items-center justify-center rounded-md bg-brand text-brand-foreground transition-[background-color,transform] hover:bg-brand/90 active:scale-95"
       >
         <ArrowRight className="size-4" aria-hidden />
         <span className="sr-only">Tìm</span>

@@ -25,11 +25,11 @@ const ITEM = 'basis-1/2 sm:basis-1/3 lg:basis-1/4';
 
 /** Round arrows beside the posters (not over them), at the height of the poster's middle. */
 const ARROW =
-  'inset-y-auto top-[36%] my-0 hidden size-11 -translate-y-1/2 border-0 bg-surface-raised text-cream shadow-card hover:bg-surface-raised hover:text-brand disabled:opacity-40 sm:inline-flex';
+  'inset-y-auto top-[36%] my-0 hidden size-11 rounded-lg -translate-y-1/2 border-0 bg-surface-raised text-cream shadow-card hover:bg-surface-raised hover:text-brand disabled:opacity-40 sm:inline-flex';
 
 /** The indigo button under each poster ("Đặt vé", "Xem thêm"). */
 const CARD_BUTTON =
-  'mt-auto flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand text-sm font-semibold text-brand-foreground transition-[background-color,transform] outline-none hover:bg-brand/90 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.98]';
+  'mt-auto flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-brand text-sm font-medium text-brand-foreground transition-[background-color,transform] outline-none hover:bg-brand/90 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.98]';
 
 /** A film in the showcase: the poster, the title with its age rating, then `action`. */
 function ShowcaseCard({ movie, action }: { movie: Movie; action: ReactNode }) {
@@ -43,14 +43,10 @@ function ShowcaseCard({ movie, action }: { movie: Movie; action: ReactNode }) {
         aria-hidden
         className="group relative block overflow-hidden rounded-3xl shadow-card ring-4 ring-white/70"
       >
-        <MoviePoster
-          title={movie.title}
-          posterUrl={movie.posterUrl}
-          className="rounded-none transition-transform duration-300 ease-(--ease-out) group-hover:scale-[1.03]"
-        />
+        <MoviePoster title={movie.title} posterUrl={movie.posterUrl} className="rounded-none" />
         <AgeBadge rating={movie.ageRating} className="absolute top-3 left-3" />
       </Link>
-      <h3 className="my-4 line-clamp-2 text-center text-lg leading-snug font-semibold text-cream">
+      <h3 className="my-4 line-clamp-2 text-center text-lg leading-snug font-medium text-cream">
         <Link
           to={page}
           className="rounded-sm outline-none hover:text-brand focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -85,7 +81,7 @@ function PageDots({ api }: { api: CarouselApi }) {
             <span
               aria-hidden
               className={cn(
-                'block h-2.5 rounded-full transition-[width,background-color] duration-200 ease-(--ease-out)',
+                'block h-2.5 rounded-full transition-colors duration-200 ease-(--ease-out)',
                 active ? 'w-7 bg-brand' : 'w-2.5 bg-line/20 group-hover:bg-line/40',
               )}
             />
@@ -132,7 +128,7 @@ function StatusShowcase({
           <div key={i} className={`min-w-0 shrink-0 ${ITEM}`}>
             <div className="aspect-[2/3] animate-pulse rounded-3xl bg-line/5" />
             <div className="mx-auto mt-4 h-5 w-3/4 animate-pulse rounded bg-line/10" />
-            <div className="mt-4 h-12 animate-pulse rounded-full bg-line/5" />
+            <div className="mt-4 h-12 animate-pulse rounded-lg bg-line/5" />
           </div>
         ))}
       </div>
@@ -175,7 +171,7 @@ function StatusShowcase({
         <div className="mt-10 flex justify-center">
           <Link
             to={`/movies?status=${status}`}
-            className="inline-flex h-12 items-center gap-2 rounded-full border-2 border-brand px-8 text-sm font-semibold text-brand transition-colors outline-none hover:bg-brand hover:text-brand-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="inline-flex h-12 items-center gap-2 rounded-lg border border-brand px-8 text-sm font-medium text-brand transition-colors outline-none hover:bg-brand hover:text-brand-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             Xem tất cả<span className="sr-only"> {name}</span>
             <ArrowRight className="size-4" aria-hidden />
@@ -194,7 +190,7 @@ export function NowShowing() {
       status={MovieStatus.NOW_SHOWING}
       title="Đang chiếu"
       description="Chọn phim để xem lịch chiếu và đặt vé"
-      empty="Hiện chưa có phim đang chiếu. Hãy quay lại sau nhé."
+      empty="Hiện chưa có phim đang chiếu"
       action={(movie) => (
         <Link
           to={`/movies/${movie.slug}`}
@@ -217,7 +213,7 @@ export function ComingSoon() {
       status={MovieStatus.COMING_SOON}
       title="Sắp chiếu"
       description="Xem trước những phim sắp khởi chiếu"
-      empty="Chưa có phim nào sắp chiếu."
+      empty="Chưa có phim nào sắp chiếu"
       action={(movie) => <ComingSoonDetails movie={movie} className={CARD_BUTTON} />}
     />
   );

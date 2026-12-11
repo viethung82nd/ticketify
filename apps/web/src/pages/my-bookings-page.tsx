@@ -37,12 +37,7 @@ function DownloadTickets({ booking }: { booking: Booking }) {
 
   return (
     <div className="flex flex-col items-end">
-      <Button
-        variant="outline"
-        className="rounded-xl"
-        disabled={pdf.isPending}
-        onClick={() => pdf.mutate(booking.id)}
-      >
+      <Button variant="outline" disabled={pdf.isPending} onClick={() => pdf.mutate(booking.id)}>
         <Download className="size-4" aria-hidden />
         {pdf.isPending ? 'Đang lấy vé…' : 'Tải vé PDF'}
       </Button>
@@ -74,7 +69,7 @@ function BookingRow({ booking }: { booking: Booking }) {
               {booking.movie.title}
             </Link>
             <span
-              className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${status.className}`}
+              className={`rounded-md border px-2.5 py-0.5 text-xs font-medium ${status.className}`}
             >
               {status.label}
             </span>
@@ -125,7 +120,7 @@ export function MyBookingsPage() {
             xem mã QR vào rạp, hoặc tải vé PDF.
           </p>
         </div>
-        <Button asChild variant="outline" className="rounded-xl">
+        <Button asChild variant="outline">
           <Link to="/me/profile">Tài khoản và điểm</Link>
         </Button>
       </header>
@@ -134,12 +129,7 @@ export function MyBookingsPage() {
           ARIA tablist (which would also need arrow keys and a tabpanel). */}
       <nav aria-label="Nhóm đơn" className="flex gap-2">
         {TABS.map((item) => (
-          <Button
-            key={item.value}
-            asChild
-            variant={tab === item.value ? 'default' : 'outline'}
-            className="rounded-full"
-          >
+          <Button key={item.value} asChild variant={tab === item.value ? 'default' : 'outline'}>
             <Link
               to={
                 item.value === BookingTab.UPCOMING
@@ -167,7 +157,7 @@ export function MyBookingsPage() {
           title={tab === BookingTab.UPCOMING ? 'Bạn chưa có suất nào sắp tới' : 'Chưa có đơn cũ'}
         >
           <p>Chọn một suất chiếu và đặt vé, đơn của bạn sẽ xuất hiện ở đây.</p>
-          <Button asChild className="mt-3 rounded-xl">
+          <Button asChild className="mt-3">
             <Link to="/movies">Xem phim đang chiếu</Link>
           </Button>
         </EmptyState>

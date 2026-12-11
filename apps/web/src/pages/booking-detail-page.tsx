@@ -208,7 +208,7 @@ function CancelBookingButton({
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="outline" className="h-11 w-full rounded-xl">
+        <Button variant="outline" className="h-11 w-full">
           Hủy thanh toán
         </Button>
       </AlertDialogTrigger>
@@ -222,16 +222,9 @@ function CancelBookingButton({
         <FormAlert message={cancel.error ? cancelErrorMessage(cancel.error) : null} />
         <div className="flex flex-wrap justify-end gap-2 pt-2">
           <AlertDialogCancel asChild>
-            <Button variant="outline" className="rounded-xl">
-              Tiếp tục thanh toán
-            </Button>
+            <Button variant="outline">Tiếp tục thanh toán</Button>
           </AlertDialogCancel>
-          <Button
-            variant="destructive"
-            className="rounded-xl"
-            disabled={cancel.isPending}
-            onClick={() => cancel.mutate()}
-          >
+          <Button variant="destructive" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
             {cancel.isPending && <Loader2 className="animate-spin" aria-hidden />}
             Hủy đơn
           </Button>

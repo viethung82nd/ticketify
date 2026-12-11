@@ -57,7 +57,7 @@ export function Pagination({
             className={cn(
               itemClass,
               item === page
-                ? 'bg-brand font-semibold text-brand-foreground'
+                ? 'bg-brand font-medium text-brand-foreground'
                 : 'text-cream hover:bg-line/10',
             )}
           >

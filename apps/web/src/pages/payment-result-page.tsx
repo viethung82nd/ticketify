@@ -114,7 +114,7 @@ function BookingLink({
   label?: string;
 }) {
   return (
-    <Button asChild className="h-11 rounded-xl px-6 font-semibold">
+    <Button asChild className="h-11 px-6">
       <Link to={`/bookings/${bookingId}`}>{label}</Link>
     </Button>
   );
@@ -203,7 +203,7 @@ function AwaitingConfirmation({ bookingId, gateway }: { bookingId: string; gatew
           <Button
             type="button"
             variant="outline"
-            className="h-11 rounded-xl px-6 font-semibold"
+            className="h-11 px-6"
             disabled={isFetching}
             onClick={() => {
               setGaveUp(false);

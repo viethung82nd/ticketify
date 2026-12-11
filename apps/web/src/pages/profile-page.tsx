@@ -129,7 +129,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
         </Field>
       )}
       <div className="space-y-2 sm:col-span-2">
-        <Button type="submit" className="rounded-xl" disabled={save.isPending}>
+        <Button type="submit" disabled={save.isPending}>
           {save.isPending && <Loader2 className="animate-spin" aria-hidden />}
           Lưu thông tin
         </Button>
@@ -177,7 +177,6 @@ function PasswordForm() {
       <div className="space-y-2 sm:col-span-2">
         <Button
           type="submit"
-          className="rounded-xl"
           disabled={save.isPending || !currentPassword || newPassword.length < 8}
         >
           Đổi mật khẩu
@@ -238,19 +237,10 @@ function EmailChange({ email }: { email: string }) {
           />
         </Field>
         <div className="flex gap-2">
-          <Button
-            type="submit"
-            className="rounded-xl"
-            disabled={verify.isPending || code.length !== 6}
-          >
+          <Button type="submit" disabled={verify.isPending || code.length !== 6}>
             Xác nhận
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className="rounded-xl"
-            onClick={() => request.reset()}
-          >
+          <Button type="button" variant="ghost" onClick={() => request.reset()}>
             Hủy
           </Button>
         </div>
@@ -283,11 +273,7 @@ function EmailChange({ email }: { email: string }) {
         />
       </Field>
       <div className="space-y-2 sm:col-span-2">
-        <Button
-          type="submit"
-          className="rounded-xl"
-          disabled={request.isPending || !newEmail || !currentPassword}
-        >
+        <Button type="submit" disabled={request.isPending || !newEmail || !currentPassword}>
           Gửi mã xác nhận
         </Button>
         <Result error={request.error} />

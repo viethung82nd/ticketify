@@ -75,7 +75,7 @@ export function ComingSoonDetails({ movie, className }: { movie: Movie; classNam
         <Dialog.Content
           // No synopsis, no description: tell Radix so (it warns otherwise).
           {...(movie.synopsis ? {} : { 'aria-describedby': undefined })}
-          className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 space-y-5 overflow-y-auto rounded-[2rem] bg-surface-raised p-5 shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:p-7"
+          className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 space-y-5 overflow-y-auto rounded-3xl bg-surface-raised p-5 shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:p-7"
         >
           <div className="grid gap-5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
             <MoviePoster
@@ -97,7 +97,7 @@ export function ComingSoonDetails({ movie, className }: { movie: Movie; classNam
                   {movie.genres.map((genre) => (
                     <li
                       key={genre.id}
-                      className="rounded-full bg-sky/40 px-3 py-1 text-xs font-medium text-cream"
+                      className="rounded-md bg-sky/40 px-3 py-1 text-xs font-medium text-cream"
                     >
                       {genre.name}
                     </li>
@@ -120,12 +120,12 @@ export function ComingSoonDetails({ movie, className }: { movie: Movie; classNam
           <ScheduleNotice movie={movie} />
 
           <div className="flex flex-wrap justify-end gap-2">
-            <Dialog.Close className="h-11 rounded-full px-5 text-sm font-medium text-cream transition-colors outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50">
+            <Dialog.Close className="h-11 rounded-lg px-5 text-sm font-medium text-cream transition-colors outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50">
               Đóng
             </Dialog.Close>
             <Link
               to={`/movies/${movie.slug}`}
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-brand px-6 text-sm font-semibold text-brand-foreground transition-colors outline-none hover:bg-brand/90 focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="inline-flex h-11 items-center gap-2 rounded-lg bg-brand px-6 text-sm font-medium text-brand-foreground transition-colors outline-none hover:bg-brand/90 focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               Trang phim
               <ArrowRight className="size-4" aria-hidden />
@@ -134,7 +134,7 @@ export function ComingSoonDetails({ movie, className }: { movie: Movie; classNam
 
           <Dialog.Close
             aria-label="Đóng"
-            className="absolute top-4 right-4 flex size-10 items-center justify-center rounded-full text-cream transition-colors outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="absolute top-4 right-4 flex size-10 items-center justify-center rounded-lg text-cream transition-colors outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <X className="size-5" aria-hidden />
           </Dialog.Close>

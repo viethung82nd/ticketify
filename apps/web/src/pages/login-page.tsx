@@ -40,14 +40,14 @@ export function LoginPage() {
   return (
     <AuthCard
       title="Đăng nhập"
-      description="Đăng nhập để đặt vé và xem lịch sử vé của bạn."
+      description="Đăng nhập để đặt vé và xem lịch sử vé của bạn"
       footer={
         <>
           Chưa có tài khoản?{' '}
           <Link
             to="/register"
             state={{ from } satisfies FromState}
-            className="font-semibold text-brand hover:underline"
+            className="font-medium text-brand hover:underline"
           >
             Đăng ký
           </Link>
@@ -67,11 +67,7 @@ export function LoginPage() {
         <FormField label="Mật khẩu" error={errors.password}>
           <Input type="password" autoComplete="current-password" {...register('password')} />
         </FormField>
-        <Button
-          type="submit"
-          disabled={isSubmitting}
-          className="h-11 w-full rounded-xl text-sm font-semibold"
-        >
+        <Button type="submit" disabled={isSubmitting} className="h-11 w-full text-sm">
           {isSubmitting && <Loader2 className="animate-spin" aria-hidden />}
           Đăng nhập
         </Button>
