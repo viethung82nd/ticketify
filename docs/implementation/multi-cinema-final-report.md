@@ -150,7 +150,7 @@ known when this report was written.
 
 - Branch `feature/multi-cinema` (not merged into main; no force push).
 - Commits: 5103f45, 1af6d62, 0c800e4, 73d82b3, fdb8812, 2d0e502, d6cdd4c, eb92533, 904aebe, ec5a804, ae2c5a9, 9a00287, 66c1f74, 0a17700, 666ad5c, then the docs commit.
-- PR: see the PR line below (draft).
+- PR (draft, not merged): https://github.com/viethung82nd/ticketify/pull/106
 
 ## 13. Decisions to review
 
