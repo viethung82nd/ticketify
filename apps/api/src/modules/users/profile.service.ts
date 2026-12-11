@@ -23,6 +23,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service';
 import { PasswordHasher } from '../auth/password/password-hasher';
 import type {
   ChangePasswordDto,
+  SetManagerPinDto,
   RequestEmailChangeDto,
   UpdateProfileDto,
   VerifyEmailChangeDto,
@@ -149,6 +150,14 @@ export class ProfileService {
         data: { revokedAt: now },
       }),
     ]);
+  }
+
+  /** MC-5: sets the manager's approval PIN; the current password proves who asks. */
+  async setManagerPin(userId: string, dto: SetManagerPinDto): Promise<void> {
+    const user = await this.user(userId);
+    await this.checkPassword(user, dto.currentPassword);
+    const managerPinHash = await this.hasher.hash(dto.pin);
+    await this.prisma.user.update({ where: { id: userId }, data: { managerPinHash } });
   }
 
   /**

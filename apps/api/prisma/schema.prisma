@@ -231,6 +231,8 @@ model User {
   termsAcceptedAt  DateTime?  @map("terms_accepted_at") @db.Timestamptz(3)
   /// ROADMAP C.7: the default cinema of the schedule; cleared if the cinema is ever deleted.
   favoriteCinemaId String?    @map("favorite_cinema_id") @db.Uuid
+  /// MC-5: argon2id hash of a manager's 6-digit approval PIN; NULL = not set.
+  managerPinHash   String?    @map("manager_pin_hash")
   createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -250,6 +252,10 @@ model User {
   roomScopes StaffRoomScope[]
 
   cinemaAssignments CinemaManager[]
+  /// MC-3: the cinema a POS_STAFF or TICKET_CHECKER works for (at most one).
+  cinemaStaff       CinemaStaff?    @relation("CinemaStaffMember")
+  staffAssigned     CinemaStaff[]   @relation("CinemaStaffAssignedBy")
+  shiftsCreated     StaffShift[]    @relation("StaffShiftCreatedBy")
   favoriteCinema    Cinema?         @relation("FavoriteCinema", fields: [favoriteCinemaId], references: [id], onDelete: SetNull)
 
   seatIncidentsOpened   SeatIncident[]    @relation("SeatIncidentOpenedBy")
@@ -422,6 +428,8 @@ model Cinema {
 
   rooms    Room[]
   managers CinemaManager[]
+  staff    CinemaStaff[]
+  audits   AuditLog[]
   fans     User[]          @relation("FavoriteCinema")
 
   productStocks    ProductStock[]
@@ -447,6 +455,53 @@ model CinemaManager {
   @@index([cinemaId, assignedAt])
   @@index([userId])
   @@map("cinema_managers")
+}
+
+/// MC-3: the cinema a POS_STAFF or TICKET_CHECKER works for. Their room scope is every room of
+/// it (plus any legacy staff_room_scopes rows an admin set). One cinema per employee (PK).
+model CinemaStaff {
+  userId       String   @id @map("user_id") @db.Uuid
+  cinemaId     String   @map("cinema_id") @db.Uuid
+  assignedById String?  @map("assigned_by_id") @db.Uuid
+  assignedAt   DateTime @default(now()) @map("assigned_at") @db.Timestamptz(3)
+
+  user       User         @relation("CinemaStaffMember", fields: [userId], references: [id], onDelete: Cascade)
+  cinema     Cinema       @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
+  assignedBy User?        @relation("CinemaStaffAssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+  shifts     StaffShift[]
+
+  @@unique([userId, cinemaId])
+  @@index([cinemaId])
+  @@map("cinema_staff")
+}
+
+/// Part of the cinema day a member of staff works (UC-M10).
+enum ShiftSlot {
+  MORNING
+  AFTERNOON
+  EVENING
+
+  @@map("shift_slot")
+}
+
+/// One planned shift of a cinema's employee (UC-M10). The composite FK to cinema_staff keeps it at
+/// the cinema they work for. Informative: it does not gate sign-in (MC-27).
+model StaffShift {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  cinemaId    String    @map("cinema_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  /// Cinema calendar day.
+  date        DateTime  @db.Date
+  slot        ShiftSlot
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  member    CinemaStaff @relation(fields: [userId, cinemaId], references: [userId, cinemaId], onDelete: Cascade)
+  createdBy User?       @relation("StaffShiftCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, date, slot])
+  @@index([cinemaId, date])
+  @@map("staff_shifts")
 }
 
 model Room {
@@ -983,13 +1038,17 @@ model AuditLog {
   note       String?
   before     Json?
   after      Json?
+  /// MC-7: the cinema the action was about; NULL for system-wide actions and older rows.
+  cinemaId   String?  @map("cinema_id") @db.Uuid
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actor  User?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  cinema Cinema? @relation(fields: [cinemaId], references: [id], onDelete: SetNull)
 
   /// History of one row, newest last; and the whole log by time.
   @@index([entityType, entityId, createdAt])
   @@index([createdAt])
+  @@index([cinemaId, createdAt])
   @@map("audit_logs")
 }
 

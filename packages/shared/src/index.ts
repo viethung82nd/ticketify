@@ -25,3 +25,4 @@ export * from './schemas/voucher.js';
 export * from './schemas/admin-report.js';
 export * from './schemas/sales-report.js';
 export * from './schemas/admin-payment.js';
+export * from './schemas/cinema-ops.js';

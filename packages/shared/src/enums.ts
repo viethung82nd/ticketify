@@ -219,3 +219,11 @@ export const ReconciliationLineStatus = {
   AMOUNT_MISMATCH: 'AMOUNT_MISMATCH',
 } as const;
 export type ReconciliationLineStatus = ValueOf<typeof ReconciliationLineStatus>;
+
+/** Part of the cinema day a member of staff works (UC-M10). */
+export const ShiftSlot = {
+  MORNING: 'MORNING',
+  AFTERNOON: 'AFTERNOON',
+  EVENING: 'EVENING',
+} as const;
+export type ShiftSlot = ValueOf<typeof ShiftSlot>;

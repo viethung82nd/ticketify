@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, Put } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiConflictResponse,
@@ -10,16 +10,19 @@ import {
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import type {
-  CurrentUser as CurrentUserView,
-  EmailOtpSent,
-  PointsSummary,
-  Profile,
+import {
+  type CurrentUser as CurrentUserView,
+  type EmailOtpSent,
+  type PointsSummary,
+  type Profile,
+  Role,
 } from '@ticketify/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
 import {
   ChangePasswordDto,
   RequestEmailChangeDto,
+  SetManagerPinDto,
   UpdateProfileDto,
   VerifyEmailChangeDto,
 } from './dto/profile.dto';
@@ -66,6 +69,16 @@ export class MeController {
   @ApiUnprocessableEntityResponse({ description: 'WRONG_PASSWORD' })
   changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto): Promise<void> {
     return this.profiles.changePassword(user.id, dto);
+  }
+
+  /** MC-5: the PIN a manager approves privileged cinema actions with. */
+  @Put('manager-pin')
+  @Roles(Role.CINEMA_MANAGER, Role.ADMIN)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'PIN set (or replaced)' })
+  @ApiUnprocessableEntityResponse({ description: 'WRONG_PASSWORD' })
+  setManagerPin(@CurrentUser() user: AuthUser, @Body() dto: SetManagerPinDto): Promise<void> {
+    return this.profiles.setManagerPin(user.id, dto);
   }
 
   @Post('email/otp')

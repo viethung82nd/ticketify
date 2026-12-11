@@ -31,6 +31,10 @@ export const AuditAction = {
   CINEMA_MANAGER_REMOVED: 'cinema.manager_removed',
   /** An admin opened (ACTIVE) or closed (INACTIVE) a cinema. */
   CINEMA_STATUS_CHANGED: 'cinema.status_changed',
+  /** UC-M10: a manager created an employee of their cinema, changed one, or planned shifts. */
+  STAFF_CREATED: 'staff.created',
+  STAFF_UPDATED: 'staff.updated',
+  STAFF_SHIFTS_SET: 'staff.shifts_set',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 
@@ -55,6 +59,8 @@ export interface AuditLogInput {
   /** The fields the action changed, as they were and as they became. */
   before: Prisma.InputJsonObject;
   after: Prisma.InputJsonObject;
+  /** MC-7: the cinema the action was about, when it was about one. */
+  cinemaId?: string | null;
 }
 
 /**
@@ -72,6 +78,7 @@ export async function writeAuditLog(tx: Tx, entry: AuditLogInput, now: Date): Pr
       note: entry.note,
       before: entry.before,
       after: entry.after,
+      cinemaId: entry.cinemaId ?? null,
       createdAt: now,
     },
     select: { id: true },

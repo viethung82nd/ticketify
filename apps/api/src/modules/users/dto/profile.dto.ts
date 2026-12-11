@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { AUTH_LIMITS, OTP_LIMITS, PHONE_PATTERN } from '@ticketify/shared';
+import { AUTH_LIMITS, MANAGER_PIN, OTP_LIMITS, PHONE_PATTERN } from '@ticketify/shared';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsOptional, IsUUID, IsString, Length, Matches, MaxLength } from 'class-validator';
 import { normalizeEmailValue, trimNfcValue, trimValue } from '../../../common/dto/transforms';
@@ -52,6 +52,18 @@ export class ChangePasswordDto {
   @IsString()
   @Length(AUTH_LIMITS.passwordMin, AUTH_LIMITS.passwordMax)
   newPassword: string;
+}
+
+/** Mirrors `setManagerPinRequestSchema` (MC-5). */
+export class SetManagerPinDto {
+  @ApiProperty()
+  @IsString()
+  @Length(1, AUTH_LIMITS.passwordMax)
+  currentPassword: string;
+
+  @ApiProperty({ example: '482913', description: 'Exactly six digits' })
+  @Matches(MANAGER_PIN)
+  pin: string;
 }
 
 /** Mirrors `requestEmailChangeSchema`. */

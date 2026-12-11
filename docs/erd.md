@@ -27,6 +27,9 @@ erDiagram
     cinemas ||--o{ rooms : "has"
     cinemas ||--o{ cinema_managers : "managed by"
     users ||--o{ cinema_managers : "manages"
+    cinemas ||--o{ cinema_staff : "employs"
+    users ||--o| cinema_staff : "works at"
+    cinema_staff ||--o{ staff_shifts : "plans"
     rooms ||--o{ seats : "contains"
     users ||--o{ staff_room_scopes : "may act in"
     rooms ||--o{ staff_room_scopes : ""
@@ -81,6 +84,7 @@ erDiagram
         text locked_reason "nullable, CHECK set with locked_at"
         timestamptz terms_accepted_at "nullable"
         uuid favorite_cinema_id FK "nullable, cinemas ON DELETE SET NULL"
+        text manager_pin_hash "nullable, argon2id of the 6-digit approval PIN (MC-5)"
         date date_of_birth "nullable"
         member_tier tier "MEMBER | VIP | VVIP, never down"
         int lifetime_spend "CHECK >= 0"
@@ -108,6 +112,23 @@ erDiagram
         uuid user_id FK "a CINEMA_MANAGER"
         timestamptz assigned_at
         timestamptz unassigned_at "nullable; set = replaced or removed, row kept"
+    }
+
+    cinema_staff {
+        uuid user_id PK,FK "a POS_STAFF or TICKET_CHECKER: one cinema each (MC-3)"
+        uuid cinema_id FK "index"
+        uuid assigned_by_id FK "nullable, users ON DELETE SET NULL"
+        timestamptz assigned_at
+    }
+
+    staff_shifts {
+        uuid id PK
+        uuid cinema_id FK "(user_id, cinema_id) → cinema_staff: always the employee's cinema"
+        uuid user_id FK "UK (user_id, date, slot)"
+        date date "cinema calendar day; index (cinema_id, date)"
+        shift_slot slot "MORNING | AFTERNOON | EVENING"
+        uuid created_by_id FK "nullable, users ON DELETE SET NULL"
+        timestamptz created_at
     }
 
     staff_room_scopes {
@@ -509,6 +530,7 @@ erDiagram
         text note "nullable, required by the endpoint"
         jsonb before "nullable"
         jsonb after "nullable"
+        uuid cinema_id FK "nullable, the cinema it was about (MC-7); index (cinema_id, created_at)"
         timestamptz created_at "index"
     }
 
