@@ -130,3 +130,11 @@ pnpm --filter @ticketify/api test:integration -- test/integration/cinema-ops/uc-
   first run: 2 passed, 1 failed (test helper: supertest request awaited before .buffer(); fixed in the test)
   rerun: Tests: 7 passed, 7 total
 ```
+
+## UC-M12 (12/12/2026)
+
+```
+pnpm --filter @ticketify/api test:integration -- test/integration/cinema-ops/uc-m12   Tests: 4 passed, 4 total (first run)
+pnpm --filter @ticketify/api test:integration -- test/integration/schema              Tests: 58 passed
+pnpm --filter @ticketify/api test:unit -- src/shared-enums.spec.ts                   Tests: 39 passed
+```

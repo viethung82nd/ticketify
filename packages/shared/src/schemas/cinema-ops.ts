@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import {
   BookingStatus,
+  FeedbackCategory,
+  FeedbackStatus,
+  FeedbackVisibility,
   InventoryTxnType,
   PosShiftStatus,
   PaymentProvider,
@@ -667,3 +670,83 @@ export const cinemaPerformanceSchema = z.object({
   empty: z.boolean(),
 });
 export type CinemaPerformance = z.infer<typeof cinemaPerformanceSchema>;
+
+// ─── UC-M12 cinema feedback ───
+
+export const FEEDBACK_LIMITS = {
+  contentMin: 10,
+  contentMax: 2000,
+  noteMin: 3,
+  noteMax: 1000,
+} as const;
+
+/** `POST /cinema-feedback`: about the cinema of one of the customer's own bookings. */
+export const createFeedbackSchema = z.object({
+  bookingId: z.uuid(),
+  rating: z.number().int().min(1).max(5),
+  category: z.enum(FeedbackCategory),
+  content: z.string().trim().min(FEEDBACK_LIMITS.contentMin).max(FEEDBACK_LIMITS.contentMax),
+});
+export type CreateFeedback = z.infer<typeof createFeedbackSchema>;
+
+/** `PATCH /me/cinema-feedback/:id`: the author only, while it is not hidden. */
+export const updateFeedbackSchema = createFeedbackSchema.omit({ bookingId: true }).partial();
+export type UpdateFeedback = z.infer<typeof updateFeedbackSchema>;
+
+/** A note for respond / resolve / incident / report / hide / moderate. */
+export const feedbackNoteSchema = z.object({
+  note: z.string().trim().min(FEEDBACK_LIMITS.noteMin).max(FEEDBACK_LIMITS.noteMax),
+});
+export type FeedbackNote = z.infer<typeof feedbackNoteSchema>;
+
+export const FeedbackModeration = { HIDE: 'HIDE', RESTORE: 'RESTORE' } as const;
+export type FeedbackModeration = (typeof FeedbackModeration)[keyof typeof FeedbackModeration];
+
+export const moderateFeedbackSchema = feedbackNoteSchema.extend({
+  action: z.enum(FeedbackModeration),
+});
+export type ModerateFeedback = z.infer<typeof moderateFeedbackSchema>;
+
+/** Public view: what any visitor of the cinema page sees. */
+export const publicFeedbackSchema = z.object({
+  id: z.uuid(),
+  authorName: z.string(),
+  rating: z.number().int(),
+  category: z.enum(FeedbackCategory),
+  content: z.string(),
+  response: z.string().nullable(),
+  respondedAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type PublicFeedback = z.infer<typeof publicFeedbackSchema>;
+
+/** The manager's and the admin's view (and the author's own). */
+export const cinemaFeedbackSchema = publicFeedbackSchema.extend({
+  cinemaId: z.uuid(),
+  cinemaName: z.string(),
+  bookingCode: z.string(),
+  status: z.enum(FeedbackStatus),
+  visibility: z.enum(FeedbackVisibility),
+  respondedByName: z.string().nullable(),
+  resolvedAt: z.string().nullable(),
+  facilityIncident: z.boolean(),
+  incidentNote: z.string().nullable(),
+  reportedAt: z.string().nullable(),
+  reportReason: z.string().nullable(),
+  hideReason: z.string().nullable(),
+  moderatedAt: z.string().nullable(),
+  moderationNote: z.string().nullable(),
+  updatedAt: z.string(),
+});
+export type CinemaFeedbackView = z.infer<typeof cinemaFeedbackSchema>;
+
+export const FeedbackErrorCode = {
+  FEEDBACK_NOT_FOUND: 'FEEDBACK_NOT_FOUND',
+  /** 422: not your booking, not CONFIRMED, or its showtime has not started yet. */
+  FEEDBACK_NOT_ALLOWED: 'FEEDBACK_NOT_ALLOWED',
+  /** 409: this booking already has a feedback (edit it instead). */
+  FEEDBACK_EXISTS: 'FEEDBACK_EXISTS',
+  /** 409: hidden feedback cannot be edited; or the moderation step does not apply. */
+  FEEDBACK_LOCKED: 'FEEDBACK_LOCKED',
+} as const;
+export type FeedbackErrorCode = (typeof FeedbackErrorCode)[keyof typeof FeedbackErrorCode];

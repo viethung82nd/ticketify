@@ -56,6 +56,13 @@ export const AuditAction = {
   INVENTORY_SETTINGS_CHANGED: 'inventory.settings_changed',
   /** UC-M08: a manager counted a till and closed the shift. */
   POS_SHIFT_CLOSED: 'pos_shift.closed',
+  /** UC-M12: a manager's or the platform admin's action on a cinema feedback. */
+  FEEDBACK_RESPONDED: 'feedback.responded',
+  FEEDBACK_RESOLVED: 'feedback.resolved',
+  FEEDBACK_INCIDENT: 'feedback.incident',
+  FEEDBACK_REPORTED: 'feedback.reported',
+  FEEDBACK_HIDE_REQUESTED: 'feedback.hide_requested',
+  FEEDBACK_MODERATED: 'feedback.moderated',
   /** UC-M03: room status; seats put under / taken out of long-term maintenance. */
   ROOM_STATUS_CHANGED: 'room.status_changed',
   SEATS_MAINTENANCE: 'room.seats_maintenance',
@@ -75,6 +82,7 @@ export const AuditEntity = {
   ROOM: 'room',
   PRODUCT: 'product',
   POS_SHIFT: 'pos_shift',
+  CINEMA_FEEDBACK: 'cinema_feedback',
 } as const;
 export type AuditEntity = (typeof AuditEntity)[keyof typeof AuditEntity];
 

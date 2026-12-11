@@ -203,6 +203,30 @@ export const PosShiftStatus = {
 } as const;
 export type PosShiftStatus = ValueOf<typeof PosShiftStatus>;
 
+/** UC-M12: what a cinema feedback is about. */
+export const FeedbackCategory = {
+  SERVICE: 'SERVICE',
+  FACILITY: 'FACILITY',
+  CLEANLINESS: 'CLEANLINESS',
+  OTHER: 'OTHER',
+} as const;
+export type FeedbackCategory = ValueOf<typeof FeedbackCategory>;
+
+export const FeedbackStatus = {
+  OPEN: 'OPEN',
+  RESPONDED: 'RESPONDED',
+  RESOLVED: 'RESOLVED',
+} as const;
+export type FeedbackStatus = ValueOf<typeof FeedbackStatus>;
+
+/** VISIBLE ──► HIDE_REQUESTED (manager) ──► HIDDEN | VISIBLE (admin). */
+export const FeedbackVisibility = {
+  VISIBLE: 'VISIBLE',
+  HIDE_REQUESTED: 'HIDE_REQUESTED',
+  HIDDEN: 'HIDDEN',
+} as const;
+export type FeedbackVisibility = ValueOf<typeof FeedbackVisibility>;
+
 /** A movie review (UC-C06). PENDING is held for an admin: the text hit the banned-word list. */
 export const ReviewStatus = {
   VISIBLE: 'VISIBLE',

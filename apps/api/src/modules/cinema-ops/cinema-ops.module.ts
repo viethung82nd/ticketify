@@ -11,6 +11,12 @@ import { InventoryService } from './inventory.service';
 import { ManagerPosShiftsController, StaffPosShiftsController } from './pos-shifts.controller';
 import { PosShiftsService } from './pos-shifts.service';
 import { PerformanceController } from './performance.controller';
+import {
+  AdminFeedbackController,
+  CustomerFeedbackController,
+  ManagerFeedbackController,
+} from './feedback.controller';
+import { FeedbackService } from './feedback.service';
 import { PerformanceService } from './performance.service';
 import { ManagerStaffController, MyShiftsController } from './manager-staff.controller';
 import { ManagerApprovalService } from './manager-approval.service';
@@ -37,6 +43,9 @@ import { RoomOpsService } from './room-ops.service';
     ManagerPosShiftsController,
     StaffPosShiftsController,
     PerformanceController,
+    CustomerFeedbackController,
+    ManagerFeedbackController,
+    AdminFeedbackController,
   ],
   providers: [
     ManagerApprovalService,
@@ -50,6 +59,7 @@ import { RoomOpsService } from './room-ops.service';
     InventoryService,
     PosShiftsService,
     PerformanceService,
+    FeedbackService,
   ],
   exports: [ManagerApprovalService],
 })

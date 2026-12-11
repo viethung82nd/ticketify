@@ -2,9 +2,9 @@
 
 ## NEXT ACTION
 
-- Unfinished task: Phase E backend, UC-M12 (cinema feedback, MC-24); then all manager web screens (MC-32).
-- Last completed test: `pnpm test:integration -- test/integration/cinema-ops/uc-m11 test/integration/booking/sales-report` → 7/7 (12/12/2026).
-- Next command / file: migration `cinema_feedback`; `modules/cinema-ops/feedback.service.ts`.
+- Unfinished task: web UI for all manager/staff/customer screens of UC-M01–M12 (MC-32), then full regression, dev-DB migration check, final report.
+- Last completed test: `pnpm test:integration -- test/integration/cinema-ops/uc-m12` → 4/4; schema 58/58; enum parity 39/39 (12/12/2026).
+- Next command / file: `apps/web/src/features/manager/` (existing manager area) — add API clients and pages.
 - Web screens (all UCs) are done in one pass after the backend (decision MC-32).
 
 ## Session log
@@ -28,7 +28,7 @@
 | UC-M09 | IMPLEMENTED (API) | 5/5 integration (fake MoMo over HTTP); real sandbox not exercised; web pending |
 | UC-M10 | IMPLEMENTED (API) | web screens pending |
 | UC-M11 | IMPLEMENTED (API) | 3/3 integration + sales report 4/4; web pending |
-| UC-M12 | NOT_STARTED | |
+| UC-M12 | IMPLEMENTED (API) | 4/4 integration; web pending |
 
 ## Details per use case
 
@@ -128,3 +128,11 @@
 - Files: `cinema-ops/{performance.service,performance.controller,dto/performance.dto}.ts`; `reports/{sales-report.service,sales-report-export,reports.module}.ts` (cinema scope, optional extra lines); shared `schemas/cinema-ops.ts`.
 - Tests: `uc-m11-performance.int-spec.ts` (3): this-week KPIs of one cinema with another cinema's sales excluded (tickets, ticket revenue, occupancy 3/10, snacks, SPP, top movie, peak 19h), today/month presets; channel WEB/POS split, movie filter → empty, past range empty, custom without dates 400, > 92 days 400; xlsx (PK) and PDF (%PDF) exports, other cinema 404. Admin sales report suite unchanged and green.
 - Remaining: web screen (charts, empty state).
+
+### UC-M12 — IMPLEMENTED (API)
+
+- Features: customer feedback per booking after the visit, author-only edits, public list; manager list (low rating first, filters), respond, resolve, facility incident, report, temporary hide; admin moderation queue, hide/restore; audit of every staff/admin action (MC-52).
+- Endpoints: `GET /cinemas/:cinemaId/feedback` (public), `POST /cinema-feedback`, `GET /me/cinema-feedback`, `PATCH /me/cinema-feedback/:id`; `GET /manager/cinemas/:cinemaId/feedback?rating&status&incident`, `POST …/:id/{respond,resolve,incident,report,hide}`; `GET /admin/cinema-feedback/moderation`, `POST /admin/cinema-feedback/:id/moderate`.
+- Files: migration `20261212190000_cinema_feedback`; `cinema-ops/{feedback.service,feedback.controller,dto/feedback.dto}.ts`; shared `enums.ts`, `schemas/cinema-ops.ts`.
+- Tests: `uc-m12-feedback.int-spec.ts` (4): before the showtime 422, create, duplicate 409, someone else's booking 422, someone else's edit 404, own edit; low-first order, rating filter, respond shown publicly, incident filter, resolve then respond 409, audit rows by the manager; report + hide → hidden publicly, author edit 409, manager on admin route 403, admin queue, restore then hide, 2 moderation audits; other cinema's manager 404 and nothing changed.
+- Remaining: web screens.

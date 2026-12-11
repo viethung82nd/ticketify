@@ -40,6 +40,7 @@ erDiagram
     pos_shifts ||--o{ payments : "UC-M08 counter money"
     pos_shifts ||--o{ concession_orders : "UC-M08"
     pos_shifts ||--o{ refund_requests : "UC-M08 cash out"
+    bookings ||--o| cinema_feedback : "UC-M12"
     rooms ||--o{ seats : "contains"
     users ||--o{ staff_room_scopes : "may act in"
     rooms ||--o{ staff_room_scopes : ""
@@ -407,6 +408,34 @@ erDiagram
         int quantity "CHECK >= 0; units left to sell there; no row = 0"
         boolean sale_paused "UC-M07: hidden from sale at this cinema"
         int min_quantity "UC-M07: low-stock level; CHECK >= 0"
+        timestamptz updated_at
+    }
+
+    cinema_feedback {
+        uuid id PK
+        uuid cinema_id FK "the booking's cinema"
+        uuid user_id FK "author = booking owner"
+        uuid booking_id FK,UK "one per booking"
+        int rating "CHECK 1..5"
+        feedback_category category "SERVICE | FACILITY | CLEANLINESS | OTHER"
+        text content
+        feedback_status status "OPEN | RESPONDED | RESOLVED"
+        feedback_visibility visibility "VISIBLE | HIDE_REQUESTED | HIDDEN"
+        text response "nullable; with responded_by_id and responded_at (CHECK)"
+        uuid responded_by_id FK "nullable"
+        timestamptz responded_at "nullable"
+        uuid resolved_by_id FK "nullable; required when RESOLVED"
+        timestamptz resolved_at "nullable"
+        boolean facility_incident
+        text incident_note "nullable"
+        uuid reported_by_id FK "nullable"
+        timestamptz reported_at "nullable"
+        text report_reason "nullable"
+        text hide_reason "required unless VISIBLE (CHECK)"
+        uuid moderated_by_id FK "nullable, platform admin"
+        timestamptz moderated_at "nullable"
+        text moderation_note "nullable"
+        timestamptz created_at
         timestamptz updated_at
     }
 

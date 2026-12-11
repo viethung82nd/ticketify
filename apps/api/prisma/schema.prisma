@@ -286,6 +286,11 @@ model User {
   inventoryTransactions InventoryTransaction[]
   posShifts             PosShift[]             @relation("PosShiftStaff")
   posShiftsClosed       PosShift[]             @relation("PosShiftClosedBy")
+  feedbackGiven         CinemaFeedback[]       @relation("FeedbackAuthor")
+  feedbackResponded     CinemaFeedback[]       @relation("FeedbackResponder")
+  feedbackResolved      CinemaFeedback[]       @relation("FeedbackResolver")
+  feedbackReported      CinemaFeedback[]       @relation("FeedbackReporter")
+  feedbackModerated     CinemaFeedback[]       @relation("FeedbackModerator")
   favoriteCinema        Cinema?                @relation("FavoriteCinema", fields: [favoriteCinemaId], references: [id], onDelete: SetNull)
 
   seatIncidentsOpened   SeatIncident[]    @relation("SeatIncidentOpenedBy")
@@ -465,6 +470,7 @@ model Cinema {
   reprints              TicketReprint[]
   inventoryTransactions InventoryTransaction[]
   posShifts             PosShift[]
+  feedback              CinemaFeedback[]
   fans                  User[]                 @relation("FavoriteCinema")
 
   productStocks    ProductStock[]
@@ -866,11 +872,12 @@ model Booking {
   voucherUsage      VoucherUsage?
   stockReservations BookingStockReservation[]
 
-  pointLedger   LoyaltyPointLedger[]
-  refunds       RefundRequest[]
-  exchangedTo   BookingExchange?     @relation("ExchangeOld")
-  exchangedFrom BookingExchange?     @relation("ExchangeNew")
-  reprints      TicketReprint[]
+  pointLedger    LoyaltyPointLedger[]
+  refunds        RefundRequest[]
+  exchangedTo    BookingExchange?     @relation("ExchangeOld")
+  exchangedFrom  BookingExchange?     @relation("ExchangeNew")
+  reprints       TicketReprint[]
+  cinemaFeedback CinemaFeedback?
 
   @@unique([userId, idempotencyKey])
   @@index([status, holdUntil])
@@ -1535,4 +1542,74 @@ model PosShift {
 
   @@index([cinemaId, openedAt])
   @@map("pos_shifts")
+}
+
+// ───────────────────────────── Cinema operations: cinema feedback (UC-M12) ─────────────────────────────
+
+enum FeedbackCategory {
+  SERVICE
+  FACILITY
+  CLEANLINESS
+  OTHER
+
+  @@map("feedback_category")
+}
+
+enum FeedbackStatus {
+  OPEN
+  RESPONDED
+  RESOLVED
+
+  @@map("feedback_status")
+}
+
+/// VISIBLE ──► HIDE_REQUESTED (manager hides at once) ──► HIDDEN (admin confirms) | VISIBLE (admin restores).
+enum FeedbackVisibility {
+  VISIBLE
+  HIDE_REQUESTED
+  HIDDEN
+
+  @@map("feedback_visibility")
+}
+
+/// A customer's feedback about a cinema (MC-24), one per booking. CHECKs: rating 1–5; response
+/// with its author and time; RESOLVED with its resolver; hidden with a reason.
+model CinemaFeedback {
+  id               String             @id @default(uuid(7)) @db.Uuid
+  cinemaId         String             @map("cinema_id") @db.Uuid
+  userId           String             @map("user_id") @db.Uuid
+  bookingId        String             @unique @map("booking_id") @db.Uuid
+  rating           Int
+  category         FeedbackCategory
+  content          String
+  status           FeedbackStatus     @default(OPEN)
+  visibility       FeedbackVisibility @default(VISIBLE)
+  response         String?
+  respondedById    String?            @map("responded_by_id") @db.Uuid
+  respondedAt      DateTime?          @map("responded_at") @db.Timestamptz(3)
+  resolvedById     String?            @map("resolved_by_id") @db.Uuid
+  resolvedAt       DateTime?          @map("resolved_at") @db.Timestamptz(3)
+  facilityIncident Boolean            @default(false) @map("facility_incident")
+  incidentNote     String?            @map("incident_note")
+  reportedById     String?            @map("reported_by_id") @db.Uuid
+  reportedAt       DateTime?          @map("reported_at") @db.Timestamptz(3)
+  reportReason     String?            @map("report_reason")
+  hideReason       String?            @map("hide_reason")
+  moderatedById    String?            @map("moderated_by_id") @db.Uuid
+  moderatedAt      DateTime?          @map("moderated_at") @db.Timestamptz(3)
+  moderationNote   String?            @map("moderation_note")
+  createdAt        DateTime           @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime           @map("updated_at") @db.Timestamptz(3)
+
+  cinema      Cinema  @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
+  user        User    @relation("FeedbackAuthor", fields: [userId], references: [id], onDelete: Restrict)
+  booking     Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  respondedBy User?   @relation("FeedbackResponder", fields: [respondedById], references: [id], onDelete: Restrict)
+  resolvedBy  User?   @relation("FeedbackResolver", fields: [resolvedById], references: [id], onDelete: Restrict)
+  reportedBy  User?   @relation("FeedbackReporter", fields: [reportedById], references: [id], onDelete: Restrict)
+  moderatedBy User?   @relation("FeedbackModerator", fields: [moderatedById], references: [id], onDelete: Restrict)
+
+  @@index([cinemaId, rating, createdAt])
+  @@index([userId])
+  @@map("cinema_feedback")
 }
