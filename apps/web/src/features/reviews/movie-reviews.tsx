@@ -99,7 +99,7 @@ function ReviewForm({ slug, mine }: { slug: string; mine: Review | null }) {
           Đã lưu đánh giá.
         </p>
       )}
-      <Button type="submit" className="rounded-xl" disabled={rating === 0 || save.isPending}>
+      <Button type="submit" disabled={rating === 0 || save.isPending}>
         {mine ? 'Lưu' : 'Gửi đánh giá'}
       </Button>
     </form>
@@ -132,7 +132,7 @@ export function MovieReviewsSection({ slug }: { slug: string }) {
         />
       )}
       {data && data.items.length === 0 && (
-        <p className="text-sm text-muted-foreground">Chưa có đánh giá nào.</p>
+        <p className="text-sm text-muted-foreground">Chưa có đánh giá nào</p>
       )}
       {data && data.items.length > 0 && (
         <ul className="space-y-3">

@@ -1,20 +1,21 @@
 import { ArrowRight, ChevronDown, LogIn, LogOut, Menu, X } from 'lucide-react';
-import { DropdownMenu } from 'radix-ui';
+import { DropdownMenu, NavigationMenu } from 'radix-ui';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Logo } from '@/components/brand/logo';
 import { logout } from '@/features/auth/auth-api';
 import { useAuthStore } from '@/features/auth/auth-store';
+import { useCinemas } from '@/features/cinemas/cinemas-api';
 import { NotificationBell } from '@/features/notifications/notification-bell';
 import { initials } from '@/lib/initials';
 import { cn } from '@/lib/utils';
 import { HeaderSearch } from './header-search';
-import { navItemsFor } from './nav-items';
+import { type NavItem, navItemsFor } from './nav-items';
 
 /** Nav links inside the glass bar: the page on screen is filled indigo, the rest are quiet ink. */
 const pillClass = (active: boolean) =>
   cn(
-    'flex h-11 items-center rounded-full px-4 text-[15px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+    'flex h-11 items-center rounded-lg px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
     active ? 'bg-brand text-brand-foreground' : 'text-cream hover:bg-white/70',
   );
 
@@ -22,6 +23,86 @@ function useNav() {
   const role = useAuthStore((state) => state.user?.role);
   const { pathname } = useLocation();
   return navItemsFor(role).map((item) => ({ ...item, active: item.isActive(pathname) }));
+}
+
+/** The cinemas as "Name (City)", each opening its page: the content of the "Rạp" menu. */
+function CinemaLinks({ onNavigate }: { onNavigate?: () => void }) {
+  const { data, isPending, error } = useCinemas();
+  const { pathname } = useLocation();
+  const note = 'px-3 py-2 text-sm text-muted-foreground';
+  if (isPending)
+    return (
+      <p role="status" className={note}>
+        Đang tải danh sách rạp
+      </p>
+    );
+  if (error) return <p className={note}>Không tải được danh sách rạp</p>;
+  if (data.length === 0) return <p className={note}>Chưa có rạp nào</p>;
+  return (
+    <ul className="max-h-96 overflow-y-auto">
+      {data.map((cinema) => (
+        <li key={cinema.id}>
+          <NavigationMenu.Link asChild active={pathname === `/cinemas/${cinema.id}`}>
+            <Link
+              to={`/cinemas/${cinema.id}`}
+              onClick={onNavigate}
+              className="block rounded-lg px-3 py-2 text-sm text-cream transition-colors outline-none hover:bg-secondary focus-visible:bg-secondary data-active:font-medium"
+            >
+              {cinema.name} <span className="text-muted-foreground">({cinema.city})</span>
+            </Link>
+          </NavigationMenu.Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * The main links as pills; "Rạp" opens the cinema list on hover (or click, for touch and
+ * keyboard) instead of linking to a page.
+ */
+function MainNav({
+  items,
+  onNavigate,
+  className,
+}: {
+  items: (NavItem & { active: boolean })[];
+  onNavigate?: () => void;
+  className?: string;
+}) {
+  return (
+    <NavigationMenu.Root aria-label="Điều hướng chính" className={className}>
+      <NavigationMenu.List className="flex flex-wrap items-center gap-1">
+        {items.map((item) => (
+          <NavigationMenu.Item key={item.label} className="relative">
+            {item.to === null ? (
+              <>
+                <NavigationMenu.Trigger className={cn(pillClass(item.active), 'group gap-1.5')}>
+                  {item.label}
+                  <ChevronDown
+                    className="size-4 transition-transform group-data-[state=open]:rotate-180"
+                    aria-hidden
+                  />
+                </NavigationMenu.Trigger>
+                {/* Padding, not margin, above the list: the pointer crosses it without leaving the menu. */}
+                <NavigationMenu.Content className="absolute top-full left-0 z-50 pt-2">
+                  <div className="w-[min(20rem,calc(100vw-3rem))] rounded-2xl border border-line/8 bg-popover p-2 shadow-card">
+                    <CinemaLinks onNavigate={onNavigate} />
+                  </div>
+                </NavigationMenu.Content>
+              </>
+            ) : (
+              <NavigationMenu.Link asChild active={item.active}>
+                <Link to={item.to} onClick={onNavigate} className={pillClass(item.active)}>
+                  {item.label}
+                </Link>
+              </NavigationMenu.Link>
+            )}
+          </NavigationMenu.Item>
+        ))}
+      </NavigationMenu.List>
+    </NavigationMenu.Root>
+  );
 }
 
 const menuItemClass =
@@ -45,7 +126,7 @@ function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
     };
     return (
       <DropdownMenu.Root modal={false}>
-        <DropdownMenu.Trigger className="flex h-11 min-w-0 items-center gap-2 rounded-full pr-3 pl-1.5 text-sm font-medium text-cream transition-colors outline-none hover:bg-white/70 focus-visible:ring-2 focus-visible:ring-ring/60">
+        <DropdownMenu.Trigger className="flex h-11 min-w-0 items-center gap-2 rounded-lg pr-3 pl-1.5 text-sm font-medium text-cream transition-colors outline-none hover:bg-white/70 focus-visible:ring-2 focus-visible:ring-ring/60">
           <span
             aria-hidden
             className="flex size-8 shrink-0 items-center justify-center rounded-full bg-peach text-xs font-semibold text-[#232246]"
@@ -89,7 +170,7 @@ function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
       <Link
         to="/login"
         onClick={onNavigate}
-        className="flex h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-cream transition-colors hover:bg-white/70"
+        className="flex h-11 items-center gap-2 rounded-lg px-4 text-sm font-medium text-cream transition-colors hover:bg-white/70"
       >
         <LogIn className="size-4" aria-hidden />
         Đăng nhập
@@ -97,12 +178,12 @@ function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
       <Link
         to="/register"
         onClick={onNavigate}
-        className="flex h-11 items-center gap-2 rounded-full bg-brand pr-2 pl-5 text-sm font-semibold text-brand-foreground transition-colors hover:bg-brand/90"
+        className="flex h-11 items-center gap-2 rounded-lg bg-brand pr-2 pl-5 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand/90"
       >
         Đăng ký
         <span
           aria-hidden
-          className="flex size-7 items-center justify-center rounded-full bg-peach text-[#232246]"
+          className="flex size-7 items-center justify-center rounded-md bg-peach text-[#232246]"
         >
           <ArrowRight className="size-4" />
         </span>
@@ -127,30 +208,19 @@ export function SiteHeader() {
           to="/"
           aria-label="Ticketify – trang chủ"
           onClick={closeMenu}
-          className="glass flex h-14 shrink-0 items-center rounded-full pr-5 pl-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="glass flex h-14 shrink-0 items-center rounded-2xl pr-5 pl-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <Logo />
         </Link>
 
-        <div className="glass hidden h-14 min-w-0 flex-1 items-center gap-1 rounded-full p-1.5 sm:flex">
+        <div className="glass hidden h-14 min-w-0 flex-1 items-center gap-1 rounded-2xl p-1.5 sm:flex">
           {/* Wide screens: the whole nav in the bar, then the search. */}
-          <nav aria-label="Điều hướng chính" className="hidden items-center gap-1 xl:flex">
-            {items.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                aria-current={item.active ? 'page' : undefined}
-                className={pillClass(item.active)}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+          <MainNav items={items} className="hidden xl:block" />
           <span aria-hidden className="mx-2 hidden h-6 w-px bg-line/12 xl:block" />
           <HeaderSearch className="min-w-0 flex-1" />
         </div>
 
-        <div className="glass ml-auto flex h-14 shrink-0 items-center gap-1 rounded-full px-1.5 sm:ml-0">
+        <div className="glass ml-auto flex h-14 shrink-0 items-center gap-1 rounded-2xl px-1.5 sm:ml-0">
           <NotificationBell />
           <div className="hidden xl:block">
             <AuthActions />
@@ -161,7 +231,7 @@ export function SiteHeader() {
             aria-controls="mobile-menu"
             aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
             onClick={() => setMenuOpen((open) => !open)}
-            className="flex size-11 items-center justify-center rounded-full text-cream transition-colors hover:bg-white/70 xl:hidden"
+            className="flex size-11 items-center justify-center rounded-lg text-cream transition-colors hover:bg-white/70 xl:hidden"
           >
             {menuOpen ? (
               <X className="size-5" aria-hidden />
@@ -177,19 +247,7 @@ export function SiteHeader() {
         <div id="mobile-menu" className="mx-auto mt-2 max-w-7xl px-3 sm:px-6 xl:hidden">
           <div className="glass space-y-4 rounded-3xl p-4">
             <HeaderSearch onSearch={closeMenu} className="bg-surface-raised sm:hidden" />
-            <nav aria-label="Điều hướng chính" className="flex flex-wrap gap-1">
-              {items.map((item) => (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={closeMenu}
-                  aria-current={item.active ? 'page' : undefined}
-                  className={pillClass(item.active)}
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
+            <MainNav items={items} onNavigate={closeMenu} />
             <div className="border-t border-line/8 pt-4">
               <AuthActions onNavigate={closeMenu} />
             </div>

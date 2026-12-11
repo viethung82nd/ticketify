@@ -2,7 +2,7 @@ import { AgeRating, type Movie, MovieStatus } from '@ticketify/shared';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { MovieCard, RankedMovieCard } from './movie-card';
+import { MovieCard } from './movie-card';
 
 const movie = (overrides: Partial<Movie> = {}): Movie => ({
   id: '0190f0a0-0000-7000-8000-000000000001',
@@ -54,28 +54,5 @@ describe('MovieCard', () => {
   it('a movie without genres leaves the genre out of the line', () => {
     renderCard(movie({ genres: [] }));
     expect(screen.getByText('2026 · 1 giờ 52 phút')).toBeInTheDocument();
-  });
-});
-
-describe('RankedMovieCard', () => {
-  const renderRanked = (rank: number, ticketsSold: number) =>
-    render(
-      <MemoryRouter>
-        <RankedMovieCard item={{ rank, ticketsSold, movie: movie() }} />
-      </MemoryRouter>,
-    );
-
-  it('shows the rank as a big two-digit number and tells screen readers the place', () => {
-    renderRanked(3, 1250);
-    expect(screen.getByText('03')).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByRole('heading')).toHaveTextContent('Hạng 3: Mùa Hạ Cuối Cùng');
-    expect(screen.getByText('1.250 vé đã bán')).toBeInTheDocument();
-  });
-
-  it('a movie that only fills the list shows its details instead of 0 tickets', () => {
-    renderRanked(10, 0);
-    expect(screen.getByText('10')).toBeInTheDocument();
-    expect(screen.queryByText(/vé đã bán/)).not.toBeInTheDocument();
-    expect(screen.getByText('2026 · 1 giờ 52 phút · Tâm lý')).toBeInTheDocument();
   });
 });

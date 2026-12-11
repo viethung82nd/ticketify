@@ -134,7 +134,6 @@ export function SeatMap({ rows, cols, seats, selected, onToggle, label }: SeatMa
             vectorEffect="non-scaling-stroke"
           />
         </svg>
-        <div className="pointer-events-none absolute inset-x-0 top-3 h-32 bg-gradient-to-b from-line/[0.06] to-line/0 [mask-image:linear-gradient(to_right,transparent,black_25%,black_75%,transparent)]" />
         <p aria-hidden className="mt-1 text-center text-xs text-muted-foreground">
           Màn hình
         </p>

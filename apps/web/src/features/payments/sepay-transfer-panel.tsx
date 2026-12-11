@@ -155,7 +155,7 @@ export function SepayTransferPanel({
       </div>
 
       <div className="space-y-1.5">
-        <Button type="button" variant="outline" className="rounded-xl" onClick={onBack}>
+        <Button type="button" variant="outline" onClick={onBack}>
           Chọn phương thức khác
         </Button>
         <p className="text-xs text-muted-foreground">

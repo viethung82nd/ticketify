@@ -9,7 +9,7 @@ import { MoviePoster } from './movie-poster';
 function InfoLine({ icon: Icon, children }: { icon: typeof Clock; children: ReactNode }) {
   return (
     <li className="flex gap-2">
-      <Icon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span>{children}</span>
     </li>
   );
@@ -34,7 +34,7 @@ export function TimeChips({
         return (
           <li key={showtime.id}>
             {soldOut ? (
-              <span className="flex h-10 min-w-18 items-center justify-center rounded-full border border-line/8 px-4 text-sm text-muted-foreground tabular-nums line-through">
+              <span className="flex h-10 min-w-18 items-center justify-center rounded-lg border border-line/8 px-4 text-sm text-muted-foreground tabular-nums line-through">
                 {time}
                 <span className="sr-only">{special}, hết chỗ</span>
               </span>
@@ -42,7 +42,7 @@ export function TimeChips({
               <Link
                 to={`/showtimes/${showtime.id}/book`}
                 aria-label={`${time}, ${room}, ${longDayLabel(date)}${special}, còn ${showtime.availableSeats} ghế`}
-                className="flex h-10 min-w-18 items-center justify-center rounded-full border border-line/15 bg-surface-raised px-4 text-sm font-semibold text-cream tabular-nums transition-colors outline-none hover:border-brand hover:bg-brand hover:text-brand-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="flex h-10 min-w-18 items-center justify-center rounded-lg border border-line/15 bg-surface-raised px-4 text-sm font-medium text-cream tabular-nums transition-colors outline-none hover:border-brand hover:bg-brand hover:text-brand-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 {time}
                 {showtime.isSpecial && (
@@ -59,26 +59,39 @@ export function TimeChips({
   );
 }
 
-/** Title with the age rating, then genres, length, language, subtitles and the rating spelled out. */
+/**
+ * Title with the age rating, then three short lines: genres; length, language and subtitles side
+ * by side; the rating spelled out.
+ */
 export function MovieFacts({ movie }: { movie: Movie }) {
+  const facts = [
+    { icon: Clock, text: formatDuration(movie.duration) },
+    { icon: Globe, text: movie.language },
+    { icon: MessageSquareText, text: movie.subtitle },
+  ].filter((fact) => fact.text);
   return (
-    <div className="min-w-0 space-y-3">
-      <h3 className="text-xl leading-tight font-semibold tracking-[-0.01em] text-cream sm:text-2xl">
+    <div className="min-w-0 space-y-2">
+      <h3 className="text-lg leading-snug font-semibold text-cream sm:text-xl">
         <Link
           to={`/movies/${movie.slug}`}
           className="rounded-sm outline-none hover:text-brand focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           {movie.title}
         </Link>{' '}
-        <span className="text-brand">({movie.ageRating})</span>
+        <span className="text-muted-foreground">({movie.ageRating})</span>
       </h3>
       <ul className="space-y-1.5 text-sm text-cream">
         {movie.genres.length > 0 && (
           <InfoLine icon={Tag}>{movie.genres.map((g) => g.name).join(', ')}</InfoLine>
         )}
-        <InfoLine icon={Clock}>{formatDuration(movie.duration)}</InfoLine>
-        {movie.language && <InfoLine icon={Globe}>{movie.language}</InfoLine>}
-        {movie.subtitle && <InfoLine icon={MessageSquareText}>{movie.subtitle}</InfoLine>}
+        <li className="flex flex-wrap gap-x-4 gap-y-1.5">
+          {facts.map(({ icon: Icon, text }) => (
+            <span key={text} className="flex gap-2">
+              <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+              {text}
+            </span>
+          ))}
+        </li>
         <InfoLine icon={UserRound}>{AGE_RATING_LABELS[movie.ageRating]}</InfoLine>
       </ul>
     </div>
@@ -94,11 +107,7 @@ export function PosterLink({ movie, className }: { movie: Movie; className?: str
       aria-hidden
       className={`block self-start overflow-hidden rounded-2xl ${className ?? ''}`}
     >
-      <MoviePoster
-        title={movie.title}
-        posterUrl={movie.posterUrl}
-        className="rounded-none transition-transform duration-300 ease-(--ease-out) hover:scale-[1.03]"
-      />
+      <MoviePoster title={movie.title} posterUrl={movie.posterUrl} className="rounded-none" />
     </Link>
   );
 }

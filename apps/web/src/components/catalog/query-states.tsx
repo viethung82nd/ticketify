@@ -12,7 +12,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => 
     >
       <AlertTriangle className="size-8 text-destructive" aria-hidden />
       <p className="max-w-md text-sm text-cream">{catalogErrorMessage(error)}</p>
-      <Button variant="outline" onClick={onRetry} className="rounded-xl">
+      <Button variant="outline" onClick={onRetry}>
         <RotateCw aria-hidden />
         Thử lại
       </Button>

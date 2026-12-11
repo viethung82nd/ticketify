@@ -45,7 +45,7 @@ function TimeChip({
   const time = cinemaTime(showtime.startsAt);
   const special = showtime.isSpecial ? 'suất đặc biệt, ' : '';
   const chip =
-    'flex h-11 min-w-20 items-center justify-center rounded-full border px-4 text-sm tabular-nums transition-colors';
+    'flex h-11 min-w-20 items-center justify-center rounded-lg border px-4 text-sm tabular-nums transition-colors';
   if (showtime.availableSeats === 0) {
     return (
       <span className={cn(chip, 'border-line/8 text-muted-foreground line-through')}>
@@ -63,7 +63,7 @@ function TimeChip({
       aria-label={`${time}, ${showtime.cinema.name}, ${showtime.room.name}, ${special}còn ${showtime.availableSeats} ghế, chọn ghế`}
       className={cn(
         chip,
-        'font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        'font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
         active
           ? 'border-brand bg-brand text-brand-foreground'
           : 'border-line/15 bg-surface-raised text-cream hover:border-brand hover:text-brand',
@@ -211,14 +211,14 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
         {showtimes.data.length === 0 && (
           <div className="panel rounded-3xl px-6 py-5 text-center">
             <p className="font-medium text-cream">
-              Không có suất chiếu vào {longDayLabel(selected)}.
+              Không có suất chiếu vào {longDayLabel(selected)}
             </p>
             {nearest ? (
               <p className="mt-1 text-sm text-muted-foreground">
                 Ngày gần nhất có suất chiếu:{' '}
                 <Button
                   variant="link"
-                  className="h-auto p-0 text-sm font-semibold text-brand"
+                  className="h-auto p-0 text-sm font-medium text-brand"
                   onClick={() => selectDate(nearest)}
                 >
                   {longDayLabel(nearest)}
@@ -263,7 +263,7 @@ export function MovieSchedule({ movieId }: { movieId: string }) {
           Danh sách rạp
         </h3>
         {cities.length > 0 && (
-          <label className="flex h-11 items-center gap-2 rounded-full border border-brand/40 bg-surface-raised pr-2 pl-4 text-sm font-semibold text-brand focus-within:ring-3 focus-within:ring-ring/40">
+          <label className="flex h-11 items-center gap-2 rounded-lg border border-line/15 bg-surface-raised pr-2 pl-4 text-sm font-medium text-cream focus-within:ring-3 focus-within:ring-ring/40">
             <MapPin className="size-4 shrink-0" aria-hidden />
             <span className="sr-only">Chọn thành phố</span>
             <select

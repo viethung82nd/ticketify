@@ -65,12 +65,12 @@
 
 /*
  * Ticketify customer theme, "dusk glass" (11/12/2026, owner's reference newdes.jpg and palette
- * #8DB9F0 sky / #E9E8F8 mist / #F5B69E peach): a twilight sky behind the page (`dusk-sky`),
- * frosted white panels floating on it (`glass`, and `bg-surface`, which is translucent here),
+ * #8DB9F0 sky / #E9E8F8 mist / #F5B69E peach): a flat mist page (no colour washes, 11/12 unslop),
+ * frosted white panels on it (`glass`, and `bg-surface`, which is translucent here),
  * deep indigo ink for text and the one call to action. The three owner colours are all pale, so
  * none carries text: sky and peach are grounds and accents, the indigo does the talking.
- * Text pairs keep WCAG AA: ink on mist 12.5:1, muted text 6.3:1 on mist and 4.7:1 where the sky is
- * bluest (dusk-sky at 0.6), white on --brand 10:1, ink on sky 7.4:1, ink on peach 8.7:1.
+ * Text pairs keep WCAG AA: ink on mist 12.5:1, muted text 6.3:1 on mist, white on --brand 10:1,
+ * ink on sky 7.4:1, ink on peach 8.7:1.
  */
 :root {
   color-scheme: light;
@@ -106,7 +106,7 @@
   --success: #2f6b4f;
   --border: #d6d4ee;
   --input: #8a88aa;
-  --card-shadow: 0 1px 2px 0 rgb(35 34 70 / 0.04), 0 14px 36px -14px rgb(35 34 70 / 0.2);
+  --card-shadow: 0 1px 2px 0 rgb(35 34 70 / 0.05), 0 4px 12px -6px rgb(35 34 70 / 0.12);
   --overlay: rgb(35 34 70 / 0.5);
   /* One easing curve for every transition. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -116,9 +116,9 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.75rem;
-  /* Customer buttons are pills; admin and staff keep squared ones. */
-  --button-radius: 9999px;
+  /* 8 px controls, 14–18 px cards and panels (rounded-2xl/3xl): no pills (11/12 unslop). */
+  --radius: 0.5rem;
+  --button-radius: var(--radius);
   --sidebar: var(--surface-raised);
   --sidebar-foreground: var(--cream);
   --sidebar-primary: var(--brand);
@@ -158,32 +158,23 @@
   color: var(--cream);
 }
 
-/* A frosted panel: what floats over the sky or a photo (header pills, hero cards, the footer). */
+/* A frosted panel: what floats over a photo or scrolling content (header bars, hero cards). */
 @utility glass {
   background: rgb(255 255 255 / 0.6);
-  border: 1px solid rgb(255 255 255 / 0.75);
+  border: 1px solid rgb(35 34 70 / 0.08);
   box-shadow: var(--card-shadow);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
   backdrop-filter: blur(18px) saturate(1.4);
 }
 
 /*
- * The same panel without the blur, for cards in lists: over the smooth sky a blur shows nothing,
+ * The same panel without the blur, for cards in lists: over the flat page a blur shows nothing,
  * and thirty blurred cards make scrolling heavy.
  */
 @utility panel {
   background: var(--surface);
-  border: 1px solid rgb(255 255 255 / 0.7);
+  border: 1px solid rgb(35 34 70 / 0.08);
   box-shadow: var(--card-shadow);
-}
-
-/* The page's sky, painted once behind everything (app-layout): sky blue up left, peach low right. */
-@utility dusk-sky {
-  background:
-    radial-gradient(70rem 44rem at 0% 0%, rgb(141 185 240 / 0.6), transparent 65%),
-    radial-gradient(60rem 40rem at 100% 100%, rgb(245 182 158 / 0.55), transparent 65%),
-    radial-gradient(40rem 26rem at 100% 0%, rgb(245 182 158 / 0.2), transparent 65%),
-    var(--background);
 }
 
 /*

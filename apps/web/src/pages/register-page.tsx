@@ -49,7 +49,7 @@ export function RegisterPage() {
           <Link
             to="/login"
             state={{ from } satisfies FromState}
-            className="font-semibold text-brand hover:underline"
+            className="font-medium text-brand hover:underline"
           >
             Đăng nhập
           </Link>
@@ -107,11 +107,7 @@ export function RegisterPage() {
             </p>
           )}
         </div>
-        <Button
-          type="submit"
-          disabled={isSubmitting}
-          className="h-11 w-full rounded-xl text-sm font-semibold"
-        >
+        <Button type="submit" disabled={isSubmitting} className="h-11 w-full text-sm">
           {isSubmitting && <Loader2 className="animate-spin" aria-hidden />}
           Đăng ký
         </Button>

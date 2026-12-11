@@ -31,8 +31,6 @@ export function AppLayout() {
   useNotificationStream();
   return (
     <div className="flex min-h-svh flex-col text-foreground">
-      {/* The sky stays put while the page scrolls over it. */}
-      <div aria-hidden className="dusk-sky fixed inset-0 -z-10" />
       <SkipLink />
       <SiteHeader />
       <main id={MAIN_ID} tabIndex={-1} className="w-full flex-1 outline-none">

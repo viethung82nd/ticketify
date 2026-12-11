@@ -12,7 +12,6 @@ import {
 import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import { EmptyState, ErrorState } from '@/components/catalog/query-states';
-import { HeaderSearch } from '@/components/layout/header-search';
 import {
   Carousel,
   type CarouselApi,
@@ -32,11 +31,11 @@ import { useCarouselPosition } from './use-carousel-position';
 /** The newest releases, coming or showing (the public list hides ENDED). */
 const LATEST_QUERY = { pageSize: 10 };
 
-/** Fixed on wide screens, so the search card at the bottom left never runs into the title. */
-const HERO_HEIGHT = 'min-h-[640px] lg:h-[720px]';
+/** Fixed on wide screens, so every slide has the same height whatever its synopsis. */
+const HERO_HEIGHT = 'min-h-[480px] lg:h-[520px]';
 
 const ARROW =
-  'flex size-10 items-center justify-center rounded-full text-cream transition-[background-color,transform] hover:bg-white/70 active:scale-95 disabled:pointer-events-none disabled:opacity-40';
+  'flex size-10 items-center justify-center rounded-lg text-cream transition-[background-color,transform] hover:bg-white/70 active:scale-95 disabled:pointer-events-none disabled:opacity-40';
 
 /** `7` → `07`. */
 const twoDigits = (n: number) => String(n).padStart(2, '0');
@@ -46,7 +45,7 @@ function Stat({ icon, label, children }: { icon: ReactNode; label: string; child
     <div className="flex flex-col items-center gap-1 px-2">
       <dt className="order-2 text-xs text-muted-foreground">{label}</dt>
       <dd className="order-1 flex flex-col items-center gap-1.5 text-sm font-medium tabular-nums">
-        <span className="text-brand">{icon}</span>
+        <span className="text-muted-foreground">{icon}</span>
         {children}
       </dd>
     </div>
@@ -56,7 +55,7 @@ function Stat({ icon, label, children }: { icon: ReactNode; label: string; child
 /** The glass card at the bottom right of a slide: the film in brief and the way to book it. */
 function DetailCard({ movie }: { movie: Movie }) {
   return (
-    <div className="glass w-full self-end rounded-[1.75rem] p-5 text-cream sm:w-[23rem]">
+    <div className="glass w-full self-end rounded-2xl p-5 text-cream sm:w-[23rem]">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-xl font-semibold">{movie.title}</p>
@@ -69,13 +68,13 @@ function DetailCard({ movie }: { movie: Movie }) {
         </div>
         <Link
           to={`/movies?status=${movie.status}`}
-          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-raised shadow-card transition-transform outline-none hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-raised shadow-card transition-colors outline-none hover:text-brand focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <ArrowUpRight className="size-4" aria-hidden />
           <span className="sr-only">Xem phim {STATUS_LABELS[movie.status].toLowerCase()}</span>
         </Link>
       </div>
-      <dl className="mt-5 grid grid-cols-3 divide-x divide-line/10 rounded-2xl bg-white/55 py-3 text-center">
+      <dl className="mt-5 grid grid-cols-3 divide-x divide-line/10 rounded-lg bg-white/55 py-3 text-center">
         <Stat icon={<Clock className="size-4" aria-hidden />} label="Thời lượng">
           {formatDuration(movie.duration)}
         </Stat>
@@ -89,7 +88,7 @@ function DetailCard({ movie }: { movie: Movie }) {
       <Link
         to={`/movies/${movie.slug}`}
         aria-label={`Đặt vé ${movie.title}`}
-        className="mt-4 flex h-12 items-center justify-center gap-2 rounded-full bg-brand text-sm font-semibold text-brand-foreground transition-[background-color,transform] outline-none hover:bg-brand/90 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.98]"
+        className="mt-4 flex h-12 items-center justify-center gap-2 rounded-lg bg-brand text-sm font-medium text-brand-foreground transition-[background-color,transform] outline-none hover:bg-brand/90 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.98]"
       >
         Đặt vé
         <ArrowRight className="size-4" aria-hidden />
@@ -106,7 +105,7 @@ function HeroSlide({ movie, first }: { movie: Movie; first: boolean }) {
   const image = movie.backdropUrl ?? movie.posterUrl;
   return (
     <article
-      className={`relative isolate flex overflow-hidden rounded-[2rem] bg-brand ${HERO_HEIGHT}`}
+      className={`relative isolate flex overflow-hidden rounded-3xl bg-brand ${HERO_HEIGHT}`}
     >
       {image && (
         <img
@@ -120,14 +119,14 @@ function HeroSlide({ movie, first }: { movie: Movie; first: boolean }) {
         aria-hidden
         className="absolute inset-0 -z-10 bg-gradient-to-t from-[#232246]/75 via-[#232246]/30 to-[#232246]/10 lg:bg-gradient-to-r lg:from-[#232246]/80 lg:via-[#232246]/35 lg:to-transparent"
       />
-      <div className="flex w-full flex-col justify-between gap-8 p-5 pt-20 sm:p-10 sm:pt-24 lg:pt-16 lg:pl-12">
+      <div className="flex w-full flex-col justify-between gap-8 p-5 pt-20 sm:p-10 sm:pt-24 lg:flex-row lg:pt-12 lg:pl-12">
         <div className="max-w-xl space-y-5 text-white">
-          <p className="flex items-center gap-3 text-xs font-medium tracking-[0.2em] text-white/90 uppercase">
+          <p className="flex items-center gap-3 text-sm font-medium text-white/90">
             {STATUS_LABELS[movie.status]} · {releaseYear(movie.releaseDate)}
             <span aria-hidden className="h-px w-12 bg-white/70" />
           </p>
           <div className="space-y-2">
-            <h3 className="line-clamp-3 text-4xl leading-[1.08] font-semibold tracking-[-0.02em] sm:text-6xl">
+            <h3 className="line-clamp-3 text-4xl leading-[1.08] font-semibold tracking-[-0.02em] sm:text-5xl">
               {movie.title}
             </h3>
             {movie.originalTitle && <p className="text-lg text-white/85">{movie.originalTitle}</p>}
@@ -149,7 +148,7 @@ function Toolbar({ api }: { api: CarouselApi }) {
   const { current, total, canPrev, canNext } = useCarouselPosition(api);
   if (total < 2) return null;
   return (
-    <div className="glass absolute top-5 right-5 flex items-center gap-1 rounded-full p-1 sm:top-8 sm:right-8">
+    <div className="glass absolute top-5 right-5 flex items-center gap-1 rounded-xl p-1 sm:top-8 sm:right-8">
       <p className="px-3 text-sm text-muted-foreground tabular-nums">
         <span className="sr-only">Đang xem </span>
         <span className="font-medium text-cream">{twoDigits(current)}</span> / {twoDigits(total)}
@@ -176,39 +175,6 @@ function Toolbar({ api }: { api: CarouselApi }) {
   );
 }
 
-/**
- * The search card: over the bottom left of the hero on wide screens, under it on narrow ones.
- * The three posters are the next films of the slider.
- */
-function SearchCard({ movies, total }: { movies: Movie[]; total: number }) {
-  const thumbs = movies.slice(1, 4).filter((movie) => movie.posterUrl);
-  return (
-    <div className="glass relative mt-4 rounded-[1.75rem] p-5 text-cream lg:absolute lg:bottom-10 lg:left-12 lg:mt-0 lg:w-[23rem]">
-      <p className="text-xl font-semibold">Tìm bộ phim bạn muốn xem</p>
-      <HeaderSearch className="mt-4 h-12 bg-surface-raised shadow-card" />
-      <div className="mt-4 flex items-center gap-3">
-        {thumbs.length > 0 && (
-          <div aria-hidden className="flex -space-x-2">
-            {thumbs.map((movie) => (
-              <img
-                key={movie.id}
-                src={movie.posterUrl ?? undefined}
-                alt=""
-                loading="lazy"
-                className="size-11 rounded-xl object-cover ring-2 ring-white"
-              />
-            ))}
-          </div>
-        )}
-        <p className="leading-tight">
-          <span className="block text-lg font-semibold tabular-nums">{total}+</span>
-          <span className="text-xs text-muted-foreground">phim đang và sắp chiếu</span>
-        </p>
-      </div>
-    </div>
-  );
-}
-
 /** "Phim mới nhất" as the first screen of the home page: one new release per view. */
 export function LatestSlider() {
   const { data, isPending, error, refetch } = useMovies(LATEST_QUERY);
@@ -221,7 +187,7 @@ export function LatestSlider() {
       <div
         role="status"
         aria-label="Đang tải phim mới"
-        className={`animate-pulse rounded-[2rem] bg-white/40 ${HERO_HEIGHT}`}
+        className={`animate-pulse rounded-3xl bg-white/40 ${HERO_HEIGHT}`}
       />
     );
   } else if (error) {
@@ -240,7 +206,7 @@ export function LatestSlider() {
     body = (
       <>
         <Carousel aria-label="Phim mới nhất" setApi={setApi} opts={{ align: 'start' }}>
-          <CarouselContent className="ml-0 rounded-[2rem]">
+          <CarouselContent className="ml-0 rounded-3xl">
             {movies.map((movie, index) => (
               <CarouselItem
                 key={movie.id}
@@ -253,7 +219,6 @@ export function LatestSlider() {
           </CarouselContent>
         </Carousel>
         <Toolbar api={api} />
-        <SearchCard movies={movies} total={data.total} />
       </>
     );
   }

@@ -48,7 +48,7 @@ function SearchBox({ initial, onSearch }: { initial: string; onSearch: (q: strin
         type="search"
         value={text}
         onChange={(e) => handleChange(e.target.value)}
-        placeholder="Tìm theo tên phim…"
+        placeholder="Tìm phim theo tên"
         aria-label="Tìm phim theo tên"
         maxLength={100}
         className="pl-10"
@@ -78,7 +78,7 @@ export function MoviesPage() {
         <div
           role="tablist"
           aria-label="Trạng thái phim"
-          className="glass flex w-fit gap-1 rounded-full p-1"
+          className="glass flex w-fit gap-1 rounded-xl p-1"
         >
           {TABS.map((tab) => {
             const active = query.status === tab.status;
@@ -90,7 +90,7 @@ export function MoviesPage() {
                 aria-selected={active}
                 onClick={() => update({ status: tab.status, page: undefined })}
                 className={cn(
-                  'h-10 rounded-full px-5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+                  'h-10 rounded-lg px-5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
                   active ? 'bg-brand text-brand-foreground' : 'text-cream hover:bg-white/70',
                 )}
               >

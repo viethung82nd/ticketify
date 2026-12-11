@@ -363,7 +363,7 @@ export function BookingPanel({
         {errorCodeOf(query.error) === 'SHOWTIME_NOT_FOUND' ? (
           <EmptyState title="Không tìm thấy suất chiếu">
             <p>Suất chiếu không tồn tại hoặc đã bị hủy.</p>
-            <Button asChild variant="outline" className="mt-4 rounded-xl">
+            <Button asChild variant="outline" className="mt-4">
               <Link to="/movies">Xem danh sách phim</Link>
             </Button>
           </EmptyState>
@@ -656,7 +656,7 @@ export function BookingPanel({
           <Button
             type="button"
             variant="outline"
-            className="h-10 rounded-full px-5"
+            className="h-10 px-5"
             disabled={selected.length === 0 || hold.isPending}
             onClick={() => {
               setSelected([]);
@@ -685,7 +685,7 @@ export function BookingPanel({
             <div className="space-y-2">
               <p>{notice.text}</p>
               {notice.bookingId && (
-                <Button asChild variant="outline" size="sm" className="rounded-full text-cream">
+                <Button asChild variant="outline" size="sm" className="text-cream">
                   <Link to={`/bookings/${notice.bookingId}`}>Xem đơn đang chờ</Link>
                 </Button>
               )}
@@ -695,7 +695,7 @@ export function BookingPanel({
         <div
           role="group"
           aria-label="Đặt vé"
-          className="flex flex-wrap items-center gap-x-4 border border-white/80 bg-surface-raised/95 shadow-card backdrop-blur-xl gap-y-3 rounded-3xl px-5 py-3 sm:flex-nowrap sm:rounded-full sm:py-2.5 sm:pr-2.5 sm:gap-x-6 sm:pl-7"
+          className="flex flex-wrap items-center gap-x-4 border border-line/8 bg-surface-raised/95 shadow-card backdrop-blur-xl gap-y-3 rounded-3xl px-5 py-3 sm:flex-nowrap sm:py-2.5 sm:pr-2.5 sm:gap-x-6 sm:pl-7"
         >
           <div className="min-w-0 flex-1 basis-full sm:basis-auto">
             <p className="truncate font-semibold text-cream">{showtime.movie.title}</p>
@@ -717,7 +717,7 @@ export function BookingPanel({
           </p>
           <Button
             type="button"
-            className="h-12 rounded-full px-6 text-base font-semibold sm:px-8 disabled:bg-line/10 disabled:text-muted-foreground disabled:opacity-100"
+            className="h-12 px-6 text-base sm:px-8 disabled:bg-line/10 disabled:text-muted-foreground disabled:opacity-100"
             disabled={!canContinue}
             aria-describedby={blockedReason ? 'continue-hint' : undefined}
             onClick={submit}

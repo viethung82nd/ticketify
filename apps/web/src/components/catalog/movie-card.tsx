@@ -1,4 +1,4 @@
-import { type AgeRating, type Movie, MovieStatus, type TrendingMovie } from '@ticketify/shared';
+import { type AgeRating, type Movie, MovieStatus } from '@ticketify/shared';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
@@ -44,40 +44,19 @@ function StatusBadge({ movie, className }: { movie: Movie; className?: string })
 }
 
 /**
- * A frosted card: the poster inset with rounded corners (age rating and status in its corners,
- * an optional big rank number) over the title and one line of detail.
+ * A frosted card: the poster inset with rounded corners (age rating and status in its corners)
+ * over the title and one line of detail.
  */
-function PosterCard({
-  movie,
-  rank,
-  children,
-}: {
-  movie: Movie;
-  rank?: number;
-  children: ReactNode;
-}) {
+function PosterCard({ movie, children }: { movie: Movie; children: ReactNode }) {
   return (
     <Link
       to={`/movies/${movie.slug}`}
-      className="panel group block h-full rounded-3xl p-2 transition-[box-shadow,transform] duration-200 ease-(--ease-out) outline-none hover:-translate-y-1 hover:shadow-lg focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="panel group block h-full rounded-3xl p-2 transition-shadow duration-200 ease-(--ease-out) outline-none hover:shadow-lg focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <div className="relative overflow-hidden rounded-2xl">
-        <MoviePoster
-          title={movie.title}
-          posterUrl={movie.posterUrl}
-          className="rounded-none transition-transform duration-300 ease-(--ease-out) group-hover:scale-[1.03]"
-        />
+        <MoviePoster title={movie.title} posterUrl={movie.posterUrl} className="rounded-none" />
         <AgeBadge rating={movie.ageRating} className="absolute top-2.5 left-2.5" />
-        {rank === undefined ? (
-          <StatusBadge movie={movie} className="absolute top-2.5 right-2.5" />
-        ) : (
-          <span
-            aria-hidden
-            className="absolute right-3 bottom-1 text-5xl font-semibold tracking-[-0.04em] text-white tabular-nums [text-shadow:0_2px_14px_rgb(35_34_70/0.6)]"
-          >
-            {String(rank).padStart(2, '0')}
-          </span>
-        )}
+        <StatusBadge movie={movie} className="absolute top-2.5 right-2.5" />
       </div>
       <div className="space-y-1 px-2.5 pt-3 pb-2">{children}</div>
     </Link>
@@ -85,7 +64,7 @@ function PosterCard({
 }
 
 const titleClass =
-  'line-clamp-1 text-base font-semibold text-cream transition-colors group-hover:text-brand';
+  'line-clamp-1 text-base font-medium text-cream transition-colors group-hover:text-brand';
 
 /** Year · running time · first genre. */
 const movieMeta = (movie: Movie) =>
@@ -99,25 +78,6 @@ export function MovieCard({ movie }: { movie: Movie }) {
     <PosterCard movie={movie}>
       <h3 className={titleClass}>{movie.title}</h3>
       <p className="line-clamp-1 text-sm text-muted-foreground">{movieMeta(movie)}</p>
-    </PosterCard>
-  );
-}
-
-/**
- * Card of the top list: the rank as a big number on the poster, then the title and the
- * tickets sold (or year and length for a movie that only fills the list).
- */
-export function RankedMovieCard({ item }: { item: TrendingMovie }) {
-  const { movie, rank, ticketsSold } = item;
-  return (
-    <PosterCard movie={movie} rank={rank}>
-      <h3 className={titleClass}>
-        <span className="sr-only">Hạng {rank}: </span>
-        {movie.title}
-      </h3>
-      <p className="line-clamp-1 text-sm text-muted-foreground">
-        {ticketsSold > 0 ? `${ticketsSold.toLocaleString('vi-VN')} vé đã bán` : movieMeta(movie)}
-      </p>
     </PosterCard>
   );
 }

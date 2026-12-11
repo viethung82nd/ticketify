@@ -110,7 +110,7 @@ export function NotificationBell() {
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
       <PopoverPrimitive.Trigger
         aria-label={label}
-        className="relative flex size-10 items-center justify-center rounded-full text-cream transition-colors hover:bg-line/8"
+        className="relative flex size-10 items-center justify-center rounded-lg text-cream transition-colors hover:bg-line/8"
       >
         <Bell className="size-[18px]" strokeWidth={1.75} aria-hidden />
         {unread > 0 && (
@@ -135,7 +135,7 @@ export function NotificationBell() {
                 type="button"
                 onClick={() => markAll.mutate()}
                 disabled={markAll.isPending}
-                className="flex items-center gap-1 rounded-full px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-cream disabled:opacity-50"
+                className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-cream disabled:opacity-50"
               >
                 <CheckCheck className="size-3.5" aria-hidden />
                 Đánh dấu đã đọc hết
