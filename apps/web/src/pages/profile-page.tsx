@@ -1,4 +1,11 @@
-import { LOYALTY, LoyaltyReason, MemberTier, type Profile, formatVnd } from '@ticketify/shared';
+import {
+  LOYALTY,
+  LoyaltyReason,
+  MemberTier,
+  type Profile,
+  Role,
+  formatVnd,
+} from '@ticketify/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Award, KeyRound, Loader2, Mail, UserRound } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
@@ -8,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useCinemas } from '@/features/cinemas/cinemas-api';
 import { useAuthStore } from '@/features/auth/auth-store';
+import { ManagerPinForm } from '@/features/cinema-ops/customer-feedback';
 import {
   changePassword,
   profileKeys,
@@ -350,6 +358,7 @@ function PointsCard() {
 export function ProfilePage() {
   usePageTitle('Tài khoản');
   const { data, isPending, error, refetch } = useProfile();
+  const role = useAuthStore((state) => state.user?.role);
   return (
     <section className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6">
       <header className="flex items-center gap-3">
@@ -391,6 +400,16 @@ export function ProfilePage() {
           >
             <PasswordForm />
           </Card>
+          {(role === Role.CINEMA_MANAGER || role === Role.ADMIN) && (
+            <Card
+              title="Mã PIN quản lý"
+              icon={
+                <KeyRound className="size-5 text-muted-foreground" strokeWidth={1.5} aria-hidden />
+              }
+            >
+              <ManagerPinForm />
+            </Card>
+          )}
         </>
       )}
     </section>

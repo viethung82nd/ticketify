@@ -28,6 +28,7 @@ import { cinemaDate, cinemaTime, longDayLabel } from '@/lib/cinema-time';
 import { useFocusOnMount } from '@/lib/focus';
 import { usePageTitle } from '@/lib/page-title';
 import { cn } from '@/lib/utils';
+import { BookingFeedback } from '@/features/cinema-ops/customer-feedback';
 import type { BookingPageState } from './booking-page';
 
 const vnd = (amount: number) => `${formatVnd(amount)} ₫`;
@@ -342,6 +343,7 @@ export function BookingDetailPage() {
 
       {booking.status === BookingStatus.CONFIRMED && <TicketPdfButton bookingId={booking.id} />}
       {booking.status === BookingStatus.CONFIRMED && <TicketQrList bookingId={booking.id} />}
+      <BookingFeedback booking={booking} />
 
       <section aria-label="Chi tiết đơn" className="relative space-y-5 panel rounded-2xl p-5">
         <div>
