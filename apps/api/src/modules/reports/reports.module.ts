@@ -12,6 +12,6 @@ import { SalesReportService } from './sales-report.service';
 @Module({
   controllers: [AdminBookingsController, DashboardController, SalesReportController],
   providers: [AdminBookingsService, DashboardService, SalesReportService],
-  exports: [AdminBookingsService, DashboardService],
+  exports: [AdminBookingsService, DashboardService, SalesReportService],
 })
 export class ReportsModule {}

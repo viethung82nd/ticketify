@@ -2,9 +2,9 @@
 
 ## NEXT ACTION
 
-- Unfinished task: Phase E backend, UC-M11 (cinema reports, MC-25), then UC-M12 (cinema feedback, MC-24); then all manager web screens (MC-32).
-- Last completed test: schema + staff + payment + booking + cinema-ops integration → 32 suites, 504/504; unit 1265/1265 (12/12/2026).
-- Next command / file: `modules/cinemas` cinema report (existing) → presets and breakdowns.
+- Unfinished task: Phase E backend, UC-M12 (cinema feedback, MC-24); then all manager web screens (MC-32).
+- Last completed test: `pnpm test:integration -- test/integration/cinema-ops/uc-m11 test/integration/booking/sales-report` → 7/7 (12/12/2026).
+- Next command / file: migration `cinema_feedback`; `modules/cinema-ops/feedback.service.ts`.
 - Web screens (all UCs) are done in one pass after the backend (decision MC-32).
 
 ## Session log
@@ -27,7 +27,7 @@
 | UC-M08 | IMPLEMENTED (API) | 4/4 integration; web pending |
 | UC-M09 | IMPLEMENTED (API) | 5/5 integration (fake MoMo over HTTP); real sandbox not exercised; web pending |
 | UC-M10 | IMPLEMENTED (API) | web screens pending |
-| UC-M11 | NOT_STARTED | |
+| UC-M11 | IMPLEMENTED (API) | 3/3 integration + sales report 4/4; web pending |
 | UC-M12 | NOT_STARTED | |
 
 ## Details per use case
@@ -120,3 +120,11 @@
 - Files: migration `20261212180000_pos_shifts`; `cinema-ops/{pos-shifts.service,pos-shifts.controller,pos-shift-link,dto/pos-shift.dto}.ts`; `staff/{pos.service,concessions.service}.ts`; `cinema-ops/{exchanges.service,refunds.service}.ts`; shared `enums.ts` (PosShiftStatus), `schemas/cinema-ops.ts`.
 - Tests: `uc-m08-pos-shifts.int-spec.ts` (4): first sale opens a shift, ticket + snack cash/card totals; explicit float, second open 409, hand-over then next sale in a new shift, other cinema's seller 403; 6a 422 with diff/cashSystem, wrong PIN 403, notes mismatch 400, close stores figures + audit without PIN, second close 409, trigger refuses moving a locked row, next sale new shift, other manager 404; counter cash refund from the asker's till (cashSystem back to 0), no manager till created.
 - Remaining: web screens (staff till panel, manager close dialog).
+
+### UC-M11 — IMPLEMENTED (API)
+
+- Features: presets and custom range, movie and channel filters, ticket and combo revenue (+ counter snacks), occupancy, SPP, top movies (byMovie, revenue order), peak hours, 3a `empty`, Excel and PDF exports with the cinema's name (MC-51).
+- Endpoints: `GET /manager/cinemas/:cinemaId/performance`, `GET …/performance/export.xlsx`, `GET …/performance/export.pdf`.
+- Files: `cinema-ops/{performance.service,performance.controller,dto/performance.dto}.ts`; `reports/{sales-report.service,sales-report-export,reports.module}.ts` (cinema scope, optional extra lines); shared `schemas/cinema-ops.ts`.
+- Tests: `uc-m11-performance.int-spec.ts` (3): this-week KPIs of one cinema with another cinema's sales excluded (tickets, ticket revenue, occupancy 3/10, snacks, SPP, top movie, peak 19h), today/month presets; channel WEB/POS split, movie filter → empty, past range empty, custom without dates 400, > 92 days 400; xlsx (PK) and PDF (%PDF) exports, other cinema 404. Admin sales report suite unchanged and green.
+- Remaining: web screen (charts, empty state).

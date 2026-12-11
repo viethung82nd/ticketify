@@ -15,6 +15,7 @@ import {
   TicketStatus,
 } from '../enums.js';
 import { AUTH_LIMITS, PHONE_PATTERN } from './auth.js';
+import { salesReportSchema } from './sales-report.js';
 
 /**
  * Cinema operations run by a cinema manager (UC-M01–M12,
@@ -639,3 +640,30 @@ export const PosShiftErrorCode = {
   POS_SHIFT_DENOMINATIONS_MISMATCH: 'POS_SHIFT_DENOMINATIONS_MISMATCH',
 } as const;
 export type PosShiftErrorCode = (typeof PosShiftErrorCode)[keyof typeof PosShiftErrorCode];
+
+// ─── UC-M11 cinema performance report ───
+
+/** MC-25: cinema calendar; week = Monday–Sunday. CUSTOM takes from/to (≤ 92 days). */
+export const ReportPreset = {
+  TODAY: 'TODAY',
+  THIS_WEEK: 'THIS_WEEK',
+  THIS_MONTH: 'THIS_MONTH',
+  CUSTOM: 'CUSTOM',
+} as const;
+export type ReportPreset = (typeof ReportPreset)[keyof typeof ReportPreset];
+
+export const cinemaPerformanceSchema = z.object({
+  preset: z.enum(ReportPreset),
+  cinemaName: z.string(),
+  /** The sales report of this cinema only (same figures as the admin's, UC-A10). */
+  report: salesReportSchema,
+  /** Snacks sold at the counter without a ticket, in the range (no movie; not in WEB). */
+  concessionRevenue: z.number().int(),
+  /** Combo revenue (with counter snacks) per ticket sold; null without tickets. */
+  spp: z.number().int().nullable(),
+  /** Tickets by the hour the showtime starts (cinema time), 0–23, only hours with sales. */
+  peakHours: z.array(z.object({ hour: z.number().int(), tickets: z.number().int() })),
+  /** 3a: nothing sold in the range. */
+  empty: z.boolean(),
+});
+export type CinemaPerformance = z.infer<typeof cinemaPerformanceSchema>;

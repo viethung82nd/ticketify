@@ -21,6 +21,8 @@ export interface SalesReportFilters {
   roomId?: string;
   roomFormat?: RoomFormat;
   channel?: SalesChannel;
+  /** UC-M11: the manager's cinema, from the path (never from the query). */
+  cinemaId?: string;
 }
 
 interface SalesRow {
@@ -190,6 +192,7 @@ export class SalesReportService {
     const parts: Prisma.Sql[] = [];
     if (filters.movieId) parts.push(Prisma.sql`AND s.movie_id = ${filters.movieId}::uuid`);
     if (filters.roomId) parts.push(Prisma.sql`AND s.room_id = ${filters.roomId}::uuid`);
+    if (filters.cinemaId) parts.push(Prisma.sql`AND r.cinema_id = ${filters.cinemaId}::uuid`);
     if (filters.roomFormat) {
       parts.push(Prisma.sql`AND r.format = ${filters.roomFormat}::room_format`);
     }
