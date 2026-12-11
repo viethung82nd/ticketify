@@ -119,6 +119,7 @@ sequenceDiagram
 
     C->>API: DELETE /bookings/:id
     API->>DB: BEGIN
+    API->>DB: SELECT payments JOIN bookings WHERE booking_id = $1 AND user_id = $2<br/>AND provider = SEPAY AND PENDING FOR UPDATE OF payments
     API->>DB: SELECT status, showtime_id FROM bookings<br/>WHERE id = $1 AND user_id = $2 FOR UPDATE
     Note over API,DB: Waits if an expiry holds the row (milliseconds). An expiry that comes<br/>second gets SKIP LOCKED → skipped
     alt no row (unknown, or another user's)
@@ -132,10 +133,11 @@ sequenceDiagram
         API->>DB: SELECT status FROM payments WHERE booking_id = $1 (no lock)
         alt a SUCCESS payment
             API-->>C: 409 BOOKING_NOT_CANCELLABLE (ROLLBACK)
-        else a PENDING payment
+        else a PENDING payment other than the SePay transfers locked first
             API-->>C: 409 BOOKING_HAS_PAYMENT_IN_PROGRESS (ROLLBACK)
         end
         API->>DB: UPDATE bookings SET status = EXPIRED WHERE id = $1 AND status = PENDING
+        API->>DB: UPDATE payments SET status = EXPIRED WHERE id IN (the locked transfers) AND PENDING
         API->>DB: SELECT showtime_seats WHERE booking_id = $1 AND HELD<br/>ORDER BY seat_id FOR UPDATE
         API->>DB: UPDATE showtime_seats SET AVAILABLE, booking_id NULL, held_until NULL<br/>WHERE booking_id = $1 AND HELD RETURNING seat_id
         API->>DB: COMMIT
