@@ -38,7 +38,8 @@ const ordered = (needs: StockNeeds): [string, number][] =>
  * Takes `needs` out of `cinemaId`'s stock (ROADMAP C.2) with one conditional UPDATE per product, in
  * id order: `quantity >= n` is checked on the row the UPDATE locks, so two holds racing for the
  * last units can never both get them (the loser re-reads the committed row and matches nothing).
- * A product switched off, or without a stock row at that cinema, is short too. Returns the ids of
+ * A product switched off, paused at that cinema (UC-M07), or without a stock row there, is short
+ * too. Returns the ids of
  * the short products; the caller then throws, which rolls back the units already taken. Nothing
  * is taken for an empty `needs`.
  */
@@ -55,7 +56,8 @@ export async function takeStock(
       SET quantity = s.quantity - ${quantity}, updated_at = ${now}
       FROM products p
       WHERE s.product_id = ${productId}::uuid AND s.cinema_id = ${cinemaId}::uuid
-        AND p.id = s.product_id AND p.is_active AND s.quantity >= ${quantity}`;
+        AND p.id = s.product_id AND p.is_active AND NOT s.sale_paused
+        AND s.quantity >= ${quantity}`;
     if (updated === 0) short.push(productId);
   }
   return short;

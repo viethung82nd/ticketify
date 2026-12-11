@@ -97,11 +97,14 @@ export class CombosService {
 
   /** `cinemaId`: `inStock` is about that cinema's stock. */
   async listPublic(cinemaId?: string): Promise<ComboView[]> {
-    const [combos, stock] = await Promise.all([
+    const [combos, stock, paused] = await Promise.all([
       this.prisma.combo.findMany({ where: { isActive: true }, include: WITH_ITEMS }),
       this.stockAt(cinemaId),
+      this.pausedAt(cinemaId),
     ]);
+    // UC-M07: a combo with a product paused at this cinema is hidden there (MC-22).
     return combos
+      .filter((combo) => !combo.items.some((item) => paused.has(item.productId)))
       .map((combo) => toView(combo, stock))
       .sort((a, b) => byName.compare(a.name, b.name));
   }
@@ -116,13 +119,23 @@ export class CombosService {
       .sort((a, b) => byName.compare(a.name, b.name));
   }
 
+  /** A paused product counts as none left (UC-M07), so the admin list shows it out of stock. */
   private async stockAt(cinemaId: string | undefined): Promise<CinemaStock> {
     if (cinemaId === undefined) return null;
     const rows = await this.prisma.productStock.findMany({
       where: { cinemaId },
-      select: { productId: true, quantity: true },
+      select: { productId: true, quantity: true, salePaused: true },
     });
-    return new Map(rows.map((row) => [row.productId, row.quantity]));
+    return new Map(rows.map((row) => [row.productId, row.salePaused ? 0 : row.quantity]));
+  }
+
+  private async pausedAt(cinemaId: string | undefined): Promise<Set<string>> {
+    if (cinemaId === undefined) return new Set();
+    const rows = await this.prisma.productStock.findMany({
+      where: { cinemaId, salePaused: true },
+      select: { productId: true },
+    });
+    return new Set(rows.map((row) => row.productId));
   }
 
   async create(dto: CreateComboDto): Promise<AdminCombo> {

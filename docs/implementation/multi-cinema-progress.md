@@ -2,9 +2,9 @@
 
 ## NEXT ACTION
 
-- Unfinished task: Phase D backend, UC-M07 (inventory: pause sale MC-22, stock history MC-23), then UC-M08 (POS shifts MC-15).
-- Last completed test: `pnpm test:integration -- test/integration/cinema-ops test/integration/payment test/integration/staff` → 282/282 (12/12/2026).
-- Next command / file: `modules/combos/combo-stock.ts`, `product_stocks` (migration `inventory_ops`).
+- Unfinished task: Phase D backend, UC-M08 (POS shifts and end-of-day cash reconciliation, MC-15).
+- Last completed test: schema + catalog + staff + booking + cinema-ops integration → 31 suites, 547/547; unit 1264/1264 (12/12/2026).
+- Next command / file: migration `pos_shifts`; `modules/staff/pos.service.ts`, `concessions.service.ts`, `cinema-ops/refunds.service.ts` (cash refunds), `exchanges.service.ts` (collected cash).
 - Web screens (all UCs) are done in one pass after the backend (decision MC-32).
 
 ## Session log
@@ -23,7 +23,7 @@
 | UC-M04 | IMPLEMENTED (API) | 7/7 integration; automatic gateway refund BLOCKED (MC-9); web pending |
 | UC-M05 | IMPLEMENTED (API) | 6/6 integration; web pending |
 | UC-M06 | IMPLEMENTED (API) | 4/4 integration + staff suite 15/15; web pending |
-| UC-M07 | NOT_STARTED | |
+| UC-M07 | IMPLEMENTED (API) | 4/4 integration; web pending |
 | UC-M08 | NOT_STARTED | |
 | UC-M09 | IMPLEMENTED (API) | 5/5 integration (fake MoMo over HTTP); real sandbox not exercised; web pending |
 | UC-M10 | IMPLEMENTED (API) | web screens pending |
@@ -104,3 +104,11 @@
 - Tests: `uc-m09-payment-issues.int-spec.ts` (5): list scoped and searchable (ref, phone, code, time), other cinema 404; paid + free seats → CONFIRMED, 2 tickets, seats SOLD, outbox `booking.confirmed`, audit, payment invariants hold, second query `already_settled`; paid + seat sold to someone else → NEEDS_REVIEW, no tickets, then M04 refund → REFUNDED / REFUND_REQUIRED, other seat untouched; not paid → receipt, unchanged; SePay → 422 and no gateway call.
 - Not verified: against the real MoMo/VNPay sandbox (no sandbox credentials in this environment; the code path is the same as the existing expiry query, which is covered by its own tests). ZaloPay is not integrated in Ticketify (listed in the use case): BLOCKED as out of scope (no provider integration exists).
 - Remaining: web screen (issue queue + query button + receipt).
+
+### UC-M07 — IMPLEMENTED (API)
+
+- Features: stock list with reserved units, warning level and low-stock flag; manual RECEIPT / WRITE_OFF / ADJUSTMENT with reason (MC-48), 3a refusal with the system's count; pause switch per cinema hiding combos online and at the POS (MC-47); history of every quantity change by trigger (MC-46); audit of switch/level changes.
+- Endpoints (`/manager/cinemas/:cinemaId/inventory`): `GET`, `GET transactions?productId&from&to`, `POST movements`, `PATCH :productId {salePaused?, minQuantity?}`.
+- Files: migration `20261212170000_inventory_ops`; `cinema-ops/{inventory.service,inventory.controller,dto/inventory.dto}.ts`; `combos/{combo-stock,combos.service,products.service,combos.controller}.ts`; shared `enums.ts` (InventoryTxnType), `schemas/cinema-ops.ts`.
+- Tests: `uc-m07-inventory.int-spec.ts` (4): receipt/write-off/adjustment amounts and history order with reasons and actor; write-off above stock 422 with count, 0 and negative quantities 400, nothing recorded; low-stock flag, pause hides the combo at this cinema only, counter sale refused while paused and accepted after, SALE row by the system, 3 audit rows; other cinema 404. Regression: combo/booking/staff/catalog/schema suites green.
+- Remaining: web screen; booking/order reference on automatic history rows (MC-46 limitation).

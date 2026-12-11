@@ -104,3 +104,13 @@ pnpm --filter @ticketify/api test:integration -- test/integration/cinema-ops/uc-
 pnpm --filter @ticketify/api test:integration -- test/integration/cinema-ops test/integration/payment test/integration/staff
   Tests: 282 passed, 282 total
 ```
+
+## UC-M07 (12/12/2026)
+
+```
+pnpm --filter @ticketify/api test:integration -- test/integration/cinema-ops/uc-m07
+  first run: 3 passed, 1 failed — history rows of one instant came back in random order (uuid v4 ids);
+  fixed with a `seq` BIGSERIAL column ordered after created_at; rerun 4/4
+jest (integration, maxWorkers=3) schema catalog staff booking cinema-ops   Test Suites: 31 passed; Tests: 547 passed
+pnpm --filter @ticketify/api test:unit                                       Tests: 1264 passed
+```

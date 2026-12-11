@@ -273,17 +273,18 @@ model User {
 
   roomScopes StaffRoomScope[]
 
-  cinemaAssignments CinemaManager[]
+  cinemaAssignments     CinemaManager[]
   /// MC-3: the cinema a POS_STAFF or TICKET_CHECKER works for (at most one).
-  cinemaStaff       CinemaStaff?      @relation("CinemaStaffMember")
-  staffAssigned     CinemaStaff[]     @relation("CinemaStaffAssignedBy")
-  shiftsCreated     StaffShift[]      @relation("StaffShiftCreatedBy")
-  refundsRequested  RefundRequest[]   @relation("RefundRequestedBy")
-  refundsDecided    RefundRequest[]   @relation("RefundDecidedBy")
-  exchangesApproved BookingExchange[]
-  reprintsRequested TicketReprint[]   @relation("ReprintRequestedBy")
-  reprintsApproved  TicketReprint[]   @relation("ReprintApprovedBy")
-  favoriteCinema    Cinema?           @relation("FavoriteCinema", fields: [favoriteCinemaId], references: [id], onDelete: SetNull)
+  cinemaStaff           CinemaStaff?           @relation("CinemaStaffMember")
+  staffAssigned         CinemaStaff[]          @relation("CinemaStaffAssignedBy")
+  shiftsCreated         StaffShift[]           @relation("StaffShiftCreatedBy")
+  refundsRequested      RefundRequest[]        @relation("RefundRequestedBy")
+  refundsDecided        RefundRequest[]        @relation("RefundDecidedBy")
+  exchangesApproved     BookingExchange[]
+  reprintsRequested     TicketReprint[]        @relation("ReprintRequestedBy")
+  reprintsApproved      TicketReprint[]        @relation("ReprintApprovedBy")
+  inventoryTransactions InventoryTransaction[]
+  favoriteCinema        Cinema?                @relation("FavoriteCinema", fields: [favoriteCinemaId], references: [id], onDelete: SetNull)
 
   seatIncidentsOpened   SeatIncident[]    @relation("SeatIncidentOpenedBy")
   seatIncidentsResolved SeatIncident[]    @relation("SeatIncidentResolvedBy")
@@ -453,14 +454,15 @@ model Cinema {
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  rooms     Room[]
-  managers  CinemaManager[]
-  staff     CinemaStaff[]
-  audits    AuditLog[]
-  refunds   RefundRequest[]
-  exchanges BookingExchange[]
-  reprints  TicketReprint[]
-  fans      User[]            @relation("FavoriteCinema")
+  rooms                 Room[]
+  managers              CinemaManager[]
+  staff                 CinemaStaff[]
+  audits                AuditLog[]
+  refunds               RefundRequest[]
+  exchanges             BookingExchange[]
+  reprints              TicketReprint[]
+  inventoryTransactions InventoryTransaction[]
+  fans                  User[]                 @relation("FavoriteCinema")
 
   productStocks    ProductStock[]
   concessionOrders ConcessionOrder[]
@@ -715,19 +717,24 @@ model Product {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  comboItems   ComboItem[]
-  reservations BookingStockReservation[]
-  stocks       ProductStock[]
+  comboItems            ComboItem[]
+  reservations          BookingStockReservation[]
+  stocks                ProductStock[]
+  inventoryTransactions InventoryTransaction[]
 
   @@map("products")
 }
 
 /// Units of one product left to sell at one cinema (ROADMAP C.2). No row = none. CHECK quantity >= 0.
 model ProductStock {
-  productId String   @map("product_id") @db.Uuid
-  cinemaId  String   @map("cinema_id") @db.Uuid
-  quantity  Int      @default(0)
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  productId   String   @map("product_id") @db.Uuid
+  cinemaId    String   @map("cinema_id") @db.Uuid
+  quantity    Int      @default(0)
+  /// UC-M07: hidden from online and counter sales at this cinema while true (MC-22).
+  salePaused  Boolean  @default(false) @map("sale_paused")
+  /// UC-M07: low-stock warning level. CHECK >= 0.
+  minQuantity Int      @default(0) @map("min_quantity")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   cinema  Cinema  @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
@@ -1429,4 +1436,43 @@ model TicketReprint {
   @@index([ticketId])
   @@index([cinemaId, createdAt])
   @@map("ticket_reprints")
+}
+
+/// UC-M07: how a stock quantity changed (MC-23). Manual: RECEIPT, ADJUSTMENT, WRITE_OFF.
+/// Automatic (bookings, counter sales, refunds): SALE (< 0) or RETURN (> 0).
+enum InventoryTxnType {
+  RECEIPT
+  ADJUSTMENT
+  WRITE_OFF
+  SALE
+  RETURN
+
+  @@map("inventory_txn_type")
+}
+
+/// UC-M07: one change of one product's stock at one cinema, written by the trigger
+/// product_stocks_history (never by the application directly). CHECK quantity <> 0.
+model InventoryTransaction {
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Order of the changes inside one instant.
+  seq          BigInt           @default(autoincrement())
+  cinemaId     String           @map("cinema_id") @db.Uuid
+  productId    String           @map("product_id") @db.Uuid
+  type         InventoryTxnType
+  /// Signed change.
+  quantity     Int
+  balanceAfter Int              @map("balance_after")
+  reason       String?
+  /// null = the system (a booking, a counter sale, a refund).
+  actorId      String?          @map("actor_id") @db.Uuid
+  reference    String?
+  createdAt    DateTime         @map("created_at") @db.Timestamptz(3)
+
+  cinema  Cinema  @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  actor   User?   @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([cinemaId, createdAt])
+  @@index([productId])
+  @@map("inventory_transactions")
 }

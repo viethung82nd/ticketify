@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   BookingStatus,
+  InventoryTxnType,
   PaymentProvider,
   PaymentStatus,
   RefundMethod,
@@ -486,3 +487,77 @@ export const PaymentIssueErrorCode = {
 } as const;
 export type PaymentIssueErrorCode =
   (typeof PaymentIssueErrorCode)[keyof typeof PaymentIssueErrorCode];
+
+// ─── UC-M07 inventory ───
+
+export const INVENTORY_LIMITS = {
+  reasonMin: 3,
+  reasonMax: 300,
+  quantityMax: 100_000,
+  historyMax: 200,
+} as const;
+
+/** One product at the cinema: what is left, the warning level, the pause switch. */
+export const inventoryItemSchema = z.object({
+  productId: z.uuid(),
+  name: z.string(),
+  /** Switched off by the admin: not sold anywhere. */
+  isActive: z.boolean(),
+  stockQuantity: z.number().int(),
+  /** Units held by unpaid bookings (already out of stockQuantity). */
+  reservedQuantity: z.number().int(),
+  minQuantity: z.number().int(),
+  lowStock: z.boolean(),
+  salePaused: z.boolean(),
+});
+export type InventoryItem = z.infer<typeof inventoryItemSchema>;
+
+/** Manual moves only; SALE and RETURN are written by the system. */
+export const ManualInventoryType = {
+  RECEIPT: InventoryTxnType.RECEIPT,
+  ADJUSTMENT: InventoryTxnType.ADJUSTMENT,
+  WRITE_OFF: InventoryTxnType.WRITE_OFF,
+} as const;
+export type ManualInventoryType = (typeof ManualInventoryType)[keyof typeof ManualInventoryType];
+
+/**
+ * `POST /manager/cinemas/:cinemaId/inventory/movements`. RECEIPT and WRITE_OFF take a positive
+ * quantity (added / removed); ADJUSTMENT a signed one (the count found minus the system's).
+ */
+export const inventoryMovementSchema = z.object({
+  productId: z.uuid(),
+  type: z.enum(ManualInventoryType),
+  quantity: z.number().int().min(-INVENTORY_LIMITS.quantityMax).max(INVENTORY_LIMITS.quantityMax),
+  reason: z.string().trim().min(INVENTORY_LIMITS.reasonMin).max(INVENTORY_LIMITS.reasonMax),
+});
+export type InventoryMovement = z.infer<typeof inventoryMovementSchema>;
+
+/** `PATCH /manager/cinemas/:cinemaId/inventory/:productId`. */
+export const inventorySettingsSchema = z.object({
+  salePaused: z.boolean().optional(),
+  minQuantity: z.number().int().min(0).max(INVENTORY_LIMITS.quantityMax).optional(),
+});
+export type InventorySettings = z.infer<typeof inventorySettingsSchema>;
+
+export const inventoryTransactionSchema = z.object({
+  id: z.uuid(),
+  productId: z.uuid(),
+  productName: z.string(),
+  type: z.enum(InventoryTxnType),
+  quantity: z.number().int(),
+  balanceAfter: z.number().int(),
+  reason: z.string().nullable(),
+  /** null = the system (bookings, counter sales, refunds). */
+  actorName: z.string().nullable(),
+  reference: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type InventoryTransactionView = z.infer<typeof inventoryTransactionSchema>;
+
+export const InventoryErrorCode = {
+  /** 422 (3a): the move would take the stock below 0; `details.stockQuantity`: recount first. */
+  STOCK_INSUFFICIENT: 'STOCK_INSUFFICIENT',
+  /** 400: RECEIPT / WRITE_OFF need a positive quantity, ADJUSTMENT a non-zero one. */
+  INVALID_QUANTITY: 'INVALID_QUANTITY',
+} as const;
+export type InventoryErrorCode = (typeof InventoryErrorCode)[keyof typeof InventoryErrorCode];

@@ -5,6 +5,8 @@ import { CinemasModule } from '../cinemas/cinemas.module';
 import { PricingModule } from '../pricing/pricing.module';
 import { RealtimeModule } from '../realtime/realtime.module';
 import { EmployeesService } from './employees.service';
+import { InventoryController } from './inventory.controller';
+import { InventoryService } from './inventory.service';
 import { ManagerStaffController, MyShiftsController } from './manager-staff.controller';
 import { ManagerApprovalService } from './manager-approval.service';
 import { ManagerRefundsController, StaffRefundsController } from './refunds.controller';
@@ -26,6 +28,7 @@ import { RoomOpsService } from './room-ops.service';
     RoomOpsController,
     ManagerRefundsController,
     StaffRefundsController,
+    InventoryController,
   ],
   providers: [
     ManagerApprovalService,
@@ -36,6 +39,7 @@ import { RoomOpsService } from './room-ops.service';
     RefundsService,
     ExchangesService,
     TicketCodes,
+    InventoryService,
   ],
   exports: [ManagerApprovalService],
 })

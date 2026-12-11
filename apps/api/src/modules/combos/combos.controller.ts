@@ -24,6 +24,7 @@ import {
 } from '@nestjs/swagger';
 import { type AdminCombo, type Combo, type Product, Role } from '@ticketify/shared';
 import { Public } from '../../common/decorators/public.decorator';
+import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CombosService } from './combos.service';
 import { CreateComboDto, UpdateComboDto } from './dto/combo.dto';
@@ -112,8 +113,12 @@ export class AdminProductsController {
   @ApiCreatedResponse({ description: 'Created, with stockQuantity at ?cinemaId=' })
   @ApiNotFoundResponse({ description: 'CINEMA_NOT_FOUND' })
   @ApiConflictResponse({ description: 'PRODUCT_NAME_TAKEN' })
-  create(@Query() query: ProductCinemaDto, @Body() dto: CreateProductDto): Promise<Product> {
-    return this.products.create(query.cinemaId, dto);
+  create(
+    @CurrentUser() user: AuthUser,
+    @Query() query: ProductCinemaDto,
+    @Body() dto: CreateProductDto,
+  ): Promise<Product> {
+    return this.products.create(query.cinemaId, dto, user.id);
   }
 
   @Patch(':id')
@@ -122,11 +127,12 @@ export class AdminProductsController {
   @ApiConflictResponse({ description: 'PRODUCT_NAME_TAKEN' })
   @ApiUnprocessableEntityResponse({ description: 'STOCK_NEGATIVE' })
   update(
+    @CurrentUser() user: AuthUser,
     @Param('id', uuid) id: string,
     @Query() query: ProductCinemaDto,
     @Body() dto: UpdateProductDto,
   ): Promise<Product> {
-    return this.products.update(id, query.cinemaId, dto);
+    return this.products.update(id, query.cinemaId, dto, user.id);
   }
 
   @Delete(':id')

@@ -36,6 +36,7 @@ erDiagram
     bookings ||--o| booking_exchanges : "old (EXCHANGED)"
     bookings ||--o| booking_exchanges : "new (CONFIRMED)"
     tickets ||--o{ ticket_reprints : "UC-M06"
+    product_stocks ||--o{ inventory_transactions : "UC-M07 history"
     rooms ||--o{ seats : "contains"
     users ||--o{ staff_room_scopes : "may act in"
     rooms ||--o{ staff_room_scopes : ""
@@ -399,7 +400,23 @@ erDiagram
         uuid product_id PK,FK "ON DELETE CASCADE"
         uuid cinema_id PK,FK "ON DELETE RESTRICT"
         int quantity "CHECK >= 0; units left to sell there; no row = 0"
+        boolean sale_paused "UC-M07: hidden from sale at this cinema"
+        int min_quantity "UC-M07: low-stock level; CHECK >= 0"
         timestamptz updated_at
+    }
+
+    inventory_transactions {
+        uuid id PK
+        bigint seq "order within one instant"
+        uuid cinema_id FK
+        uuid product_id FK "ON DELETE CASCADE"
+        inventory_txn_type type "RECEIPT | ADJUSTMENT | WRITE_OFF | SALE | RETURN"
+        int quantity "signed; CHECK <> 0"
+        int balance_after
+        text reason "nullable"
+        uuid actor_id FK "nullable = system"
+        text reference "nullable"
+        timestamptz created_at "written by trigger product_stocks_history"
     }
 
     combo_items {

@@ -185,6 +185,16 @@ export const StockReservationStatus = {
 } as const;
 export type StockReservationStatus = ValueOf<typeof StockReservationStatus>;
 
+/** UC-M07: one change of a cinema's stock. Manual: RECEIPT, ADJUSTMENT, WRITE_OFF. */
+export const InventoryTxnType = {
+  RECEIPT: 'RECEIPT',
+  ADJUSTMENT: 'ADJUSTMENT',
+  WRITE_OFF: 'WRITE_OFF',
+  SALE: 'SALE',
+  RETURN: 'RETURN',
+} as const;
+export type InventoryTxnType = ValueOf<typeof InventoryTxnType>;
+
 /** A movie review (UC-C06). PENDING is held for an admin: the text hit the banned-word list. */
 export const ReviewStatus = {
   VISIBLE: 'VISIBLE',
