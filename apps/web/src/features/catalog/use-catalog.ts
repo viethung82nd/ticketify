@@ -1,4 +1,4 @@
-import type { MovieListQuery, TrendingQuery } from '@ticketify/shared';
+import type { MovieListQuery } from '@ticketify/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import {
@@ -9,7 +9,6 @@ import {
   listAllCurrentMovies,
   listGenres,
   listMovies,
-  listTrendingMovies,
 } from './catalog-api';
 
 /** Query keys. Mutations invalidate `catalogKeys.all` so every list refreshes. */
@@ -17,7 +16,6 @@ export const catalogKeys = {
   all: ['catalog'] as const,
   movies: (query: Partial<MovieListQuery>) => ['catalog', 'movies', query] as const,
   movie: (slug: string) => ['catalog', 'movie', slug] as const,
-  trending: (query: TrendingQuery) => ['catalog', 'trending', query] as const,
   genres: ['catalog', 'genres'] as const,
   adminMovies: (query: Partial<MovieListQuery>) => ['catalog', 'admin-movies', query] as const,
   adminMovie: (id: string) => ['catalog', 'admin-movie', id] as const,
@@ -36,15 +34,6 @@ export const useMovies = (query: Partial<MovieListQuery>) =>
     queryKey: catalogKeys.movies(query),
     queryFn: () => listMovies(query),
     // Keep the old page on screen while the next filter/page loads.
-    placeholderData: keepPreviousData,
-  });
-
-/** The API caches the ranking for 60 s, so refetching sooner would only repeat it. */
-export const useTrendingMovies = (query: TrendingQuery) =>
-  useQuery({
-    queryKey: catalogKeys.trending(query),
-    queryFn: () => listTrendingMovies(query),
-    staleTime: 60_000,
     placeholderData: keepPreviousData,
   });
 
