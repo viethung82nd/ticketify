@@ -35,7 +35,7 @@ export function CinemasPage() {
       <div className="space-y-10">
         {byCity(data).map(([city, cinemas]) => (
           <section key={city} aria-labelledby={`city-${city}`}>
-            <h2 id={`city-${city}`} className="mb-4 font-serif text-2xl font-semibold text-cream">
+            <h2 id={`city-${city}`} className="mb-4 text-2xl font-semibold text-cream">
               {city}
             </h2>
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -43,9 +43,9 @@ export function CinemasPage() {
                 <li key={cinema.id}>
                   <Link
                     to={`/cinemas/${cinema.id}`}
-                    className="block h-full rounded-2xl border border-line/8 bg-surface p-5 transition-colors hover:border-line/25 hover:bg-surface-raised"
+                    className="block h-full panel rounded-3xl p-5 transition-colors hover:border-line/25 hover:bg-surface-raised"
                   >
-                    <p className="font-serif text-lg font-semibold text-cream">{cinema.name}</p>
+                    <p className="text-lg font-semibold text-cream">{cinema.name}</p>
                     <p className="mt-2 flex gap-2 text-sm text-muted-foreground">
                       <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />
                       {cinema.address}
@@ -68,7 +68,9 @@ export function CinemasPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <h1 className="mb-8 font-serif text-4xl font-semibold text-cream">Hệ thống rạp</h1>
+      <h1 className="mb-8 text-3xl font-semibold tracking-[-0.02em] text-cream sm:text-4xl">
+        Hệ thống rạp
+      </h1>
       {body}
     </div>
   );

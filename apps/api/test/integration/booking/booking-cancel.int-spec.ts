@@ -464,6 +464,58 @@ describe('Booking cancel — DELETE /bookings/:id (real Postgres + Redis)', () =
       },
     );
 
+    /** An open SePay bank transfer (the QR on screen), written directly; returns its id. */
+    const transfer = async (bookingId: string) => {
+      const [row] = await db.prisma.$queryRaw<{ id: string }[]>`
+        INSERT INTO payments (id, booking_id, provider, txn_ref, amount, status, updated_at)
+        VALUES (gen_random_uuid(), ${bookingId}::uuid, 'SEPAY', ${randomUUID()}, 90000,
+                'PENDING', ${clock.now()})
+        RETURNING id`;
+      return row!.id;
+    };
+    const paymentStatus = async (id: string) =>
+      (
+        await db.prisma.$queryRaw<{ status: string }[]>`
+          SELECT status::text AS status FROM payments WHERE id = ${id}::uuid`
+      )[0]?.status;
+
+    it('an open SePay transfer does not block: 204, seats released, the transfer EXPIRED', async () => {
+      const { showtime, seat } = await scene();
+      const user = await newUser();
+      const booking = await held(user, showtime.id, [seat('A1'), seat('A2')]);
+      const transferId = await transfer(booking.id);
+
+      expect((await cancel(user, booking.id)).status).toBe(204);
+      expect(await bookingStatus(booking.id)).toBe('EXPIRED');
+      expect(await paymentStatus(transferId)).toBe('EXPIRED');
+      expect((await seatRows(showtime.id)).filter((row) => row.status !== 'AVAILABLE')).toEqual([]);
+    });
+
+    it('an open transfer next to a PENDING VNPay payment: still 409, the transfer left open', async () => {
+      const { showtime, seat } = await scene();
+      const user = await newUser();
+      const booking = await held(user, showtime.id, [seat('A1')]);
+      const transferId = await transfer(booking.id);
+      await payment(booking.id, 'PENDING');
+
+      const res = await cancel(user, booking.id);
+
+      expect(res.status).toBe(409);
+      expect(errorOf(res).code).toBe('BOOKING_HAS_PAYMENT_IN_PROGRESS');
+      expect(await bookingStatus(booking.id)).toBe('PENDING');
+      expect(await paymentStatus(transferId)).toBe('PENDING');
+    });
+
+    it("another user's open transfer is left alone: 404", async () => {
+      const { showtime, seat } = await scene();
+      const owner = await newUser();
+      const booking = await held(owner, showtime.id, [seat('A1')]);
+      const transferId = await transfer(booking.id);
+
+      expect((await cancel(await newUser(), booking.id)).status).toBe(404);
+      expect(await paymentStatus(transferId)).toBe('PENDING');
+    });
+
     it('FAILED and EXPIRED payments do not block: 204, seats released', async () => {
       const { showtime, seat } = await scene();
       const user = await newUser();

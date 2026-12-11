@@ -44,8 +44,8 @@ function StatusBadge({ movie, className }: { movie: Movie; className?: string })
 }
 
 /**
- * A white card with a red top edge: the poster (age rating and status in its corners, an
- * optional big italic number) over the title and one line of detail.
+ * A frosted card: the poster inset with rounded corners (age rating and status in its corners,
+ * an optional big rank number) over the title and one line of detail.
  */
 function PosterCard({
   movie,
@@ -59,23 +59,27 @@ function PosterCard({
   return (
     <Link
       to={`/movies/${movie.slug}`}
-      className="group block h-full overflow-hidden rounded-2xl border-t-4 border-brand-vivid bg-surface shadow-card transition-[box-shadow,transform] duration-200 ease-(--ease-out) outline-none hover:-translate-y-0.5 hover:shadow-lg focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="panel group block h-full rounded-3xl p-2 transition-[box-shadow,transform] duration-200 ease-(--ease-out) outline-none hover:-translate-y-1 hover:shadow-lg focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <div className="relative">
-        <MoviePoster title={movie.title} posterUrl={movie.posterUrl} className="rounded-none" />
+      <div className="relative overflow-hidden rounded-2xl">
+        <MoviePoster
+          title={movie.title}
+          posterUrl={movie.posterUrl}
+          className="rounded-none transition-transform duration-300 ease-(--ease-out) group-hover:scale-[1.03]"
+        />
         <AgeBadge rating={movie.ageRating} className="absolute top-2.5 left-2.5" />
         {rank === undefined ? (
           <StatusBadge movie={movie} className="absolute top-2.5 right-2.5" />
         ) : (
           <span
             aria-hidden
-            className="absolute top-1 right-3 font-serif text-4xl font-semibold text-white italic tabular-nums [text-shadow:0_2px_12px_rgb(0_0_0/0.55)]"
+            className="absolute right-3 bottom-1 text-5xl font-semibold tracking-[-0.04em] text-white tabular-nums [text-shadow:0_2px_14px_rgb(35_34_70/0.6)]"
           >
             {String(rank).padStart(2, '0')}
           </span>
         )}
       </div>
-      <div className="space-y-1 px-4 pt-3 pb-4">{children}</div>
+      <div className="space-y-1 px-2.5 pt-3 pb-2">{children}</div>
     </Link>
   );
 }
@@ -100,7 +104,7 @@ export function MovieCard({ movie }: { movie: Movie }) {
 }
 
 /**
- * Card of the top list: the rank as a big italic number on the poster, then the title and the
+ * Card of the top list: the rank as a big number on the poster, then the title and the
  * tickets sold (or year and length for a movie that only fills the list).
  */
 export function RankedMovieCard({ item }: { item: TrendingMovie }) {
@@ -120,9 +124,9 @@ export function RankedMovieCard({ item }: { item: TrendingMovie }) {
 
 export function MovieCardSkeleton() {
   return (
-    <div aria-hidden className="overflow-hidden rounded-2xl bg-surface shadow-card">
-      <div className="aspect-[2/3] animate-pulse bg-line/5" />
-      <div className="space-y-2 px-4 pt-3 pb-4">
+    <div aria-hidden className="panel rounded-3xl p-2">
+      <div className="aspect-[2/3] animate-pulse rounded-2xl bg-line/5" />
+      <div className="space-y-2 px-2.5 pt-3 pb-2">
         <div className="h-4 w-3/4 animate-pulse rounded bg-line/10" />
         <div className="h-3 w-1/2 animate-pulse rounded bg-line/5" />
       </div>

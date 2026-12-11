@@ -63,7 +63,7 @@ function BookingRow({ booking }: { booking: Booking }) {
   const seats = booking.seats.map((seat) => seat.label).join(', ');
 
   return (
-    <li className="rounded-xl border border-line/8 bg-surface p-5">
+    <li className="panel rounded-2xl p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -117,7 +117,9 @@ export function MyBookingsPage() {
       <header className="flex items-center gap-3">
         <Ticket className="size-6 text-muted-foreground" strokeWidth={1.5} aria-hidden />
         <div className="flex-1">
-          <h1 className="text-3xl leading-tight font-medium text-cream">Vé của tôi</h1>
+          <h1 className="text-3xl leading-tight font-semibold tracking-[-0.02em] text-cream sm:text-4xl">
+            Vé của tôi
+          </h1>
           <p className="text-sm text-muted-foreground">
             “Sắp tới”: suất chưa chiếu xong và đơn đang chờ thanh toán. Mở một đơn đã xác nhận để
             xem mã QR vào rạp, hoặc tải vé PDF.

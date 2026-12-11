@@ -5,18 +5,13 @@
 @import '@fontsource/be-vietnam-pro/400.css';
 @import '@fontsource/be-vietnam-pro/500.css';
 @import '@fontsource/be-vietnam-pro/600.css';
-/* Headings: a high-contrast serif with a true italic for the one accent word (Vietnamese subset). */
-@import '@fontsource/playfair-display/500.css';
-@import '@fontsource/playfair-display/600.css';
-@import '@fontsource/playfair-display/500-italic.css';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --font-heading: var(--heading-font);
-  --font-serif: 'Playfair Display', ui-serif, Georgia, serif;
-  --color-sage: var(--sage);
-  --color-brand-vivid: var(--brand-vivid);
+  --color-sky: var(--sky);
+  --color-peach: var(--peach);
   --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
@@ -69,30 +64,31 @@
 }
 
 /*
- * Ticketify customer theme, "trattoria" (06/12/2026, owner's reference shots): warm paper
- * background, white cards, deep olive ink, sage #9CAF88 for calm panels and a tomato red for the
- * one call to action. The owner's red #E8412C (--brand-vivid) only carries white text at 4.0:1,
- * so text and filled buttons use --brand #CF3822 (4.9:1 on white, 4.5:1 on the paper); the vivid
- * red stays for decoration and large type (underlines, dots, the marquee band).
- * Text pairs keep WCAG AA: muted text is 5.8:1 on the paper, ink on sage 6.4:1.
+ * Ticketify customer theme, "dusk glass" (11/12/2026, owner's reference newdes.jpg and palette
+ * #8DB9F0 sky / #E9E8F8 mist / #F5B69E peach): a twilight sky behind the page (`dusk-sky`),
+ * frosted white panels floating on it (`glass`, and `bg-surface`, which is translucent here),
+ * deep indigo ink for text and the one call to action. The three owner colours are all pale, so
+ * none carries text: sky and peach are grounds and accents, the indigo does the talking.
+ * Text pairs keep WCAG AA: ink on mist 12.5:1, muted text 6.3:1 on mist and 4.7:1 where the sky is
+ * bluest (dusk-sky at 0.6), white on --brand 10:1, ink on sky 7.4:1, ink on peach 8.7:1.
  */
 :root {
   color-scheme: light;
-  --heading-font: 'Playfair Display', ui-serif, Georgia, serif;
-  --brand: #cf3822;
-  --brand-vivid: #e8412c;
+  --heading-font: var(--font-sans);
+  --sky: #8db9f0;
+  --peach: #f5b69e;
+  --brand: #3e3a78;
   --brand-foreground: #fff;
-  --brand-soft: #fbe9e5;
-  --sage: #9caf88;
+  --brand-soft: #e3e2f6;
   /* "cream" is the name of the main text colour (it was cream on the old dark theme). */
-  --cream: #1f2a1c;
+  --cream: #232246;
   /* Base of hairlines and hover tints (`border-line/10`): ink here, white inside `.theme-ink`. */
-  --line: #1f2a1c;
-  --sunken: #efece3;
-  --surface: #fff;
+  --line: #232246;
+  --sunken: #dedcf2;
+  --surface: rgb(255 255 255 / 0.62);
   --surface-raised: #fff;
 
-  --background: #f7f5ef;
+  --background: #e9e8f8;
   --foreground: var(--cream);
   --card: var(--surface);
   --card-foreground: var(--cream);
@@ -100,18 +96,18 @@
   --popover-foreground: var(--cream);
   --primary: var(--brand);
   --primary-foreground: var(--brand-foreground);
-  --secondary: #edeae1;
+  --secondary: #dfdef3;
   --secondary-foreground: var(--cream);
-  --muted: #edeae1;
-  --muted-foreground: #5a6352;
-  --accent: #edeae1;
+  --muted: #e1e0f4;
+  --muted-foreground: #524f78;
+  --accent: #e1e0f4;
   --accent-foreground: var(--cream);
   --destructive: #b42318;
-  --success: #3f6b2f;
-  --border: #e3dfd4;
-  --input: #7f8776;
-  --card-shadow: 0 1px 2px 0 rgb(31 42 28 / 0.05), 0 8px 24px -12px rgb(31 42 28 / 0.12);
-  --overlay: rgb(31 42 28 / 0.55);
+  --success: #2f6b4f;
+  --border: #d6d4ee;
+  --input: #8a88aa;
+  --card-shadow: 0 1px 2px 0 rgb(35 34 70 / 0.04), 0 14px 36px -14px rgb(35 34 70 / 0.2);
+  --overlay: rgb(35 34 70 / 0.5);
   /* One easing curve for every transition. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ring: var(--brand);
@@ -123,38 +119,38 @@
   --radius: 0.75rem;
   /* Customer buttons are pills; admin and staff keep squared ones. */
   --button-radius: 9999px;
-  --sidebar: var(--surface);
+  --sidebar: var(--surface-raised);
   --sidebar-foreground: var(--cream);
   --sidebar-primary: var(--brand);
   --sidebar-primary-foreground: var(--brand-foreground);
-  --sidebar-accent: #edeae1;
+  --sidebar-accent: #e1e0f4;
   --sidebar-accent-foreground: var(--cream);
-  --sidebar-border: #e3dfd4;
+  --sidebar-border: #d6d4ee;
   --sidebar-ring: var(--brand);
   /* Status text written as amber-300 / emerald-300 for the old dark theme reads too pale here. */
   --color-amber-300: #9a4a06;
-  --color-emerald-300: #3f6b2f;
+  --color-emerald-300: #2f6b4f;
 }
 
 /*
- * The dark room: the seat map and the footer sit on deep olive ink, like the auditorium with the
- * lights down. The seat colours were tuned for a dark ground.
+ * The dark room: the seat map sits on indigo night, the sky after sunset, with peach as the
+ * colour of the seats you pick. The seat colours were tuned for a dark ground.
  */
 .theme-ink {
   color-scheme: dark;
-  --cream: #f7f5ef;
+  --cream: #f4f3fc;
   --foreground: var(--cream);
   --card-foreground: var(--cream);
   --line: #fff;
-  --brand: #ff6a52;
-  --brand-foreground: #1a1410;
-  --background: #172015;
-  --sunken: #121a10;
-  --surface: #1f2a1c;
-  --surface-raised: #283424;
-  --secondary: #283424;
-  --muted: #283424;
-  --muted-foreground: #b4bcab;
+  --brand: #f5b69e;
+  --brand-foreground: #232246;
+  --background: #1f1e40;
+  --sunken: #17162f;
+  --surface: #29284f;
+  --surface-raised: #33325c;
+  --secondary: #33325c;
+  --muted: #33325c;
+  --muted-foreground: #bdbbdc;
   --border: rgb(255 255 255 / 10%);
   --ring: var(--brand);
   --color-amber-300: #fcd34d;
@@ -162,9 +158,37 @@
   color: var(--cream);
 }
 
+/* A frosted panel: what floats over the sky or a photo (header pills, hero cards, the footer). */
+@utility glass {
+  background: rgb(255 255 255 / 0.6);
+  border: 1px solid rgb(255 255 255 / 0.75);
+  box-shadow: var(--card-shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+
+/*
+ * The same panel without the blur, for cards in lists: over the smooth sky a blur shows nothing,
+ * and thirty blurred cards make scrolling heavy.
+ */
+@utility panel {
+  background: var(--surface);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  box-shadow: var(--card-shadow);
+}
+
+/* The page's sky, painted once behind everything (app-layout): sky blue up left, peach low right. */
+@utility dusk-sky {
+  background:
+    radial-gradient(70rem 44rem at 0% 0%, rgb(141 185 240 / 0.6), transparent 65%),
+    radial-gradient(60rem 40rem at 100% 100%, rgb(245 182 158 / 0.55), transparent 65%),
+    radial-gradient(40rem 26rem at 100% 0%, rgb(245 182 158 / 0.2), transparent 65%),
+    var(--background);
+}
+
 /*
  * Admin area theme (06/12 owner decision, after Adminator 2026): a calm blue workspace, light by
- * default with a dark variant, kept apart from the customer's yellow auditorium. Admin and staff
+ * default with a dark variant, kept apart from the customer's dusk glass. Admin and staff
  * layouts set `data-admin-theme` on <html> (so dialogs portalled to <body> follow) and remove it on
  * leave. An element may carry it too: the staff seat map stays dark, the theme its seat colours
  * were tuned for.
@@ -325,12 +349,5 @@
   }
   .print-sheet .print-page + .print-page {
     break-before: page;
-  }
-}
-
-/* The home page's red band (MarqueeBand): two equal halves, so sliding one half loops seamlessly. */
-@keyframes marquee {
-  to {
-    transform: translateX(-50%);
   }
 }

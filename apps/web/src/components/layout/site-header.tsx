@@ -1,4 +1,4 @@
-import { ChevronDown, LogIn, LogOut, Menu, UserRound, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, LogIn, LogOut, Menu, X } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
@@ -6,15 +6,16 @@ import { Logo } from '@/components/brand/logo';
 import { logout } from '@/features/auth/auth-api';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { NotificationBell } from '@/features/notifications/notification-bell';
+import { initials } from '@/lib/initials';
 import { cn } from '@/lib/utils';
 import { HeaderSearch } from './header-search';
 import { navItemsFor } from './nav-items';
 
-/** Nav links: the page on screen gets a red underline, the rest are quiet ink. */
+/** Nav links inside the glass bar: the page on screen is filled indigo, the rest are quiet ink. */
 const pillClass = (active: boolean) =>
   cn(
-    'relative flex h-10 items-center rounded-md px-3 text-[15px] whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60 after:absolute after:inset-x-3 after:bottom-0.5 after:h-0.5 after:rounded-full after:bg-brand-vivid after:transition-transform after:duration-200 after:ease-(--ease-out)',
-    active ? 'text-cream after:scale-x-100' : 'text-cream/80 after:scale-x-0 hover:text-cream',
+    'flex h-11 items-center rounded-full px-4 text-[15px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+    active ? 'bg-brand text-brand-foreground' : 'text-cream hover:bg-white/70',
   );
 
 function useNav() {
@@ -33,7 +34,7 @@ function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
   const [pending, setPending] = useState(false);
 
   if (status === 'idle' || status === 'loading') {
-    return <span className="h-5 w-28 animate-pulse rounded-full bg-line/10" aria-hidden />;
+    return <span className="mx-2 h-5 w-28 animate-pulse rounded-full bg-line/10" aria-hidden />;
   }
 
   if (user) {
@@ -44,8 +45,13 @@ function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
     };
     return (
       <DropdownMenu.Root modal={false}>
-        <DropdownMenu.Trigger className="flex h-9 min-w-0 items-center gap-2 rounded-lg px-2 text-sm text-cream transition-colors outline-none hover:bg-line/8 focus-visible:ring-2 focus-visible:ring-ring/60">
-          <UserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <DropdownMenu.Trigger className="flex h-11 min-w-0 items-center gap-2 rounded-full pr-3 pl-1.5 text-sm font-medium text-cream transition-colors outline-none hover:bg-white/70 focus-visible:ring-2 focus-visible:ring-ring/60">
+          <span
+            aria-hidden
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-peach text-xs font-semibold text-[#232246]"
+          >
+            {initials(user.fullName)}
+          </span>
           <span className="max-w-40 truncate" title={user.email}>
             {user.fullName}
           </span>
@@ -55,7 +61,7 @@ function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
           <DropdownMenu.Content
             align="end"
             sideOffset={10}
-            className="z-50 w-56 rounded-xl border border-line/8 bg-popover p-2 shadow-[0_8px_24px_rgb(0_0_0/0.45)] data-[state=open]:animate-in data-[state=open]:fade-in-0"
+            className="z-50 w-56 rounded-2xl border border-line/8 bg-popover p-2 shadow-card data-[state=open]:animate-in data-[state=open]:fade-in-0"
           >
             <DropdownMenu.Item asChild>
               <Link to="/me/bookings" onClick={onNavigate} className={menuItemClass}>
@@ -79,11 +85,11 @@ function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1">
       <Link
         to="/login"
         onClick={onNavigate}
-        className="flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-cream"
+        className="flex h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-cream transition-colors hover:bg-white/70"
       >
         <LogIn className="size-4" aria-hidden />
         Đăng nhập
@@ -91,42 +97,60 @@ function AuthActions({ onNavigate }: { onNavigate?: () => void }) {
       <Link
         to="/register"
         onClick={onNavigate}
-        className="flex h-11 items-center rounded-full bg-brand px-6 text-[15px] font-semibold text-brand-foreground transition-colors hover:bg-brand/90"
+        className="flex h-11 items-center gap-2 rounded-full bg-brand pr-2 pl-5 text-sm font-semibold text-brand-foreground transition-colors hover:bg-brand/90"
       >
         Đăng ký
+        <span
+          aria-hidden
+          className="flex size-7 items-center justify-center rounded-full bg-peach text-[#232246]"
+        >
+          <ArrowRight className="size-4" />
+        </span>
       </Link>
     </div>
   );
 }
 
+/**
+ * Three glass pills floating over the page, as in the owner's reference: the logo; the nav and the
+ * search; the notifications and the account. Narrow screens fold the nav into a disclosure panel.
+ */
 export function SiteHeader() {
   const items = useNav();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <header className="sticky top-0 z-40 bg-background/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-20 max-w-7xl items-center gap-8 px-4 sm:px-6">
-        <Link to="/" aria-label="Ticketify – trang chủ" onClick={closeMenu} className="shrink-0">
+    <header className="sticky top-0 z-40 pt-3">
+      <div className="mx-auto flex max-w-7xl items-center gap-3 px-3 sm:px-6">
+        <Link
+          to="/"
+          aria-label="Ticketify – trang chủ"
+          onClick={closeMenu}
+          className="glass flex h-14 shrink-0 items-center rounded-full pr-5 pl-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
           <Logo />
         </Link>
 
-        {/* Wide screens: the whole nav in one row of pills. */}
-        <nav aria-label="Điều hướng chính" className="hidden items-center gap-1 xl:flex">
-          {items.map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              aria-current={item.active ? 'page' : undefined}
-              className={pillClass(item.active)}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
+        <div className="glass hidden h-14 min-w-0 flex-1 items-center gap-1 rounded-full p-1.5 sm:flex">
+          {/* Wide screens: the whole nav in the bar, then the search. */}
+          <nav aria-label="Điều hướng chính" className="hidden items-center gap-1 xl:flex">
+            {items.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-current={item.active ? 'page' : undefined}
+                className={pillClass(item.active)}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+          <span aria-hidden className="mx-2 hidden h-6 w-px bg-line/12 xl:block" />
+          <HeaderSearch className="min-w-0 flex-1" />
+        </div>
 
-        <div className="ml-auto flex min-w-0 items-center gap-3">
-          <HeaderSearch className="hidden w-56 sm:flex 2xl:w-64" />
+        <div className="glass ml-auto flex h-14 shrink-0 items-center gap-1 rounded-full px-1.5 sm:ml-0">
           <NotificationBell />
           <div className="hidden xl:block">
             <AuthActions />
@@ -137,7 +161,7 @@ export function SiteHeader() {
             aria-controls="mobile-menu"
             aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
             onClick={() => setMenuOpen((open) => !open)}
-            className="flex size-9 items-center justify-center rounded-lg text-cream transition-colors hover:bg-line/8 xl:hidden"
+            className="flex size-11 items-center justify-center rounded-full text-cream transition-colors hover:bg-white/70 xl:hidden"
           >
             {menuOpen ? (
               <X className="size-5" aria-hidden />
@@ -150,9 +174,9 @@ export function SiteHeader() {
 
       {/* Narrower screens: a disclosure panel with the same links. */}
       {menuOpen && (
-        <div id="mobile-menu" className="border-t border-line/8 bg-background xl:hidden">
-          <div className="mx-auto max-w-7xl space-y-4 px-4 py-4 sm:px-6">
-            <HeaderSearch onSearch={closeMenu} className="sm:hidden" />
+        <div id="mobile-menu" className="mx-auto mt-2 max-w-7xl px-3 sm:px-6 xl:hidden">
+          <div className="glass space-y-4 rounded-3xl p-4">
+            <HeaderSearch onSearch={closeMenu} className="bg-surface-raised sm:hidden" />
             <nav aria-label="Điều hướng chính" className="flex flex-wrap gap-1">
               {items.map((item) => (
                 <Link

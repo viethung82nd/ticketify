@@ -1,5 +1,5 @@
 import { CATALOG_LIMITS } from '@ticketify/shared';
-import { Search } from 'lucide-react';
+import { ArrowRight, Search } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { cn } from '@/lib/utils';
@@ -40,7 +40,7 @@ export function HeaderSearch({
       role="search"
       onSubmit={handleSubmit}
       className={cn(
-        'flex h-10 items-center gap-2 rounded-lg border border-line/8 bg-surface pr-1 pl-3 transition-colors focus-within:border-line/25',
+        'flex h-11 items-center gap-2 rounded-full pr-1.5 pl-4 transition-shadow focus-within:ring-2 focus-within:ring-ring/40',
         className,
       )}
     >
@@ -52,15 +52,16 @@ export function HeaderSearch({
         type="search"
         defaultValue={current}
         maxLength={CATALOG_LIMITS.searchMax}
-        placeholder="Tìm phim"
+        placeholder="Tìm phim theo tên"
         aria-label="Tìm phim theo tên"
         className="h-full min-w-0 flex-1 bg-transparent text-sm text-cream outline-none placeholder:text-muted-foreground"
       />
       <button
         type="submit"
-        className="h-8 shrink-0 rounded-md px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-line/8 hover:text-cream"
+        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-brand-foreground transition-[background-color,transform] hover:bg-brand/90 active:scale-95"
       >
-        Tìm
+        <ArrowRight className="size-4" aria-hidden />
+        <span className="sr-only">Tìm</span>
       </button>
     </form>
   );

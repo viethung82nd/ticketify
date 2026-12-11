@@ -56,7 +56,7 @@ function Countdown({
   if (elapsed) return null;
   const urgent = remaining < 60_000;
   return (
-    <div className="flex items-center justify-between gap-4 rounded-xl border border-line/8 bg-surface px-5 py-4">
+    <div className="flex items-center justify-between gap-4 panel rounded-2xl px-5 py-4">
       <div className="flex items-center gap-3">
         <Clock className="size-5 text-muted-foreground" strokeWidth={1.5} aria-hidden />
         <div>
@@ -103,7 +103,7 @@ function ExpiredScreen({
     <div
       role={takeFocus ? undefined : 'alert'}
       data-testid="booking-expired"
-      className="flex flex-col items-center gap-4 rounded-xl border border-line/8 bg-surface px-6 py-12 text-center"
+      className="flex flex-col items-center gap-4 panel rounded-2xl px-6 py-12 text-center"
     >
       <TimerOff className="size-8 text-muted-foreground" strokeWidth={1.5} aria-hidden />
       <div className="space-y-1">
@@ -140,7 +140,7 @@ function StatusLine({ booking, takeFocus }: { booking: Booking; takeFocus: boole
       tabIndex={takeFocus ? -1 : undefined}
       data-focus-target
       role="status"
-      className="flex items-center gap-2 rounded-xl border border-line/8 bg-surface px-5 py-4 font-medium text-cream"
+      className="flex items-center gap-2 panel rounded-2xl px-5 py-4 font-medium text-cream"
     >
       <CircleCheck className="size-5 text-brand" aria-hidden />
       Trạng thái: {STATUS_LABELS[booking.status]}
@@ -216,6 +216,8 @@ function CancelBookingButton({
         <AlertDialogTitle>Hủy đơn {booking.code}?</AlertDialogTitle>
         <AlertDialogDescription>
           Ghế đang giữ sẽ được trả lại ngay cho suất chiếu. Muốn xem phim này bạn cần chọn ghế lại.
+          Nếu bạn vừa chuyển khoản, hãy chờ xác nhận thay vì hủy: tiền về sau khi hủy chỉ giữ lại
+          được ghế khi ghế còn trống, nếu không đơn sẽ được kiểm tra để hoàn tiền.
         </AlertDialogDescription>
         <FormAlert message={cancel.error ? cancelErrorMessage(cancel.error) : null} />
         <div className="flex flex-wrap justify-end gap-2 pt-2">
@@ -320,10 +322,7 @@ export function BookingDetailPage() {
       <BookingStepper current={2} />
 
       {shownSubtotal !== undefined && shownSubtotal !== booking.subtotal && (
-        <p
-          role="status"
-          className="flex gap-2 rounded-xl border border-line/8 bg-surface px-4 py-3 text-sm text-cream"
-        >
+        <p role="status" className="flex gap-2 panel rounded-2xl px-4 py-3 text-sm text-cream">
           <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
           Tạm tính máy chủ tính là {vnd(booking.subtotal)}, khác với {vnd(shownSubtotal)} hiển thị
           lúc chọn (giá combo hoặc giá vé vừa thay đổi). Đơn dùng giá của máy chủ.
@@ -349,10 +348,7 @@ export function BookingDetailPage() {
       {booking.status === BookingStatus.CONFIRMED && <TicketPdfButton bookingId={booking.id} />}
       {booking.status === BookingStatus.CONFIRMED && <TicketQrList bookingId={booking.id} />}
 
-      <section
-        aria-label="Chi tiết đơn"
-        className="relative space-y-5 rounded-xl border border-line/8 bg-surface p-5"
-      >
+      <section aria-label="Chi tiết đơn" className="relative space-y-5 panel rounded-2xl p-5">
         <div>
           <h2 className="text-lg font-medium text-cream">{booking.movie.title}</h2>
           <p className="text-sm text-muted-foreground">

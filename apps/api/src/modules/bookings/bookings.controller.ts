@@ -141,7 +141,7 @@ export class BookingsController {
   @ApiConflictResponse({
     description:
       'BOOKING_NOT_CANCELLABLE: CONFIRMED, NEEDS_REVIEW, or a SUCCESS payment; ' +
-      'BOOKING_HAS_PAYMENT_IN_PROGRESS: a PENDING payment (wait for its result)',
+      'BOOKING_HAS_PAYMENT_IN_PROGRESS: a PENDING VNPay or MoMo payment (wait for its result); an open SePay transfer does not block',
   })
   cancel(@CurrentUser() user: AuthUser, @Param('id', bookingId) id: string): Promise<void> {
     return this.bookings.cancel(user.id, id);

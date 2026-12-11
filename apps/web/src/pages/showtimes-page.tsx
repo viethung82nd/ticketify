@@ -44,7 +44,7 @@ function Filter({
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-12 rounded-xl border-line/15 bg-background text-base font-medium md:text-base"
+        className="h-12 rounded-xl border-line/15 bg-surface-raised text-base font-medium md:text-base"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -67,7 +67,7 @@ function MovieDay({
   showtimes: ShowtimeListItem[];
 }) {
   return (
-    <article className="grid gap-6 rounded-3xl border-t-4 border-brand-vivid bg-surface p-5 shadow-card md:grid-cols-[15rem_minmax(0,1fr)] md:p-6">
+    <article className="panel grid gap-6 rounded-3xl p-5 md:grid-cols-[15rem_minmax(0,1fr)] md:p-6">
       <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-4 md:grid-cols-1">
         <PosterLink movie={movie} />
         <MovieFacts movie={movie} />
@@ -78,7 +78,7 @@ function MovieDay({
             key={room}
             className="grid gap-3 py-4 first:pt-0 last:pb-0 sm:grid-cols-[9rem_minmax(0,1fr)]"
           >
-            <p className="pt-2 font-serif text-lg font-semibold text-cream">{room}</p>
+            <p className="pt-2 text-lg font-semibold text-cream">{room}</p>
             <TimeChips room={room} date={date} showtimes={list} />
           </li>
         ))}
@@ -189,8 +189,8 @@ export function ShowtimesPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6">
       <header className="space-y-2">
-        <span aria-hidden className="mb-4 block h-0.5 w-10 rounded-full bg-brand-vivid" />
-        <h1 className="text-4xl leading-[1.05] font-semibold tracking-[-0.02em] text-cream sm:text-5xl">
+        <span aria-hidden className="mb-4 block h-1 w-10 rounded-full bg-peach" />
+        <h1 className="text-3xl leading-[1.1] font-semibold tracking-[-0.02em] text-cream sm:text-4xl">
           Lịch chiếu
         </h1>
         <p className="text-base text-muted-foreground">

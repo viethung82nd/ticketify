@@ -37,10 +37,7 @@ const REASON_LABELS: Record<LoyaltyReason, string> = {
 
 function Card({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
   return (
-    <section
-      aria-label={title}
-      className="space-y-4 rounded-xl border border-line/8 bg-surface p-5"
-    >
+    <section aria-label={title} className="space-y-4 panel rounded-2xl p-5">
       <h2 className="flex items-center gap-2 text-lg font-semibold text-cream">
         {icon}
         {title}
@@ -371,7 +368,9 @@ export function ProfilePage() {
     <section className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6">
       <header className="flex items-center gap-3">
         <UserRound className="size-6 text-muted-foreground" strokeWidth={1.5} aria-hidden />
-        <h1 className="text-3xl leading-tight font-medium text-cream">Tài khoản</h1>
+        <h1 className="text-3xl leading-tight font-semibold tracking-[-0.02em] text-cream sm:text-4xl">
+          Tài khoản
+        </h1>
       </header>
       <PointsCard />
       {isPending ? (

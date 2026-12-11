@@ -30,7 +30,9 @@ export function AppLayout() {
   // One socket for the signed-in user's notifications, for as long as the app is open.
   useNotificationStream();
   return (
-    <div className="flex min-h-svh flex-col bg-background text-foreground">
+    <div className="flex min-h-svh flex-col text-foreground">
+      {/* The sky stays put while the page scrolls over it. */}
+      <div aria-hidden className="dusk-sky fixed inset-0 -z-10" />
       <SkipLink />
       <SiteHeader />
       <main id={MAIN_ID} tabIndex={-1} className="w-full flex-1 outline-none">

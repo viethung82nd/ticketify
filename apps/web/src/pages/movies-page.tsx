@@ -66,7 +66,9 @@ export function MoviesPage() {
   return (
     <section className="mx-auto max-w-7xl px-4 pt-12 sm:px-6">
       <div className="space-y-1.5">
-        <h1 className="text-3xl leading-tight font-medium text-cream">Phim</h1>
+        <h1 className="text-3xl leading-tight font-semibold tracking-[-0.02em] text-cream sm:text-4xl">
+          Phim
+        </h1>
         <p className="text-muted-foreground">
           Chọn phim bạn muốn xem, lịch chiếu sẽ có trên trang phim.
         </p>
@@ -76,7 +78,7 @@ export function MoviesPage() {
         <div
           role="tablist"
           aria-label="Trạng thái phim"
-          className="flex w-fit gap-1 rounded-lg border border-line/8 bg-surface p-1"
+          className="glass flex w-fit gap-1 rounded-full p-1"
         >
           {TABS.map((tab) => {
             const active = query.status === tab.status;
@@ -88,10 +90,8 @@ export function MoviesPage() {
                 aria-selected={active}
                 onClick={() => update({ status: tab.status, page: undefined })}
                 className={cn(
-                  'h-8 rounded-md px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-                  active
-                    ? 'bg-brand text-brand-foreground'
-                    : 'text-muted-foreground hover:bg-line/6 hover:text-cream',
+                  'h-10 rounded-full px-5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+                  active ? 'bg-brand text-brand-foreground' : 'text-cream hover:bg-white/70',
                 )}
               >
                 {tab.label}

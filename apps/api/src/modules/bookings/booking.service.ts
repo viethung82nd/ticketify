@@ -562,12 +562,19 @@ export class BookingService {
    * booking is already over and is left as it is (idempotent). CONFIRMED and NEEDS_REVIEW are
    * `409 BOOKING_NOT_CANCELLABLE`; an unknown booking and another user's get the same `404`.
    * A PENDING booking with a SUCCESS payment is `409 BOOKING_NOT_CANCELLABLE` too, one with a
-   * PENDING payment `409 BOOKING_HAS_PAYMENT_IN_PROGRESS`; FAILED and EXPIRED payments do not block.
+   * PENDING VNPay or MoMo payment `409 BOOKING_HAS_PAYMENT_IN_PROGRESS` (the customer may be paying
+   * at the gateway); FAILED and EXPIRED payments do not block. A PENDING SePay transfer does not
+   * block either: it stays open until the money arrives or the booking expires, so it would keep
+   * the customer from cancelling at all. It becomes EXPIRED with the booking, as on an expiry, and
+   * a transfer that still arrives later is recorded the same way (seats taken back, or review).
    *
    * A cancelled booking is stored as EXPIRED: telling "cancelled by the user" from "ran out of
    * time" needs a new BookingStatus value, which waits for the owner (ROADMAP "Quyết định chờ").
    *
    * Locks, in the order of `expireBooking` (PLAN §4: Payment → Booking → ShowtimeSeat):
+   * 0. the booking's PENDING SePay payments `FOR UPDATE`, before the booking row like the expiry
+   *    and the webhook (`settlePayment`): a webhook settling one right now is waited for, and the
+   *    payment is then SUCCESS and no longer PENDING, so it is not taken;
    * 1. the booking row `FOR UPDATE` — waits for an expiry running on the same booking (it holds
    *    the row for milliseconds); once that commits the booking is EXPIRED and this is a no-op.
    *    It also waits for a payment creation (`PaymentService.createVnpay`, FOR KEY SHARE on the
@@ -581,6 +588,15 @@ export class BookingService {
    */
   async cancel(userId: string, bookingId: string): Promise<void> {
     const released = await this.prisma.$transaction(async (tx) => {
+      // 0. Open bank transfers of the owner's booking, locked before the booking row (PLAN §4).
+      const transfers = await tx.$queryRaw<{ id: string }[]>`
+        SELECT p.id FROM payments p JOIN bookings b ON b.id = p.booking_id
+        WHERE p.booking_id = ${bookingId}::uuid AND b.user_id = ${userId}::uuid
+          AND p.provider = 'SEPAY' AND p.status = 'PENDING'
+        ORDER BY p.created_at, p.id
+        FOR UPDATE OF p`;
+      const transferIds = new Set(transfers.map((row) => row.id));
+
       // 1. Only the owner's booking: another user's is "not found" as well (never 403).
       const [booking] = await tx.$queryRaw<{ status: BookingStatus; showtime_id: string }[]>`
         SELECT status::text AS status, showtime_id FROM bookings
@@ -599,15 +615,25 @@ export class BookingService {
       //    SUCCESS (→ 409). Without a lock on payments, so this never waits on the IPN's payment
       //    lock; a cancel that needs the payment locked must take it before the booking row
       //    (PLAN §4).
-      const payments = await tx.$queryRaw<{ status: PaymentStatus }[]>`
-        SELECT status::text AS status FROM payments WHERE booking_id = ${bookingId}::uuid`;
+      //    Open transfers locked in step 0 do not count; a PENDING payment that is not one of them
+      //    (VNPay, MoMo, or a transfer opened between steps 0 and 1) still does.
+      const payments = await tx.$queryRaw<{ id: string; status: PaymentStatus }[]>`
+        SELECT id, status::text AS status FROM payments WHERE booking_id = ${bookingId}::uuid`;
       if (payments.some((p) => p.status === PaymentStatus.SUCCESS)) throw notCancellable();
-      if (payments.some((p) => p.status === PaymentStatus.PENDING)) throw paymentInProgress();
+      if (payments.some((p) => p.status === PaymentStatus.PENDING && !transferIds.has(p.id))) {
+        throw paymentInProgress();
+      }
 
-      // 4. The booking is over.
+      // 4. The booking is over, and so are its open transfers. EXPIRED is not a final payment
+      //    status: money that still arrives for one is recorded (`settlePayment`, branch B or C).
       await tx.$executeRaw`
         UPDATE bookings SET status = 'EXPIRED', updated_at = ${this.clock.now()}
         WHERE id = ${bookingId}::uuid AND status = 'PENDING'`;
+      if (transferIds.size > 0) {
+        await tx.$executeRaw`
+          UPDATE payments SET status = 'EXPIRED', updated_at = ${this.clock.now()}
+          WHERE id = ANY(${[...transferIds]}::uuid[]) AND status = 'PENDING'`;
+      }
       // 5. Its seats, in seat_id order like every other flow that locks seats.
       await tx.$queryRaw`
         SELECT seat_id FROM showtime_seats

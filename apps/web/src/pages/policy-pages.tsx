@@ -14,7 +14,7 @@ function PolicyLayout({
   usePageTitle(title);
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      <h1 className="font-serif text-4xl font-semibold text-cream">{title}</h1>
+      <h1 className="text-3xl font-semibold tracking-[-0.02em] text-cream sm:text-4xl">{title}</h1>
       <p className="mt-3 text-muted-foreground">{intro}</p>
       <div className="mt-8 space-y-8">{children}</div>
     </div>
@@ -24,7 +24,7 @@ function PolicyLayout({
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-2">
-      <h2 className="font-serif text-xl font-semibold text-cream">{title}</h2>
+      <h2 className="text-xl font-semibold text-cream">{title}</h2>
       <div className="space-y-2 text-sm leading-relaxed text-cream/90">{children}</div>
     </section>
   );
