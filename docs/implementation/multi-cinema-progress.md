@@ -2,9 +2,9 @@
 
 ## NEXT ACTION
 
-- Unfinished task: Phase C backend, UC-M06 (reprint approval, ticket print_count) then UC-M09.
-- Last completed test: `pnpm test:integration -- test/integration/schema test/integration/cinema-ops` → 126/126; unit 1263/1263 (12/12/2026).
-- Next command / file: migration `tickets.print_count` + `ticket_reprints`; `modules/staff/desk.service.ts` print path.
+- Unfinished task: Phase C backend, UC-M09 (pending orders, gateway query, manual issue).
+- Last completed test: `pnpm test:integration -- test/integration/cinema-ops/uc-m06 test/integration/staff` → 19/19 (12/12/2026).
+- Next command / file: `modules/payment/admin-payments.service.ts` (existing recheck) → manager-scoped wrapper in `modules/cinema-ops`.
 - Web screens (all UCs) are done in one pass after the backend (decision MC-32).
 
 ## Session log
@@ -22,7 +22,7 @@
 | UC-M03 | IMPLEMENTED (API) | 9/9 integration; web pending |
 | UC-M04 | IMPLEMENTED (API) | 7/7 integration; automatic gateway refund BLOCKED (MC-9); web pending |
 | UC-M05 | IMPLEMENTED (API) | 6/6 integration; web pending |
-| UC-M06 | NOT_STARTED | |
+| UC-M06 | IMPLEMENTED (API) | 4/4 integration + staff suite 15/15; web pending |
 | UC-M07 | NOT_STARTED | |
 | UC-M08 | NOT_STARTED | |
 | UC-M09 | NOT_STARTED | |
@@ -88,3 +88,10 @@
 - Tests: `uc-m05-exchanges.int-spec.ts` (6): same price → EXCHANGED/VOID/freed, new CONFIRMED, old payment untouched, link row; Δ>0 payment required then cash with change, cinema report revenue = paid + Δ; Δ<0 kept; orphan override recorded; refusals (taken seat, count, wrong PIN, other cinema, checked in); online booking notified.
 - Result: 6/6; report suites (admin-reports, sales-report) 25/25.
 - Remaining: web exchange dialog (seat map picker reuse).
+
+### UC-M06 — IMPLEMENTED (API)
+
+- Features: print counting (MC-41), `POST /staff/bookings/:id/reprint` with manager email + PIN + reason, 3a checked-in refusal with time and codes, `ticket_reprints` rows (requester, approver, reason, time), audit `tickets.reprinted` without PIN; print count in the manager's booking case; POS special discount approved by the manager (MC-42).
+- Files: migration `20261212160000_ticket_reprints`; `modules/staff/{desk.service,desk.controller,pos.service,staff.module,dto/pos.dto}.ts`; `modules/cinema-ops/refunds.service.ts` (printCount); shared `schemas/cinema-ops.ts`, `schemas/staff.ts`.
+- Tests: `uc-m06-reprints.int-spec.ts` (4): first print OK then 409 with count, wrong PIN 403, approved reprint keeps codes, counts 2, two reprint rows, audit, booking case shows counts; checked-in → 409 with time, nothing recorded; other cinema's manager can't approve, other cinema's cashier can't ask; special discount too large 422, wrong PIN 403, applied with change and audit. Existing staff suite 15/15 (first print unchanged).
+- Remaining: web popup at the counter (manager email + PIN) on 409 REPRINT_NEEDS_APPROVAL, discount field.

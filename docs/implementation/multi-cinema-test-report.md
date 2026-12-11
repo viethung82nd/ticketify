@@ -85,3 +85,11 @@ test/integration/schema + test/integration/cinema-ops                           
 pnpm --filter @ticketify/api test:unit                                                   Tests: 1263 passed, 1263 total
 apps/web: tsc --noEmit clean (new booking statuses mapped)
 ```
+
+## UC-M06 (12/12/2026)
+
+```
+pnpm --filter @ticketify/api test:integration -- test/integration/cinema-ops/uc-m06 test/integration/staff   Tests: 19 passed, 19 total
+```
+(First run: 19 failed at boot — `ReferenceError: Cannot access 'ManagerDiscountDto' before initialization`
+(decorator metadata of a class declared later). Fixed by declaring the DTO first; rerun 19/19.)

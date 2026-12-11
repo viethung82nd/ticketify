@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { managerDiscountSchema } from './cinema-ops.js';
 import { Audience, PaymentProvider, type Role } from '../enums.js';
 import { Permission, rolesWith } from './admin-users.js';
 import { bookingSchema } from './booking.js';
@@ -103,6 +104,8 @@ export const posCheckoutRequestSchema = z.object({
   cashReceived: z.number().int().optional(),
   /** Selling next to a single empty seat (S8) needs a reason, recorded in the audit log. */
   orphanOverrideReason: z.string().max(POS_LIMITS.overrideReasonMax).optional(),
+  /** UC-M06: a special discount approved by the cinema's manager (email + PIN), audited. */
+  managerDiscount: managerDiscountSchema.optional(),
 });
 export type PosCheckoutRequest = z.infer<typeof posCheckoutRequestSchema>;
 
@@ -133,6 +136,8 @@ export const StaffErrorCode = {
   SEAT_INCIDENT_NOT_FOUND: 'SEAT_INCIDENT_NOT_FOUND',
   /** 409: the booking can no longer be paid (expired, or its seats were lost). */
   POS_BOOKING_NOT_PAYABLE: 'POS_BOOKING_NOT_PAYABLE',
+  /** 422 (UC-M06): the manager's special discount is larger than the amount to pay. */
+  DISCOUNT_TOO_LARGE: 'DISCOUNT_TOO_LARGE',
 } as const;
 export type StaffErrorCode = (typeof StaffErrorCode)[keyof typeof StaffErrorCode];
 

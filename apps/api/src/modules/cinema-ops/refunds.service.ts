@@ -134,6 +134,7 @@ export class RefundsService {
         seatLabel: seatLabel(ticket.showtimeSeat.seat),
         status: ticket.status,
         checkedInAt: ticket.checkedInAt?.toISOString() ?? null,
+        printCount: ticket.printCount,
       })),
       payments: booking.payments.map((payment) => ({
         id: payment.id,

@@ -246,6 +246,8 @@ export const bookingCaseSchema = z.object({
       seatLabel: z.string(),
       status: z.enum(TicketStatus),
       checkedInAt: z.string().nullable(),
+      /** UC-M06: paper copies printed so far. */
+      printCount: z.number().int(),
     }),
   ),
   payments: z.array(
@@ -384,3 +386,28 @@ export const ExchangeErrorCode = {
   CASH_NOT_ENOUGH: 'CASH_NOT_ENOUGH',
 } as const;
 export type ExchangeErrorCode = (typeof ExchangeErrorCode)[keyof typeof ExchangeErrorCode];
+
+// ─── UC-M06 reprints and authorized discounts ───
+
+export const REPRINT_LIMITS = { reasonMin: 3, reasonMax: 300 } as const;
+
+/** `POST /staff/bookings/:id/reprint`: the manager approves at the counter (email + PIN). */
+export const reprintRequestSchema = managerApprovalSchema.extend({
+  reason: z.string().trim().min(REPRINT_LIMITS.reasonMin).max(REPRINT_LIMITS.reasonMax),
+});
+export type ReprintRequest = z.infer<typeof reprintRequestSchema>;
+
+export const ReprintErrorCode = {
+  /** The tickets were printed already: a reprint needs the manager (details.printCount). */
+  REPRINT_NEEDS_APPROVAL: 'REPRINT_NEEDS_APPROVAL',
+  /** 3a: scanned at the door at details.checkedInAt; never reprinted. */
+  TICKET_CHECKED_IN: 'TICKET_CHECKED_IN',
+} as const;
+export type ReprintErrorCode = (typeof ReprintErrorCode)[keyof typeof ReprintErrorCode];
+
+/** POS checkout: a special discount the manager approves at the counter (UC-M06). */
+export const managerDiscountSchema = managerApprovalSchema.extend({
+  amount: z.number().int().positive(),
+  reason: z.string().trim().min(REPRINT_LIMITS.reasonMin).max(REPRINT_LIMITS.reasonMax),
+});
+export type ManagerDiscount = z.infer<typeof managerDiscountSchema>;

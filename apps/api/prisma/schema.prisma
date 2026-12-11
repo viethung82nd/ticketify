@@ -281,6 +281,8 @@ model User {
   refundsRequested  RefundRequest[]   @relation("RefundRequestedBy")
   refundsDecided    RefundRequest[]   @relation("RefundDecidedBy")
   exchangesApproved BookingExchange[]
+  reprintsRequested TicketReprint[]   @relation("ReprintRequestedBy")
+  reprintsApproved  TicketReprint[]   @relation("ReprintApprovedBy")
   favoriteCinema    Cinema?           @relation("FavoriteCinema", fields: [favoriteCinemaId], references: [id], onDelete: SetNull)
 
   seatIncidentsOpened   SeatIncident[]    @relation("SeatIncidentOpenedBy")
@@ -457,6 +459,7 @@ model Cinema {
   audits    AuditLog[]
   refunds   RefundRequest[]
   exchanges BookingExchange[]
+  reprints  TicketReprint[]
   fans      User[]            @relation("FavoriteCinema")
 
   productStocks    ProductStock[]
@@ -857,6 +860,7 @@ model Booking {
   refunds       RefundRequest[]
   exchangedTo   BookingExchange?     @relation("ExchangeOld")
   exchangedFrom BookingExchange?     @relation("ExchangeNew")
+  reprints      TicketReprint[]
 
   @@unique([userId, idempotencyKey])
   @@index([status, holdUntil])
@@ -965,12 +969,15 @@ model Ticket {
   status        TicketStatus @default(ISSUED)
   checkedInAt   DateTime?    @map("checked_in_at") @db.Timestamptz(3)
   checkedInById String?      @map("checked_in_by_id") @db.Uuid
+  /// UC-M06: paper copies printed; the second needs a manager's approval (ticket_reprints).
+  printCount    Int          @default(0) @map("print_count")
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  booking      Booking      @relation(fields: [bookingId], references: [id])
-  showtimeSeat ShowtimeSeat @relation(fields: [showtimeId, seatId], references: [showtimeId, seatId])
-  checkedInBy  User?        @relation("TicketCheckedInBy", fields: [checkedInById], references: [id])
+  booking      Booking         @relation(fields: [bookingId], references: [id])
+  showtimeSeat ShowtimeSeat    @relation(fields: [showtimeId, seatId], references: [showtimeId, seatId])
+  checkedInBy  User?           @relation("TicketCheckedInBy", fields: [checkedInById], references: [id])
+  reprints     TicketReprint[]
 
   @@index([bookingId])
   @@index([showtimeId, seatId])
@@ -1400,4 +1407,26 @@ model BookingExchange {
 
   @@index([cinemaId, createdAt])
   @@map("booking_exchanges")
+}
+
+/// UC-M06: one approved reprint of one ticket.
+model TicketReprint {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  ticketId      String   @map("ticket_id") @db.Uuid
+  bookingId     String   @map("booking_id") @db.Uuid
+  cinemaId      String   @map("cinema_id") @db.Uuid
+  requestedById String   @map("requested_by_id") @db.Uuid
+  approvedById  String   @map("approved_by_id") @db.Uuid
+  reason        String
+  createdAt     DateTime @map("created_at") @db.Timestamptz(3)
+
+  ticket      Ticket  @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  booking     Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  cinema      Cinema  @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
+  requestedBy User    @relation("ReprintRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy  User    @relation("ReprintApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+
+  @@index([ticketId])
+  @@index([cinemaId, createdAt])
+  @@map("ticket_reprints")
 }

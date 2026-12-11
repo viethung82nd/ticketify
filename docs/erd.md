@@ -35,6 +35,7 @@ erDiagram
     payments |o--o{ refund_requests : "the payment refunded"
     bookings ||--o| booking_exchanges : "old (EXCHANGED)"
     bookings ||--o| booking_exchanges : "new (CONFIRMED)"
+    tickets ||--o{ ticket_reprints : "UC-M06"
     rooms ||--o{ seats : "contains"
     users ||--o{ staff_room_scopes : "may act in"
     rooms ||--o{ staff_room_scopes : ""
@@ -169,6 +170,17 @@ erDiagram
         uuid payment_id FK "CASH / CARD_POS on the new booking; NULL iff collected = 0"
         uuid approved_by_id FK "manager (PIN)"
         text orphan_override_reason
+        timestamptz created_at
+    }
+
+    ticket_reprints {
+        uuid id PK
+        uuid ticket_id FK "never CHECKED_IN when reprinted"
+        uuid booking_id FK
+        uuid cinema_id FK
+        uuid requested_by_id FK "POS staff"
+        uuid approved_by_id FK "manager (email + PIN)"
+        text reason
         timestamptz created_at
     }
 
@@ -469,6 +481,7 @@ erDiagram
         ticket_status status "ISSUED | CHECKED_IN | VOID"
         timestamptz checked_in_at "nullable"
         uuid checked_in_by_id FK "nullable, staff user"
+        int print_count "UC-M06: paper copies; CHECK >= 0"
         timestamptz created_at
         timestamptz updated_at
     }
