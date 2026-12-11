@@ -1,4 +1,3 @@
-import type { Movie } from '@ticketify/shared';
 import type { ReactNode } from 'react';
 import {
   Carousel,
@@ -7,7 +6,7 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from '@/components/ui/carousel';
-import { MovieCard, MovieCardSkeleton } from './movie-card';
+import { MovieCardSkeleton } from './movie-card';
 import { EmptyState, ErrorState } from './query-states';
 
 /** Cards per view: 2 on phones up to 6 on wide screens. */
@@ -15,7 +14,7 @@ const ITEM = 'basis-1/2 sm:basis-1/3 md:basis-1/4 lg:basis-1/5 xl:basis-1/6';
 
 /** Round arrow over the poster row, hidden on touch-size screens and when it cannot move. */
 const ARROW =
-  'inset-y-auto top-[38%] my-0 hidden size-10 -translate-y-1/2 rounded-full border-0 bg-surface text-cream shadow-card hover:bg-background hover:text-cream disabled:opacity-0 sm:inline-flex';
+  'inset-y-auto top-[38%] my-0 hidden size-10 -translate-y-1/2 rounded-full border-0 bg-surface-raised text-cream shadow-card hover:bg-surface-raised hover:text-brand disabled:opacity-0 sm:inline-flex';
 
 interface PosterCarouselProps<T> {
   /** Names the carousel region for screen readers. */
@@ -86,17 +85,4 @@ export function PosterCarousel<T>({
       <CarouselNext className={`right-2 ${ARROW}`} />
     </Carousel>
   );
-}
-
-const movieKey = (movie: Movie) => movie.id;
-const movieCard = (movie: Movie) => <MovieCard movie={movie} />;
-
-/** `PosterCarousel` of plain movie cards. */
-export function MovieCarousel({
-  movies,
-  ...rest
-}: Omit<PosterCarouselProps<Movie>, 'items' | 'itemKey' | 'renderItem'> & {
-  movies: Movie[] | undefined;
-}) {
-  return <PosterCarousel items={movies} itemKey={movieKey} renderItem={movieCard} {...rest} />;
 }
