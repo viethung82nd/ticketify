@@ -18,11 +18,7 @@ const COLUMNS: FooterColumn[] = [
   },
   {
     title: 'Rạp',
-    items: [
-      { label: 'Thông tin rạp', to: '/cinemas' },
-      { label: 'Giá vé', to: '/cinemas' },
-      { label: 'Combo bắp nước' },
-    ],
+    items: [{ label: 'Thông tin rạp' }, { label: 'Giá vé' }, { label: 'Combo bắp nước' }],
   },
   {
     title: 'Công ty',
@@ -42,7 +38,7 @@ const COLUMNS: FooterColumn[] = [
 export function SiteFooter() {
   return (
     <footer className="mx-auto mt-24 w-full max-w-7xl px-3 pb-6 sm:px-6">
-      <div className="panel rounded-[2rem]">
+      <div className="panel rounded-3xl">
         <div className="grid grid-cols-2 gap-10 px-6 py-10 sm:px-10 md:grid-cols-[1.4fr_repeat(4,1fr)]">
           <div className="col-span-2 space-y-3 md:col-span-1">
             <Logo />

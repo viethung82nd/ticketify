@@ -1,7 +1,8 @@
 import { can, Permission, type Role, STAFF_AREA_ROLES } from '@ticketify/shared';
 
 export interface NavItem {
-  to: string;
+  /** The page it links to, or `null` for "Rạp", which opens the list of cinemas instead. */
+  to: string | null;
   label: string;
   /** Whether the item is the page on screen. */
   isActive: (pathname: string) => boolean;
@@ -12,7 +13,7 @@ const startsWith = (prefix: string) => (pathname: string) =>
 
 // The logo links home; the signed-in user's pages live in the profile menu.
 const PUBLIC_NAV: NavItem[] = [
-  { to: '/cinemas', label: 'Rạp', isActive: startsWith('/cinemas') },
+  { to: null, label: 'Rạp', isActive: startsWith('/cinemas') },
   { to: '/showtimes', label: 'Lịch chiếu', isActive: (pathname) => pathname === '/showtimes' },
 ];
 
