@@ -3,11 +3,13 @@ import {
   ApprovalErrorCode,
   CinemaOpsErrorCode,
   ExchangeErrorCode,
+  FeedbackCategory,
   FeedbackErrorCode,
   formatVnd,
   InventoryErrorCode,
   PaymentIssueErrorCode,
   PosShiftErrorCode,
+  RefundReason,
   RefundErrorCode,
   ReprintErrorCode,
   ShowtimeErrorCode,
@@ -24,6 +26,20 @@ import { cinemaDate, cinemaTime } from '@/lib/cinema-time';
 export const vnd = (amount: number) => `${formatVnd(amount)} ₫`;
 export const when = (iso: string) =>
   `${cinemaTime(iso)} ${cinemaDate(iso).split('-').reverse().join('/')}`;
+
+export const REFUND_REASON_LABELS: Record<RefundReason, string> = {
+  [RefundReason.CUSTOMER_CANCEL]: 'Khách hủy',
+  [RefundReason.TECHNICAL_FAULT]: 'Lỗi kỹ thuật',
+  [RefundReason.POS_MISTAKE]: 'Bán nhầm tại quầy',
+  [RefundReason.OTHER]: 'Khác',
+};
+
+export const CATEGORY_LABELS: Record<FeedbackCategory, string> = {
+  [FeedbackCategory.SERVICE]: 'Dịch vụ',
+  [FeedbackCategory.FACILITY]: 'Cơ sở vật chất',
+  [FeedbackCategory.CLEANLINESS]: 'Vệ sinh',
+  [FeedbackCategory.OTHER]: 'Khác',
+};
 
 const MESSAGES: Record<string, string> = {
   [ApprovalErrorCode.MANAGER_PIN_NOT_SET]:

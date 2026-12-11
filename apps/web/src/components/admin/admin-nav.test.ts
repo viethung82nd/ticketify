@@ -16,10 +16,10 @@ describe('adminSectionOf', () => {
     expect(adminSectionOf('/admin/review')?.item.label).toBe('Đơn cần xử lý');
   });
 
-  it('lists the 15 admin pages once each, in 5 groups', () => {
+  it('lists the 16 admin pages once each, in 5 groups', () => {
     const paths = ADMIN_NAV.flatMap((group) => group.items.map((item) => item.to));
     expect(ADMIN_NAV).toHaveLength(5);
-    expect(new Set(paths).size).toBe(15);
+    expect(new Set(paths).size).toBe(16);
   });
 
   it('gives a manager the pages of the cinema in the address', () => {
@@ -29,5 +29,7 @@ describe('adminSectionOf', () => {
     expect(adminSectionOf(`${base}/showtimes/new`)?.item.label).toBe('Suất chiếu');
     expect(adminSectionOf('/manager')?.item.label).toBe('Rạp của tôi');
     expect(adminSectionOf('/manager/cinemas/c1/rooms')?.group).toBe('Rạp');
+    expect(adminSectionOf(`${base}/booking-ops`)?.group).toBe('Vận hành');
+    expect(adminSectionOf(`${base}/feedback`)?.item.label).toBe('Góp ý');
   });
 });
