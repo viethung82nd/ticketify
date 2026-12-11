@@ -1,6 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { SCHEDULE_COPY_LIMITS, ShowtimeAudio } from '@ticketify/shared';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional, IsUUID } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsUUID,
+} from 'class-validator';
 import { IsIsoDate, IsIsoInstant } from '../../../common/dto/validators';
 
 /**
@@ -31,6 +40,48 @@ export class CreateShowtimeDto {
   @IsOptional()
   @IsBoolean()
   isSpecial?: boolean;
+
+  @ApiPropertyOptional({ enum: ShowtimeAudio, description: 'MC-19, default SUBTITLED' })
+  @IsOptional()
+  @IsIn(Object.values(ShowtimeAudio))
+  audio?: ShowtimeAudio;
+}
+
+/** Mirrors `updateShowtimeRequestSchema` (UC-M01 5b). */
+export class UpdateShowtimeDto {
+  @ApiPropertyOptional({ example: '2026-11-02T21:00:00+07:00' })
+  @IsOptional()
+  @IsIsoInstant()
+  startsAt?: string;
+
+  @ApiPropertyOptional({ enum: ShowtimeAudio })
+  @IsOptional()
+  @IsIn(Object.values(ShowtimeAudio))
+  audio?: ShowtimeAudio;
+}
+
+/** Mirrors `copyScheduleRequestSchema` (UC-M01 3a). */
+export class CopyScheduleDto {
+  @ApiProperty({ example: '2026-12-02' })
+  @IsIsoDate()
+  fromDate: string;
+
+  @ApiProperty({ example: ['2026-12-03', '2026-12-04'] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(SCHEDULE_COPY_LIMITS.toDatesMax)
+  @IsIsoDate({ each: true })
+  toDates: string[];
+
+  @ApiPropertyOptional({ description: 'Create the copies without a problem, report the others' })
+  @IsOptional()
+  @IsBoolean()
+  skipConflicts?: boolean;
+
+  @ApiPropertyOptional({ description: 'Only check and report; nothing is created' })
+  @IsOptional()
+  @IsBoolean()
+  dryRun?: boolean;
 }
 
 /** `GET /admin/showtimes/preview`: the same fields as a create, as query parameters. */

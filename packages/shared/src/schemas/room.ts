@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { RoomFormat, SeatType } from '../enums.js';
+import { RoomFormat, RoomStatus, SeatType } from '../enums.js';
 import { cinemaRefSchema } from './cinema.js';
 
 /** Limits shared by the API DTOs and the web forms so both validate the same way. */
@@ -136,6 +136,10 @@ export const adminRoomSummarySchema = z.object({
   rows: z.number().int(),
   cols: z.number().int(),
   format: z.enum(RoomFormat),
+  /** UC-M03: only an ACTIVE room takes new showtimes. */
+  status: z.enum(RoomStatus),
+  statusReason: z.string().nullable(),
+  statusUntil: z.string().nullable(),
   seatCount: z.number().int(),
   activeSeatCount: z.number().int(),
   createdAt: z.string(),
@@ -151,6 +155,10 @@ export const adminRoomSchema = z.object({
   rows: z.number().int(),
   cols: z.number().int(),
   format: z.enum(RoomFormat),
+  /** UC-M03: only an ACTIVE room takes new showtimes. */
+  status: z.enum(RoomStatus),
+  statusReason: z.string().nullable(),
+  statusUntil: z.string().nullable(),
   lock: roomLockSchema.nullable(),
   seats: z.array(adminSeatSchema),
   createdAt: z.string(),

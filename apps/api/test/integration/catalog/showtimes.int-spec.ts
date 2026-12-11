@@ -525,6 +525,8 @@ describe('Showtimes, schedule and seat map (real Postgres + Redis)', () => {
         conflicts: [
           { id: first.id, movieTitle: film.title, startsAt: first.startsAt, endsAt: first.endsAt },
         ],
+        // UC-M01 5a: the nearest start at which the room is free, right after the first showtime.
+        suggestedStartsAt: first.endsAt,
         timeSlot: 'PRIME',
         ticketSurcharge: 0,
         // No price rule: the seat-type × day-type table decides (UC-A06).
@@ -723,6 +725,7 @@ describe('Showtimes, schedule and seat map (real Postgres + Redis)', () => {
         cinema: room.cinema,
         room: { id: room.id, name: room.name },
         isSpecial: false,
+        audio: 'SUBTITLED',
         availableSeats: 2,
         totalSeats: 2,
       });

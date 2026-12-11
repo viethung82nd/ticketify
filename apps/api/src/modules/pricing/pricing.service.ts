@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   cinemaDayRange,
+  cinemaInstantOf,
   cinemaTimeOf,
   type DayType,
   PricingErrorCode,
@@ -37,6 +38,12 @@ export class PricingService {
   /** The calendar day of `at` on the cinema's wall clock. */
   cinemaDay(at: Date): CinemaDay {
     return this.calendar.dayOf(at);
+  }
+
+  /** UC-M01 3a: the instant on cinema day `date` showing the same wall-clock time as `at`. */
+  sameTimeOn(at: Date, date: string): Date {
+    const zone = this.calendar.timeZone;
+    return cinemaInstantOf(date, cinemaTimeOf(at, zone), zone);
   }
 
   /** Time slot (UC-A06) of a showtime starting at `at`, on the cinema's wall clock. */

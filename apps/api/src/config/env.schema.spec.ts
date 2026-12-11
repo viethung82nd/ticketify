@@ -108,6 +108,8 @@ describe('validateEnv', () => {
     ['HOLD_TTL_SECONDS', '0'],
     ['SHOWTIME_CLEANUP_MINUTES', '-1'],
     ['SHOWTIME_CLEANUP_MINUTES', '7.5'],
+    ['SHOWTIME_CLEANUP_MINUTES', '14'],
+    ['SHOWTIME_CLEANUP_MINUTES', '21'],
     ['JWT_ACCESS_SECRET', 'too-short'],
     ['ACCESS_TOKEN_TTL_SECONDS', '0'],
     ['LOGIN_RATE_LIMIT_MAX', '-1'],

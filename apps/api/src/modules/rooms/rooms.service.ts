@@ -101,7 +101,8 @@ export class RoomsService {
 
   async list(cinemaId?: string): Promise<AdminRoomSummary[]> {
     const rows = await this.prisma.$queryRaw<RoomSummaryRow[]>`
-      SELECT r.id, r.name, r.rows, r.cols, r.format::text AS format, r.created_at, r.updated_at,
+      SELECT r.id, r.name, r.rows, r.cols, r.format::text AS format, r.status::text AS status, r.status_reason, r.status_until,
+             r.created_at, r.updated_at,
              c.id AS cinema_id, c.code AS cinema_code, c.name AS cinema_name,
              count(s.id)::int AS seat_count,
              (count(s.id) FILTER (WHERE s.is_active))::int AS active_seat_count

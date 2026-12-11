@@ -28,6 +28,7 @@ import {
   Role,
   type ShowtimePreview,
 } from '@ticketify/shared';
+import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
   AdminShowtimesQueryDto,
@@ -93,7 +94,10 @@ export class AdminShowtimesController {
   @ApiOkResponse({ description: 'Cancelled; cancelling again changes nothing (idempotent)' })
   @ApiNotFoundResponse({ description: 'SHOWTIME_NOT_FOUND' })
   @ApiConflictResponse({ description: 'SHOWTIME_STARTED, SHOWTIME_HAS_BOOKINGS' })
-  cancel(@Param('id', new ParseUUIDPipe()) id: string): Promise<AdminShowtime> {
-    return this.showtimes.cancel(id);
+  cancel(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<AdminShowtime> {
+    return this.showtimes.cancel(id, undefined, actor.id);
   }
 }

@@ -9,6 +9,7 @@ import { FakeHolidayCalendar } from '../pricing/testing/fake-holiday-calendar';
 import {
   assertStartsInFuture,
   cancelDecision,
+  nearestFreeSlot,
   publicSeatStatus,
   showtimeEndsAt,
 } from './showtime-rules';
@@ -210,5 +211,54 @@ describe('startsAt must be in the future (400 VALIDATION_FAILED)', () => {
       }),
     );
     expect(error).toMatchObject({ status: 400, code: 'VALIDATION_FAILED' });
+  });
+});
+
+describe('nearestFreeSlot (UC-M01 5a)', () => {
+  const at = (hhmm: string) => instant(`2026-11-02T${hhmm}:00Z`);
+  const range = (from: string, to: string) => ({ start: at(from), end: at(to) });
+  const DAY = { earliest: at('00:00'), latest: at('23:59') };
+  const TWO_HOURS = 120 * 60_000;
+
+  it('the desired start when the room is free then', () => {
+    expect(nearestFreeSlot([range('10:00', '12:00')], at('13:00'), TWO_HOURS, DAY)).toEqual(
+      at('13:00'),
+    );
+  });
+
+  it('right after the showtime in the way, rounded up to 5 minutes', () => {
+    expect(nearestFreeSlot([range('10:00', '12:07')], at('11:00'), TWO_HOURS, DAY)).toEqual(
+      at('12:10'),
+    );
+  });
+
+  it('before the showtime in the way when that is closer', () => {
+    // Desired 13:30 clashes with 14:00–16:00; ending at 14:00 means starting at 12:00 (1 h 30
+    // earlier) while after it is 16:00 (2 h 30 later).
+    expect(nearestFreeSlot([range('14:00', '16:00')], at('13:30'), TWO_HOURS, DAY)).toEqual(
+      at('12:00'),
+    );
+  });
+
+  it('skips a gap too short for the film', () => {
+    const busy = [range('10:00', '12:00'), range('13:00', '15:00')];
+    // 08:00 (before 10:00) is 3 h away and wins over 15:00 (4 h); from 09:00 on, only 15:00 is left.
+    expect(nearestFreeSlot(busy, at('11:00'), TWO_HOURS, DAY)).toEqual(at('08:00'));
+    expect(
+      nearestFreeSlot(busy, at('11:00'), TWO_HOURS, { earliest: at('09:00'), latest: at('23:00') }),
+    ).toEqual(at('15:00'));
+  });
+
+  it('never before the earliest allowed start (now) nor after the last one of the day', () => {
+    const busy = [range('10:00', '22:30')];
+    expect(
+      nearestFreeSlot(busy, at('12:00'), TWO_HOURS, { earliest: at('09:00'), latest: at('22:00') }),
+    ).toBeNull();
+    expect(
+      nearestFreeSlot([range('10:00', '12:00')], at('09:30'), TWO_HOURS, {
+        earliest: at('09:02'),
+        latest: at('23:00'),
+      }),
+    ).toEqual(at('12:00'));
   });
 });

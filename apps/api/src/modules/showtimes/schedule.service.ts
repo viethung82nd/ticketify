@@ -5,6 +5,7 @@ import {
   type SeatType,
   type ShowtimeSeatStatus,
   seatLabel,
+  type ShowtimeAudio,
   type ShowtimeDates,
   ShowtimeErrorCode,
   type ShowtimeListItem,
@@ -23,6 +24,7 @@ interface ListRow {
   starts_at: Date;
   ends_at: Date;
   is_special: boolean;
+  audio: ShowtimeAudio;
   cinema_id: string;
   cinema_code: string;
   cinema_name: string;
@@ -95,7 +97,8 @@ export class ScheduleService {
     // Available = what publicSeatStatus() returns AVAILABLE for: an active seat that is
     // AVAILABLE, or HELD with an expired hold.
     const rows = await this.prisma.$queryRaw<ListRow[]>`
-      SELECT s.id, s.starts_at, s.ends_at, s.is_special, r.id AS room_id, r.name AS room_name,
+      SELECT s.id, s.starts_at, s.ends_at, s.is_special, s.audio::text AS audio,
+             r.id AS room_id, r.name AS room_name,
              c.id AS cinema_id, c.code AS cinema_code, c.name AS cinema_name,
              (count(ss.seat_id) FILTER (
                WHERE seat.is_active
@@ -123,6 +126,7 @@ export class ScheduleService {
       cinema: { id: row.cinema_id, code: row.cinema_code, name: row.cinema_name },
       room: { id: row.room_id, name: row.room_name },
       isSpecial: row.is_special,
+      audio: row.audio,
       availableSeats: row.available_seats,
       totalSeats: row.total_seats,
     }));

@@ -227,3 +227,19 @@ export const ShiftSlot = {
   EVENING: 'EVENING',
 } as const;
 export type ShiftSlot = ValueOf<typeof ShiftSlot>;
+
+/** MC-19: subtitles or dubbing of a showtime (its format is the room's). */
+export const ShowtimeAudio = {
+  SUBTITLED: 'SUBTITLED',
+  DUBBED: 'DUBBED',
+  ORIGINAL: 'ORIGINAL',
+} as const;
+export type ShowtimeAudio = ValueOf<typeof ShowtimeAudio>;
+
+/** UC-M03: whether a room takes new showtimes. */
+export const RoomStatus = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+  MAINTENANCE: 'MAINTENANCE',
+} as const;
+export type RoomStatus = ValueOf<typeof RoomStatus>;

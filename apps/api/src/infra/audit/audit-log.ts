@@ -35,6 +35,14 @@ export const AuditAction = {
   STAFF_CREATED: 'staff.created',
   STAFF_UPDATED: 'staff.updated',
   STAFF_SHIFTS_SET: 'staff.shifts_set',
+  /** UC-M01: a showtime without bookings moved or its audio changed; cancelled; a day copied. */
+  SHOWTIME_UPDATED: 'showtime.updated',
+  SHOWTIME_CANCELLED: 'showtime.cancelled',
+  SHOWTIME_SCHEDULE_COPIED: 'showtime.schedule_copied',
+  /** UC-M03: room status; seats put under / taken out of long-term maintenance. */
+  ROOM_STATUS_CHANGED: 'room.status_changed',
+  SEATS_MAINTENANCE: 'room.seats_maintenance',
+  SEATS_RESTORED: 'room.seats_restored',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 
@@ -45,6 +53,8 @@ export const AuditEntity = {
   USER: 'user',
   SEAT_INCIDENT: 'seat_incident',
   CINEMA: 'cinema',
+  SHOWTIME: 'showtime',
+  ROOM: 'room',
 } as const;
 export type AuditEntity = (typeof AuditEntity)[keyof typeof AuditEntity];
 

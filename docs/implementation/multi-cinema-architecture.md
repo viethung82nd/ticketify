@@ -74,7 +74,17 @@ is **chờ duyệt** (pending the owner's review).
 | MC-25 | Report period presets | Today / this week (Mon–Sun) / this month / custom, cinema calendar (Asia/Ho_Chi_Minh), by showtime start, max 92 days | Booking date | Same basis as the existing cinema report |
 | MC-26 | Employee accounts | Manager creates POS_STAFF / TICKET_CHECKER accounts with an initial password (≥ 8 chars) they hand over; role limited to those two; email unique across users; cannot touch users of other cinemas, admins or managers | Invite emails | Uses the existing auth (argon2, login) unchanged |
 | MC-27 | Weekly shifts | `staff_shifts (user, date, slot MORNING/AFTERNOON/EVENING)`, unique per user/date/slot; informative (does not gate login) | Gate POS by shift | "kiểm soát đúng quyền thao tác theo ca trực" read conservatively: suspension gates access; shift gating would lock staff out on schedule mistakes. Logged as a limitation |
+| MC-28 | Cleaning time | `SHOWTIME_CLEANUP_MINUTES` validated 15–20 at startup (default 15); `endsAt = start + duration + cleaning` and the exclusion constraint compares those ranges | Per-room cleaning time | UC-M01 formula "15–20 phút"; one cinema-wide value is the existing design |
+| MC-29 | Copying a day (UC-M01 3a) | `POST …/showtimes/copy {fromDate, toDates ≤ 14, skipConflicts?, dryRun?}` copies the SCHEDULED showtimes of the day (room, movie, audio, special flag, wall-clock time) after checking every copy against the schedule and the other copies, under the locks of every room involved; any problem → 409 with the list and nothing created, unless `skipConflicts` | Copy a whole week template | "Hệ thống cảnh báo trước khi lưu hàng loạt": the batch is checked before anything is written |
+| MC-30 | Nearest free slot (UC-M01 5a) | On an overlap the 409 (and the preview) carries `suggestedStartsAt`: the start closest to the requested one, on the same cinema day and in the future, at which the room is free for the full length (film + cleaning), on a 5-minute grid; `null` when the day is full | Several suggestions | One clear proposal; the manager can preview others |
+| MC-31 | Room closing period | With `until`, only showtimes starting before it block the closing (MC-17); without `until`, every showtime still to come does. The status is not reverted automatically at `until`: the manager reopens the room | Auto reopen job | No hidden state change; `until` is informative |
+| MC-32 | Order of work | Backend + integration tests of each UC are committed first; the manager web screens are then built for all UCs in one pass over the manager area, before the final report | Page per UC immediately | Keeps the unattended run committing stable API milestones; the web is still required for "complete" (MASTER_PROMPT) and is tracked per UC as "web pending" |
 
 ## 4. Data model added (see migrations for the exact SQL)
 
 Filled in as each phase lands; see `multi-cinema-progress.md` for the file list.
+
+- `20261212100000_cinema_ops_foundation`: `cinema_staff`, `users.manager_pin_hash`, `audit_logs.cinema_id`.
+- `20261212110000_staff_shifts`: enum `shift_slot`, `staff_shifts` (composite FK to `cinema_staff`).
+- `20261212120000_showtime_ops`: enum `showtime_audio` + `showtimes.audio`; enum `room_status` + `rooms.status / status_reason / status_until` with CHECK.
+- `20261212130000_seat_maintenance_guard`: trigger `showtime_seats_keep_maintenance` (MC-16).

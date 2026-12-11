@@ -1,32 +1,46 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   type AdminShowtime,
+  BookingStatus,
   CatalogErrorCode,
+  type CopyScheduleRequest,
   type CreatedShowtime,
   type DayType,
   type LockedSeat,
   MovieStatus,
   RoomErrorCode,
   type RoomFormat,
+  RoomStatus,
+  type ScheduleCopyProblem,
+  type ScheduleCopyResult,
   SEAT_TYPE_ORDER,
   seatLabel,
   type SeatType,
+  ShowtimeAudio,
   type ShowtimeConflict,
   ShowtimeErrorCode,
   type ShowtimePreview,
   ShowtimeSeatStatus,
   ShowtimeStatus,
+  type UpdateShowtimeRequest,
 } from '@ticketify/shared';
-import { apiException } from '../../common/errors/api-error';
+import { formatIsoDate } from '../../common/calendar-date';
+import { apiException, defaultErrorCode } from '../../common/errors/api-error';
 import { AppConfig } from '../../config/app-config.service';
 import { Prisma } from '../../generated/prisma/client';
+import { AuditAction, AuditEntity, writeAuditLog } from '../../infra/audit/audit-log';
 import { ClockService } from '../../infra/clock/clock.service';
 import { isConstraintViolation, SQLSTATE } from '../../infra/prisma/prisma-errors';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { PriceRulesService, type ShowtimePriceContext } from '../pricing/price-rules.service';
 import { PricingService } from '../pricing/pricing.service';
 import type { CreateShowtimeDto } from './dto/showtime.dto';
-import { assertStartsInFuture, cancelDecision, showtimeEndsAt } from './showtime-rules';
+import {
+  assertStartsInFuture,
+  cancelDecision,
+  nearestFreeSlot,
+  showtimeEndsAt,
+} from './showtime-rules';
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | PrismaService;
@@ -44,6 +58,10 @@ const NO_OVERLAP = { sqlState: SQLSTATE.exclusionViolation, constraint: 'showtim
  *   is stalled; Prisma then rolls back and the request also answers `503 DATABASE_BUSY`.
  */
 export const SHOWTIME_TX = { maxWait: 2_000, timeout: 5_000 } as const;
+/** A copy creates up to 14 days of a cinema's schedule in one transaction (UC-M01 3a). */
+const COPY_TX = { maxWait: 2_000, timeout: 30_000 } as const;
+
+const MINUTE_MS = 60_000;
 
 const byName = new Intl.Collator('vi', { sensitivity: 'base', numeric: true });
 
@@ -60,13 +78,40 @@ const movieEnded = () =>
     'The movie has ENDED and cannot get new showtimes',
     { field: 'movieId' },
   );
-const overlap = (conflicts: ShowtimeConflict[]) =>
+const roomNotActive = (status: RoomStatus) =>
+  apiException(
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    ShowtimeErrorCode.ROOM_NOT_ACTIVE,
+    'The room is not in use and takes no new showtime',
+    { field: 'roomId', status },
+  );
+const outsideReleaseWindow = (movie: MovieRow) =>
+  apiException(
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    ShowtimeErrorCode.OUTSIDE_RELEASE_WINDOW,
+    'The day is outside the dates the movie may be shown',
+    {
+      field: 'startsAt',
+      releaseDate: formatIsoDate(movie.release_date),
+      endDate: movie.end_date ? formatIsoDate(movie.end_date) : null,
+    },
+  );
+const overlap = (conflicts: ShowtimeConflict[], suggestedStartsAt: Date | null) =>
   apiException(
     HttpStatus.CONFLICT,
     ShowtimeErrorCode.SHOWTIME_OVERLAP,
     'Another showtime uses the room at that time',
-    { field: 'startsAt', conflicts },
+    { field: 'startsAt', conflicts, suggestedStartsAt: suggestedStartsAt?.toISOString() ?? null },
   );
+const hasBookings = (details: Record<string, number>) =>
+  apiException(
+    HttpStatus.CONFLICT,
+    ShowtimeErrorCode.SHOWTIME_HAS_BOOKINGS,
+    'The showtime has bookings: refund or move them first (UC-M04/UC-M05)',
+    details,
+  );
+const started = () =>
+  apiException(HttpStatus.CONFLICT, ShowtimeErrorCode.SHOWTIME_STARTED, 'The showtime has started');
 
 /**
  * The two prices a seat type locks: the movie's surcharge (ROADMAP C.3c) on both, and no member
@@ -83,9 +128,20 @@ const withSurcharge = (
 
 interface MovieRow {
   id: string;
+  title: string;
   duration: number;
   status: MovieStatus;
   ticket_surcharge: number;
+  release_date: Date;
+  end_date: Date | null;
+}
+
+interface RoomRow {
+  id: string;
+  name: string;
+  format: RoomFormat;
+  cinemaId: string;
+  status: RoomStatus;
 }
 
 /** Row of the admin list query. */
@@ -95,6 +151,7 @@ interface AdminShowtimeRow {
   ends_at: Date;
   status: ShowtimeStatus;
   is_special: boolean;
+  audio: ShowtimeAudio;
   created_at: Date;
   movie_id: string;
   movie_title: string;
@@ -124,19 +181,31 @@ const toAdminShowtime = (row: AdminShowtimeRow): AdminShowtime => ({
   endsAt: row.ends_at.toISOString(),
   status: row.status,
   isSpecial: row.is_special,
+  audio: row.audio,
   seatCount: row.seat_count,
   soldCount: row.sold_count,
   heldCount: row.held_count,
   createdAt: row.created_at.toISOString(),
 });
 
+/** What one new showtime needs once its room and movie are locked. */
+interface NewShowtime {
+  room: RoomRow;
+  movie: MovieRow;
+  startsAt: Date;
+  endsAt: Date;
+  isSpecial: boolean;
+  audio: ShowtimeAudio;
+}
+
 /**
- * Showtimes for admins (ROADMAP 1.13–1.14): create with the seat prices locked in, preview,
- * list by cinema day, cancel.
+ * Showtimes for admins and cinema managers (ROADMAP 1.13–1.14, UC-M01): create with the seat prices
+ * locked in, preview, list by cinema day, move a showtime without bookings, copy a day, cancel.
  *
  * Lock order used here, so it never forms a cycle with other flows:
- * - create: `rooms` FOR NO KEY UPDATE → `movies` FOR SHARE → insert `showtimes` / `showtime_seats`.
- * - cancel: `showtimes` FOR NO KEY UPDATE → its `showtime_seats` FOR UPDATE ORDER BY seat_id.
+ * - create / copy / move: `rooms` FOR NO KEY UPDATE (by id) → `movies` FOR SHARE → `showtimes` /
+ *   `showtime_seats`.
+ * - cancel / move: `showtimes` FOR NO KEY UPDATE → its `showtime_seats` FOR UPDATE ORDER BY seat_id.
  * Seat edits (`RoomsService.updateSeats`) take `rooms` FOR UPDATE; holds (phase 2) take
  * `showtime_seats` FOR UPDATE NOWAIT ORDER BY seat_id, and their booking insert only needs a
  * key-share lock on the showtime, which FOR NO KEY UPDATE does not block.
@@ -185,23 +254,20 @@ export class ShowtimesService {
 
   /**
    * What `create` would do, without writing: the computed `endsAt`, the day type the prices would
-   * come from, and the showtimes it overlaps right now. Same validation and errors as `create`.
-   * Advisory only: the exclusion constraint decides when the showtime is actually created.
+   * come from, the showtimes it overlaps right now and the nearest free start. Same validation and
+   * errors as `create`. Advisory only: the exclusion constraint decides at creation time.
    */
   async preview(dto: CreateShowtimeDto, cinemaId?: string): Promise<ShowtimePreview> {
     const startsAt = new Date(dto.startsAt);
     assertStartsInFuture(startsAt, this.clock.now());
     const room = await this.prisma.room.findFirst({
       where: { id: dto.roomId, cinemaId },
-      select: { id: true, format: true, cinemaId: true },
+      select: { id: true, format: true, cinemaId: true, status: true },
     });
     if (!room) throw roomNotFound();
-    const movie = await this.prisma.movie.findUnique({
-      where: { id: dto.movieId },
-      select: { id: true, duration: true, status: true, ticketSurcharge: true },
-    });
-    if (!movie) throw movieNotFound();
-    if (movie.status === MovieStatus.ENDED) throw movieEnded();
+    if (room.status !== RoomStatus.ACTIVE) throw roomNotActive(room.status);
+    const movie = await this.readMovie(this.prisma, dto.movieId, false);
+    this.assertShowable(movie, startsAt);
 
     const endsAt = showtimeEndsAt(startsAt, movie.duration, this.cleanupMinutes);
     const dayType = await this.pricing.dayType(startsAt);
@@ -214,14 +280,20 @@ export class ShowtimesService {
       seatTypes.map((seat) => seat.type),
       this.priceContext(startsAt, room, dayType),
     );
-    const surcharge = movie.ticketSurcharge;
+    const surcharge = movie.ticket_surcharge;
     const special = dto.isSpecial ?? false;
+    const conflicts = await this.conflictsOf(this.prisma, dto.roomId, startsAt, endsAt);
     return {
       startsAt: startsAt.toISOString(),
       endsAt: endsAt.toISOString(),
       cleanupMinutes: this.cleanupMinutes,
       dayType,
-      conflicts: await this.conflictsOf(this.prisma, dto.roomId, startsAt, endsAt),
+      conflicts,
+      suggestedStartsAt:
+        conflicts.length === 0
+          ? null
+          : ((await this.suggestStart(this.prisma, dto.roomId, startsAt, endsAt))?.toISOString() ??
+            null),
       timeSlot: this.pricing.timeSlot(startsAt),
       prices: SEAT_TYPE_ORDER.flatMap((type) => {
         const price = prices.get(type);
@@ -243,8 +315,8 @@ export class ShowtimesService {
 
   /**
    * Creates the showtime and one ShowtimeSeat per active seat of the room, all in one
-   * transaction, each seat priced `SeatPrice[seat type × dayType(startsAt)]` at this moment.
-   * The prices are a snapshot: later SeatPrice or Holiday edits never change them.
+   * transaction, each seat priced by the price rules at this moment (a snapshot: later edits never
+   * reprice it). The room must be ACTIVE and the cinema day inside the movie's release window.
    */
   async create(dto: CreateShowtimeDto, cinemaId?: string): Promise<CreatedShowtime> {
     const startsAt = new Date(dto.startsAt);
@@ -269,70 +341,21 @@ export class ShowtimesService {
         //    end as nine deadlocks instead of nine 409s. Serialized, each later insert sees the
         //    earlier one committed and fails at once with 23P01 → 409 SHOWTIME_OVERLAP.
         // FOR NO KEY UPDATE does not block the key-share locks foreign keys to rooms take.
-        const room = await this.lockRoom(tx, dto.roomId, cinemaId);
+        const [room] = await this.lockRooms(tx, [dto.roomId], cinemaId);
+        if (!room) throw roomNotFound();
+        if (room.status !== RoomStatus.ACTIVE) throw roomNotActive(room.status);
         // FOR SHARE on the movie: it cannot be ENDED or change duration until we commit.
-        const movie = await this.lockMovieForShare(tx, dto.movieId);
-        if (movie.status === MovieStatus.ENDED) throw movieEnded();
+        const movie = await this.readMovie(tx, dto.movieId, true);
+        this.assertShowable(movie, startsAt);
         endsAt = showtimeEndsAt(startsAt, movie.duration, this.cleanupMinutes);
-
-        const seats = await tx.seat.findMany({
-          where: { roomId: dto.roomId, isActive: true },
-          select: { id: true, row: true, number: true, type: true, coupleGroup: true },
-          orderBy: [{ row: 'asc' }, { number: 'asc' }],
+        return this.insertShowtime(tx, {
+          room,
+          movie,
+          startsAt,
+          endsAt,
+          isSpecial: dto.isSpecial ?? false,
+          audio: dto.audio ?? ShowtimeAudio.SUBTITLED,
         });
-
-        // The exclusion constraint `showtimes_no_overlap` rejects this insert when another
-        // non-cancelled showtime in the room overlaps [startsAt, endsAt). No overlapping insert
-        // can be in flight here (room lock above), so the check never waits on another create.
-        const showtime = await tx.showtime.create({
-          data: {
-            movieId: movie.id,
-            roomId: dto.roomId,
-            startsAt,
-            endsAt,
-            status: ShowtimeStatus.SCHEDULED,
-            isSpecial: dto.isSpecial ?? false,
-          },
-          select: { id: true },
-        });
-
-        const dayType = await this.pricing.dayType(startsAt, tx);
-        const priceOf = await this.pricesFor(
-          tx,
-          seats.map((seat) => seat.type),
-          this.priceContext(startsAt, room, dayType),
-          movie.ticket_surcharge,
-          dto.isSpecial ?? false,
-        );
-        const locked: LockedSeat[] = seats.map((seat) => ({
-          seatId: seat.id,
-          row: seat.row,
-          number: seat.number,
-          label: seatLabel(seat),
-          type: seat.type,
-          ...priceOf(seat.type),
-        }));
-        // UC-S06: a seat under an open room-wide incident starts out of sale (room lock above).
-        const broken = new Set(
-          (
-            await tx.seatIncident.findMany({
-              where: { roomId: dto.roomId, showtimeId: null, resolvedAt: null },
-              select: { seatId: true },
-            })
-          ).map((incident) => incident.seatId),
-        );
-        await tx.showtimeSeat.createMany({
-          data: seats.map((seat) => ({
-            showtimeId: showtime.id,
-            seatId: seat.id,
-            ...(broken.has(seat.id) ? { status: ShowtimeSeatStatus.BLOCKED } : {}),
-            ...priceOf(seat.type),
-            // The layout this showtime is sold with (UC-A02); later room edits do not change it.
-            seatType: seat.type,
-            coupleGroup: seat.coupleGroup,
-          })),
-        });
-        return { id: showtime.id, dayType, seats: locked };
       }, SHOWTIME_TX);
       return {
         ...(await this.getAdmin(created.id)),
@@ -342,10 +365,240 @@ export class ShowtimesService {
     } catch (error) {
       // Matched by SQLSTATE + constraint name (see constraintViolationOf), not by message text.
       if (endsAt && isConstraintViolation(error, NO_OVERLAP)) {
-        throw overlap(await this.conflictsOf(this.prisma, dto.roomId, startsAt, endsAt));
+        throw overlap(
+          await this.conflictsOf(this.prisma, dto.roomId, startsAt, endsAt),
+          await this.suggestStart(this.prisma, dto.roomId, startsAt, endsAt),
+        );
       }
       throw error;
     }
+  }
+
+  /**
+   * UC-M01 5b: moves the start (prices locked again for the new start) or changes the audio of a
+   * showtime that has not started and has no booking at all: no HELD or SOLD seat, no PENDING,
+   * CONFIRMED or NEEDS_REVIEW booking. Otherwise 409 SHOWTIME_HAS_BOOKINGS: the bookings go through
+   * refund (UC-M04) or exchange (UC-M05) first, never silently.
+   */
+  async update(
+    id: string,
+    dto: UpdateShowtimeRequest,
+    cinemaId: string | undefined,
+    actorId: string,
+  ): Promise<AdminShowtime> {
+    const now = this.clock.now();
+    let moved: { roomId: string; startsAt: Date; endsAt: Date } | undefined;
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const current = await this.lockShowtime(tx, id, cinemaId);
+        if (current.status === ShowtimeStatus.CANCELLED) throw showtimeNotFound();
+        if (current.starts_at.getTime() <= now.getTime()) throw started();
+        await this.assertNoBookings(tx, id);
+
+        const data: Prisma.ShowtimeUpdateInput = {};
+        if (dto.audio !== undefined) data.audio = dto.audio;
+        if (dto.startsAt !== undefined) {
+          const startsAt = new Date(dto.startsAt);
+          assertStartsInFuture(startsAt, now);
+          const [room] = await this.lockRooms(tx, [current.room_id], cinemaId);
+          if (!room) throw roomNotFound();
+          if (room.status !== RoomStatus.ACTIVE) throw roomNotActive(room.status);
+          const movie = await this.readMovie(tx, current.movie_id, true);
+          this.assertShowable(movie, startsAt);
+          const endsAt = showtimeEndsAt(startsAt, movie.duration, this.cleanupMinutes);
+          moved = { roomId: room.id, startsAt, endsAt };
+          data.startsAt = startsAt;
+          data.endsAt = endsAt;
+          // The exclusion constraint checks the new range against every other showtime.
+          await tx.showtime.update({ where: { id }, data });
+          await this.relockPrices(tx, id, room, movie, startsAt, current.is_special);
+        } else if (dto.audio !== undefined) {
+          await tx.showtime.update({ where: { id }, data });
+        }
+        await writeAuditLog(
+          tx,
+          {
+            action: AuditAction.SHOWTIME_UPDATED,
+            entityType: AuditEntity.SHOWTIME,
+            entityId: id,
+            actorId,
+            cinemaId: current.cinema_id,
+            note: 'showtime moved or audio changed (no booking)',
+            before: { startsAt: current.starts_at.toISOString(), audio: current.audio },
+            after: {
+              startsAt: moved?.startsAt.toISOString() ?? current.starts_at.toISOString(),
+              audio: dto.audio ?? current.audio,
+            },
+          },
+          now,
+        );
+      }, SHOWTIME_TX);
+    } catch (error) {
+      if (moved && isConstraintViolation(error, NO_OVERLAP)) {
+        const conflicts = (
+          await this.conflictsOf(this.prisma, moved.roomId, moved.startsAt, moved.endsAt)
+        ).filter((conflict) => conflict.id !== id);
+        throw overlap(
+          conflicts,
+          await this.suggestStart(this.prisma, moved.roomId, moved.startsAt, moved.endsAt, id),
+        );
+      }
+      throw error;
+    }
+    return this.getAdmin(id, cinemaId);
+  }
+
+  /**
+   * UC-M01 3a: copies the SCHEDULED showtimes of `fromDate` (same room, movie, audio, special flag
+   * and wall-clock time) to each of `toDates`. Every planned showtime is checked first, against the
+   * schedule and against the other planned ones, under the locks of every room involved, so the
+   * check and the inserts see the same schedule. A problem → 409 with all of them and nothing
+   * created, unless `skipConflicts` (the rest is created). `dryRun` reports without writing.
+   */
+  async copy(
+    cinemaId: string,
+    dto: CopyScheduleRequest,
+    actorId: string,
+  ): Promise<ScheduleCopyResult> {
+    const now = this.clock.now();
+    const { from, to } = this.pricing.cinemaDayRange(dto.fromDate);
+    const sources = await this.prisma.showtime.findMany({
+      where: {
+        status: ShowtimeStatus.SCHEDULED,
+        startsAt: { gte: from, lt: to },
+        room: { cinemaId },
+      },
+      select: {
+        id: true,
+        roomId: true,
+        movieId: true,
+        startsAt: true,
+        isSpecial: true,
+        audio: true,
+      },
+      orderBy: { startsAt: 'asc' },
+    });
+    const toDates = [...new Set(dto.toDates)].filter((date) => date !== dto.fromDate).sort();
+
+    return this.prisma.$transaction(async (tx) => {
+      const rooms = new Map(
+        (await this.lockRooms(tx, [...new Set(sources.map((s) => s.roomId))].sort(), cinemaId)).map(
+          (room) => [room.id, room],
+        ),
+      );
+      const movies = new Map<string, MovieRow>();
+      for (const movieId of [...new Set(sources.map((s) => s.movieId))].sort()) {
+        movies.set(movieId, await this.readMovie(tx, movieId, true));
+      }
+
+      const accepted: (NewShowtime & { sourceId: string })[] = [];
+      const problems: ScheduleCopyProblem[] = [];
+      for (const date of toDates) {
+        for (const source of sources) {
+          const room = rooms.get(source.roomId)!;
+          const movie = movies.get(source.movieId)!;
+          const startsAt = this.pricing.sameTimeOn(source.startsAt, date);
+          const endsAt = showtimeEndsAt(startsAt, movie.duration, this.cleanupMinutes);
+          const problem = (
+            code: string,
+            conflicts: ShowtimeConflict[] = [],
+            suggested?: Date | null,
+          ) =>
+            problems.push({
+              sourceShowtimeId: source.id,
+              date,
+              startsAt: startsAt.toISOString(),
+              roomName: room.name,
+              movieTitle: movie.title,
+              code,
+              conflicts,
+              suggestedStartsAt: suggested?.toISOString() ?? null,
+            });
+          if (startsAt.getTime() <= now.getTime()) {
+            problem(defaultErrorCode(HttpStatus.BAD_REQUEST));
+            continue;
+          }
+          if (room.status !== RoomStatus.ACTIVE) {
+            problem(ShowtimeErrorCode.ROOM_NOT_ACTIVE);
+            continue;
+          }
+          if (movie.status === MovieStatus.ENDED) {
+            problem(ShowtimeErrorCode.MOVIE_ENDED);
+            continue;
+          }
+          if (!this.inReleaseWindow(movie, startsAt)) {
+            problem(ShowtimeErrorCode.OUTSIDE_RELEASE_WINDOW);
+            continue;
+          }
+          const existing = await this.conflictsOf(tx, room.id, startsAt, endsAt);
+          const planned = accepted
+            .filter(
+              (other) =>
+                other.room.id === room.id &&
+                other.startsAt.getTime() < endsAt.getTime() &&
+                startsAt.getTime() < other.endsAt.getTime(),
+            )
+            .map((other) => ({
+              id: other.sourceId,
+              movieTitle: other.movie.title,
+              startsAt: other.startsAt.toISOString(),
+              endsAt: other.endsAt.toISOString(),
+            }));
+          if (existing.length > 0 || planned.length > 0) {
+            problem(
+              ShowtimeErrorCode.SHOWTIME_OVERLAP,
+              [...existing, ...planned],
+              await this.suggestStart(tx, room.id, startsAt, endsAt),
+            );
+            continue;
+          }
+          accepted.push({
+            sourceId: source.id,
+            room,
+            movie,
+            startsAt,
+            endsAt,
+            isSpecial: source.isSpecial,
+            audio: source.audio,
+          });
+        }
+      }
+
+      if (problems.length > 0 && !dto.skipConflicts && !dto.dryRun) {
+        throw apiException(
+          HttpStatus.CONFLICT,
+          ShowtimeErrorCode.SCHEDULE_COPY_CONFLICTS,
+          'Some showtimes cannot be copied: nothing was created',
+          { problems, plannedCount: accepted.length },
+        );
+      }
+      if (dto.dryRun) return { created: [], plannedCount: accepted.length, problems };
+
+      const created: ScheduleCopyResult['created'] = [];
+      for (const item of accepted) {
+        const row = await this.insertShowtime(tx, item);
+        created.push({
+          id: row.id,
+          startsAt: item.startsAt.toISOString(),
+          roomName: item.room.name,
+        });
+      }
+      await writeAuditLog(
+        tx,
+        {
+          action: AuditAction.SHOWTIME_SCHEDULE_COPIED,
+          entityType: AuditEntity.CINEMA,
+          entityId: cinemaId,
+          actorId,
+          cinemaId,
+          note: `copy ${dto.fromDate} → ${toDates.join(', ')}`,
+          before: {},
+          after: { created: created.length, skipped: problems.length },
+        },
+        now,
+      );
+      return { created, plannedCount: accepted.length, problems };
+    }, COPY_TX);
   }
 
   /**
@@ -355,17 +608,12 @@ export class ShowtimesService {
    * Its AVAILABLE seats are left as they are; a cancelled showtime no longer blocks its time
    * slot (the exclusion constraint ignores CANCELLED) and no longer locks the room layout.
    */
-  async cancel(id: string, cinemaId?: string): Promise<AdminShowtime> {
+  async cancel(id: string, cinemaId?: string, actorId?: string): Promise<AdminShowtime> {
     await this.prisma.$transaction(async (tx) => {
       // NO KEY UPDATE, not UPDATE: a booking insert (phase 2) only takes a key-share lock on its
       // showtime, so it does not wait on this lock while holding seat locks (no deadlock).
       // The room's cinema never changes once it has a showtime, so reading it unlocked is safe.
-      const [showtime] = await tx.$queryRaw<{ status: ShowtimeStatus; starts_at: Date }[]>`
-        SELECT s.status, s.starts_at FROM showtimes s JOIN rooms r ON r.id = s.room_id
-        WHERE s.id = ${id}::uuid
-          AND (${cinemaId ?? null}::uuid IS NULL OR r.cinema_id = ${cinemaId ?? null}::uuid)
-        FOR NO KEY UPDATE OF s`;
-      if (!showtime) throw showtimeNotFound();
+      const showtime = await this.lockShowtime(tx, id, cinemaId);
 
       // Lock every seat of the showtime in the hold flow's order (seat_id), so a hold either
       // committed before (and its HELD seats are counted here) or waits / fails NOWAIT until
@@ -392,11 +640,27 @@ export class ShowtimesService {
           : apiException(
               HttpStatus.CONFLICT,
               decision.code,
-              'Seats are held or sold; without refunds the showtime cannot be cancelled',
+              'Seats are held or sold: refund or move the bookings first (UC-M04/UC-M05)',
               { heldCount: held, soldCount: sold },
             );
       }
       await tx.showtime.update({ where: { id }, data: { status: ShowtimeStatus.CANCELLED } });
+      if (actorId) {
+        await writeAuditLog(
+          tx,
+          {
+            action: AuditAction.SHOWTIME_CANCELLED,
+            entityType: AuditEntity.SHOWTIME,
+            entityId: id,
+            actorId,
+            cinemaId: showtime.cinema_id,
+            note: 'showtime cancelled (no booking)',
+            before: { status: showtime.status },
+            after: { status: ShowtimeStatus.CANCELLED },
+          },
+          this.clock.now(),
+        );
+      }
     });
     return this.getAdmin(id, cinemaId);
   }
@@ -405,7 +669,8 @@ export class ShowtimesService {
 
   private async adminRows(where: Prisma.Sql, cinemaId?: string): Promise<AdminShowtime[]> {
     const rows = await this.prisma.$queryRaw<AdminShowtimeRow[]>`
-      SELECT s.id, s.starts_at, s.ends_at, s.status::text AS status, s.is_special, s.created_at,
+      SELECT s.id, s.starts_at, s.ends_at, s.status::text AS status, s.is_special,
+             s.audio::text AS audio, s.created_at,
              m.id AS movie_id, m.title AS movie_title, m.slug AS movie_slug,
              m.duration AS movie_duration, r.id AS room_id, r.name AS room_name,
              c.id AS cinema_id, c.code AS cinema_code, c.name AS cinema_name,
@@ -423,20 +688,158 @@ export class ShowtimesService {
     return rows.map(toAdminShowtime);
   }
 
-  /** Locks the room (see `create`) and returns its format, which the prices depend on. */
-  private async lockRoom(
+  /** The new showtime and its seats (create, copy). The room and movie are locked by the caller. */
+  private async insertShowtime(
     tx: Tx,
-    id: string,
-    cinemaId?: string,
-  ): Promise<{ format: RoomFormat; cinemaId: string }> {
-    const rows = await tx.$queryRaw<{ format: RoomFormat; cinemaId: string }[]>`
-      SELECT format::text AS format, cinema_id AS "cinemaId" FROM rooms
-      WHERE id = ${id}::uuid
+    input: NewShowtime,
+  ): Promise<{ id: string; dayType: DayType; seats: LockedSeat[] }> {
+    const { room, movie, startsAt, endsAt } = input;
+    const seats = await tx.seat.findMany({
+      where: { roomId: room.id, isActive: true },
+      select: { id: true, row: true, number: true, type: true, coupleGroup: true },
+      orderBy: [{ row: 'asc' }, { number: 'asc' }],
+    });
+
+    // The exclusion constraint `showtimes_no_overlap` rejects this insert when another
+    // non-cancelled showtime in the room overlaps [startsAt, endsAt). No overlapping insert
+    // can be in flight here (room lock), so the check never waits on another create.
+    const showtime = await tx.showtime.create({
+      data: {
+        movieId: movie.id,
+        roomId: room.id,
+        startsAt,
+        endsAt,
+        status: ShowtimeStatus.SCHEDULED,
+        isSpecial: input.isSpecial,
+        audio: input.audio,
+      },
+      select: { id: true },
+    });
+
+    const dayType = await this.pricing.dayType(startsAt, tx);
+    const priceOf = await this.pricesFor(
+      tx,
+      seats.map((seat) => seat.type),
+      this.priceContext(startsAt, room, dayType),
+      movie.ticket_surcharge,
+      input.isSpecial,
+    );
+    const locked: LockedSeat[] = seats.map((seat) => ({
+      seatId: seat.id,
+      row: seat.row,
+      number: seat.number,
+      label: seatLabel(seat),
+      type: seat.type,
+      ...priceOf(seat.type),
+    }));
+    // UC-S06 / UC-M03: a seat under an open room-wide incident starts out of sale (room lock).
+    const broken = new Set(
+      (
+        await tx.seatIncident.findMany({
+          where: { roomId: room.id, showtimeId: null, resolvedAt: null },
+          select: { seatId: true },
+        })
+      ).map((incident) => incident.seatId),
+    );
+    await tx.showtimeSeat.createMany({
+      data: seats.map((seat) => ({
+        showtimeId: showtime.id,
+        seatId: seat.id,
+        ...(broken.has(seat.id) ? { status: ShowtimeSeatStatus.BLOCKED } : {}),
+        ...priceOf(seat.type),
+        // The layout this showtime is sold with (UC-A02); later room edits do not change it.
+        seatType: seat.type,
+        coupleGroup: seat.coupleGroup,
+      })),
+    });
+    return { id: showtime.id, dayType, seats: locked };
+  }
+
+  /** New start of a showtime without bookings: every seat type priced again for it. */
+  private async relockPrices(
+    tx: Tx,
+    showtimeId: string,
+    room: RoomRow,
+    movie: MovieRow,
+    startsAt: Date,
+    special: boolean,
+  ): Promise<void> {
+    const types = (
+      await tx.showtimeSeat.findMany({
+        where: { showtimeId },
+        select: { seatType: true },
+        distinct: ['seatType'],
+      })
+    ).flatMap((row) => (row.seatType ? [row.seatType] : []));
+    const dayType = await this.pricing.dayType(startsAt, tx);
+    const priceOf = await this.pricesFor(
+      tx,
+      types,
+      this.priceContext(startsAt, room, dayType),
+      movie.ticket_surcharge,
+      special,
+    );
+    for (const type of types) {
+      await tx.showtimeSeat.updateMany({
+        where: { showtimeId, seatType: type },
+        data: priceOf(type),
+      });
+    }
+  }
+
+  /** Locks the showtime (in the cinema when given); 404 for a missing one or another cinema's. */
+  private async lockShowtime(tx: Tx, id: string, cinemaId?: string) {
+    const [showtime] = await tx.$queryRaw<
+      {
+        status: ShowtimeStatus;
+        starts_at: Date;
+        room_id: string;
+        movie_id: string;
+        cinema_id: string;
+        is_special: boolean;
+        audio: ShowtimeAudio;
+      }[]
+    >`
+      SELECT s.status::text AS status, s.starts_at, s.room_id, s.movie_id, r.cinema_id,
+             s.is_special, s.audio::text AS audio
+      FROM showtimes s JOIN rooms r ON r.id = s.room_id
+      WHERE s.id = ${id}::uuid
+        AND (${cinemaId ?? null}::uuid IS NULL OR r.cinema_id = ${cinemaId ?? null}::uuid)
+      FOR NO KEY UPDATE OF s`;
+    if (!showtime) throw showtimeNotFound();
+    return showtime;
+  }
+
+  /** 409 SHOWTIME_HAS_BOOKINGS while any seat is HELD/SOLD or any booking is still alive. */
+  private async assertNoBookings(tx: Tx, showtimeId: string): Promise<void> {
+    const seats = await tx.$queryRaw<{ status: string }[]>`
+      SELECT status::text AS status FROM showtime_seats
+      WHERE showtime_id = ${showtimeId}::uuid ORDER BY seat_id FOR UPDATE`;
+    const held = seats.filter((seat) => seat.status === ShowtimeSeatStatus.HELD).length;
+    const sold = seats.filter((seat) => seat.status === ShowtimeSeatStatus.SOLD).length;
+    const bookings = await tx.booking.count({
+      where: {
+        showtimeId,
+        status: {
+          in: [BookingStatus.PENDING, BookingStatus.CONFIRMED, BookingStatus.NEEDS_REVIEW],
+        },
+      },
+    });
+    if (held + sold + bookings > 0) {
+      throw hasBookings({ heldCount: held, soldCount: sold, bookingCount: bookings });
+    }
+  }
+
+  /** Locks rooms by id order (see `create`), only those of `cinemaId` when given. */
+  private async lockRooms(tx: Tx, ids: string[], cinemaId?: string): Promise<RoomRow[]> {
+    if (ids.length === 0) return [];
+    return tx.$queryRaw<RoomRow[]>`
+      SELECT id, name, format::text AS format, cinema_id AS "cinemaId", status::text AS status
+      FROM rooms
+      WHERE id = ANY(${ids}::uuid[])
         AND (${cinemaId ?? null}::uuid IS NULL OR cinema_id = ${cinemaId ?? null}::uuid)
+      ORDER BY id
       FOR NO KEY UPDATE`;
-    const row = rows[0];
-    if (!row) throw roomNotFound();
-    return row;
   }
 
   private priceContext(
@@ -455,12 +858,26 @@ export class ShowtimesService {
     };
   }
 
-  private async lockMovieForShare(tx: Tx, id: string): Promise<MovieRow> {
-    const [movie] = await tx.$queryRaw<MovieRow[]>`
-      SELECT id, duration, status::text AS status, ticket_surcharge
-      FROM movies WHERE id = ${id}::uuid FOR SHARE`;
+  private async readMovie(db: Db, id: string, forShare: boolean): Promise<MovieRow> {
+    const [movie] = await db.$queryRaw<MovieRow[]>`
+      SELECT id, title, duration, status::text AS status, ticket_surcharge, release_date, end_date
+      FROM movies WHERE id = ${id}::uuid ${forShare ? Prisma.sql`FOR SHARE` : Prisma.empty}`;
     if (!movie) throw movieNotFound();
     return movie;
+  }
+
+  /** MC-20: not ENDED, and the cinema day of the start within [release_date, end_date]. */
+  private assertShowable(movie: MovieRow, startsAt: Date): void {
+    if (movie.status === MovieStatus.ENDED) throw movieEnded();
+    if (!this.inReleaseWindow(movie, startsAt)) throw outsideReleaseWindow(movie);
+  }
+
+  private inReleaseWindow(movie: MovieRow, startsAt: Date): boolean {
+    const day = this.pricing.cinemaDay(startsAt).date;
+    return (
+      day >= formatIsoDate(movie.release_date) &&
+      (movie.end_date === null || day <= formatIsoDate(movie.end_date))
+    );
   }
 
   /**
@@ -507,5 +924,31 @@ export class ShowtimesService {
       startsAt: row.starts_at.toISOString(),
       endsAt: row.ends_at.toISOString(),
     }));
+  }
+
+  /**
+   * UC-M01 5a: the nearest start on the same cinema day (and in the future) at which the room is
+   * free for as long as `[startsAt, endsAt)` lasts; `null` when the day is full.
+   */
+  private async suggestStart(
+    db: Db,
+    roomId: string,
+    startsAt: Date,
+    endsAt: Date,
+    excludeId?: string,
+  ): Promise<Date | null> {
+    const lengthMs = endsAt.getTime() - startsAt.getTime();
+    const { from, to } = this.pricing.cinemaDayRange(this.pricing.cinemaDay(startsAt).date);
+    const busy = await db.$queryRaw<{ start: Date; end: Date }[]>`
+      SELECT starts_at AS start, ends_at AS "end" FROM showtimes
+      WHERE room_id = ${roomId}::uuid AND status <> 'CANCELLED'
+        AND (${excludeId ?? null}::uuid IS NULL OR id <> ${excludeId ?? null}::uuid)
+        AND ends_at > ${new Date(from.getTime() - lengthMs)}::timestamptz
+        AND starts_at < ${new Date(to.getTime() + lengthMs)}::timestamptz`;
+    const earliest = new Date(Math.max(from.getTime(), this.clock.now().getTime() + MINUTE_MS));
+    return nearestFreeSlot(busy, startsAt, lengthMs, {
+      earliest,
+      latest: new Date(to.getTime() - 1),
+    });
   }
 }

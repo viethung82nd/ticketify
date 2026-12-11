@@ -100,6 +100,24 @@ enum CinemaStatus {
   @@map("cinema_status")
 }
 
+/// MC-19: subtitles or dubbing of a showtime; its format is the room's.
+enum ShowtimeAudio {
+  SUBTITLED
+  DUBBED
+  ORIGINAL
+
+  @@map("showtime_audio")
+}
+
+/// UC-M03: whether a room takes new showtimes. CHECK rooms_status_check: a reason unless ACTIVE.
+enum RoomStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+
+  @@map("room_status")
+}
+
 enum ShowtimeStatus {
   SCHEDULED
   CANCELLED
@@ -505,15 +523,20 @@ model StaffShift {
 }
 
 model Room {
-  id        String     @id @default(uuid(7)) @db.Uuid
+  id           String     @id @default(uuid(7)) @db.Uuid
   /// Never changes: trigger rooms_cinema_fixed refuses to move a room that has showtimes.
-  cinemaId  String     @map("cinema_id") @db.Uuid
-  name      String
-  rows      Int
-  cols      Int
-  format    RoomFormat @default(F2D)
-  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  cinemaId     String     @map("cinema_id") @db.Uuid
+  name         String
+  rows         Int
+  cols         Int
+  format       RoomFormat @default(F2D)
+  /// UC-M03: only an ACTIVE room takes new showtimes.
+  status       RoomStatus @default(ACTIVE)
+  statusReason String?    @map("status_reason")
+  /// Expected end of a maintenance (informative).
+  statusUntil  DateTime?  @map("status_until") @db.Timestamptz(3)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   cinema    Cinema     @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
   seats     Seat[]
@@ -561,6 +584,8 @@ model Showtime {
   status    ShowtimeStatus @default(SCHEDULED)
   /// ROADMAP C.3d: no member price, no voucher. Set at creation only.
   isSpecial Boolean        @default(false) @map("is_special")
+  /// MC-19: subtitles or dubbing.
+  audio     ShowtimeAudio  @default(SUBTITLED)
   createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
