@@ -29,6 +29,7 @@ import { BookingPage } from '@/pages/booking-page';
 import { HomePage } from '@/pages/home-page';
 import { LoginPage } from '@/pages/login-page';
 import { ManagerCinemaPage, ManagerHomePage } from '@/pages/manager/manager-pages';
+import { ManagerTeamPage } from '@/pages/manager/team-page';
 import { MovieDetailPage } from '@/pages/movie-detail-page';
 import { ShowtimesPage } from '@/pages/showtimes-page';
 import { MoviesPage } from '@/pages/movies-page';
@@ -155,6 +156,7 @@ export const router = createBrowserRouter([
           { path: 'manager/cinemas/:cinemaId/showtimes', element: <AdminShowtimesPage /> },
           { path: 'manager/cinemas/:cinemaId/showtimes/new', element: <NewShowtimePage /> },
           { path: 'manager/cinemas/:cinemaId/bookings', element: <AdminBookingsPage /> },
+          { path: 'manager/cinemas/:cinemaId/team', element: <ManagerTeamPage /> },
         ],
       },
     ],

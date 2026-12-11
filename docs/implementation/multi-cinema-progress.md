@@ -2,7 +2,7 @@
 
 ## NEXT ACTION
 
-- Unfinished task: web UI for all manager/staff/customer screens of UC-M01–M12 (MC-32), then full regression, dev-DB migration check, final report.
+- Unfinished task: web UI (MC-32). DONE: `features/cinema-ops/ops-api.ts` (clients + hooks for every M01–M12 route), `features/cinema-ops/ops-ui.tsx` (Vietnamese error messages, PinInput, NoteForm, useAction, Panel), `pages/manager/team-page.tsx` (UC-M10, route + nav wired). TODO pages, in order: schedule copy/occupancy/reassign (M01/M02), room maintenance (M03), refunds queue + booking case + exchange (M04/M05), payment issues (M09), inventory (M07), POS shifts close (M08), performance + exports (M11), feedback (M12) + admin moderation page; staff: refund request, reprint popup (M06), till panel in POS; customer: feedback form on booking detail + public list on cinema page; manager PIN form in profile (PUT /me/manager-pin). Then web tsc/tests/build, `prisma migrate deploy` on local dev DB only (check DATABASE_URL = localhost:5432/ticketify first), full regression, final report.
 - Last completed test: `pnpm test:integration -- test/integration/cinema-ops/uc-m12` → 4/4; schema 58/58; enum parity 39/39 (12/12/2026).
 - Next command / file: `apps/web/src/features/manager/` (existing manager area) — add API clients and pages.
 - Web screens (all UCs) are done in one pass after the backend (decision MC-32).
