@@ -54,6 +54,8 @@ export const AuditAction = {
   PAYMENT_QUERIED: 'payment.queried',
   /** UC-M07: pause switch or warning level of a product at a cinema. */
   INVENTORY_SETTINGS_CHANGED: 'inventory.settings_changed',
+  /** UC-M08: a manager counted a till and closed the shift. */
+  POS_SHIFT_CLOSED: 'pos_shift.closed',
   /** UC-M03: room status; seats put under / taken out of long-term maintenance. */
   ROOM_STATUS_CHANGED: 'room.status_changed',
   SEATS_MAINTENANCE: 'room.seats_maintenance',
@@ -72,6 +74,7 @@ export const AuditEntity = {
   SHOWTIME: 'showtime',
   ROOM: 'room',
   PRODUCT: 'product',
+  POS_SHIFT: 'pos_shift',
 } as const;
 export type AuditEntity = (typeof AuditEntity)[keyof typeof AuditEntity];
 

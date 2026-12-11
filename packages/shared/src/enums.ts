@@ -195,6 +195,14 @@ export const InventoryTxnType = {
 } as const;
 export type InventoryTxnType = ValueOf<typeof InventoryTxnType>;
 
+/** UC-M08: a counter shift. OPEN ──► CLOSE_REQUESTED ──► CLOSED (or OPEN ──► CLOSED). */
+export const PosShiftStatus = {
+  OPEN: 'OPEN',
+  CLOSE_REQUESTED: 'CLOSE_REQUESTED',
+  CLOSED: 'CLOSED',
+} as const;
+export type PosShiftStatus = ValueOf<typeof PosShiftStatus>;
+
 /** A movie review (UC-C06). PENDING is held for an admin: the text hit the banned-word list. */
 export const ReviewStatus = {
   VISIBLE: 'VISIBLE',

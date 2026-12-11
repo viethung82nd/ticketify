@@ -26,6 +26,7 @@ import { BookingChange } from '../../infra/outbox/outbox-payloads';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { bookingCode } from '../bookings/booking-rules';
 import { TicketCodes } from '../payment/seat-settlement';
+import { openShiftOf } from './pos-shift-link';
 import { SeatEvents } from '../realtime/seat-events';
 import { ManagerApprovalService } from './manager-approval.service';
 
@@ -323,6 +324,8 @@ export class ExchangesService {
             provider: dto.paymentMethod!,
             txnRef: `EXC-${created.code}`,
             amount: toCollect,
+            // UC-M08: collected at the counter by whoever made the exchange.
+            posShiftId: await openShiftOf(tx, actor.id, cinemaId, now),
             status: PaymentStatus.SUCCESS,
             processedAt: now,
             rawPayload: {

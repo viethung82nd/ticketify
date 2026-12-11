@@ -2,9 +2,9 @@
 
 ## NEXT ACTION
 
-- Unfinished task: Phase D backend, UC-M08 (POS shifts and end-of-day cash reconciliation, MC-15).
-- Last completed test: schema + catalog + staff + booking + cinema-ops integration → 31 suites, 547/547; unit 1264/1264 (12/12/2026).
-- Next command / file: migration `pos_shifts`; `modules/staff/pos.service.ts`, `concessions.service.ts`, `cinema-ops/refunds.service.ts` (cash refunds), `exchanges.service.ts` (collected cash).
+- Unfinished task: Phase E backend, UC-M11 (cinema reports, MC-25), then UC-M12 (cinema feedback, MC-24); then all manager web screens (MC-32).
+- Last completed test: schema + staff + payment + booking + cinema-ops integration → 32 suites, 504/504; unit 1265/1265 (12/12/2026).
+- Next command / file: `modules/cinemas` cinema report (existing) → presets and breakdowns.
 - Web screens (all UCs) are done in one pass after the backend (decision MC-32).
 
 ## Session log
@@ -24,7 +24,7 @@
 | UC-M05 | IMPLEMENTED (API) | 6/6 integration; web pending |
 | UC-M06 | IMPLEMENTED (API) | 4/4 integration + staff suite 15/15; web pending |
 | UC-M07 | IMPLEMENTED (API) | 4/4 integration; web pending |
-| UC-M08 | NOT_STARTED | |
+| UC-M08 | IMPLEMENTED (API) | 4/4 integration; web pending |
 | UC-M09 | IMPLEMENTED (API) | 5/5 integration (fake MoMo over HTTP); real sandbox not exercised; web pending |
 | UC-M10 | IMPLEMENTED (API) | web screens pending |
 | UC-M11 | NOT_STARTED | |
@@ -112,3 +112,11 @@
 - Files: migration `20261212170000_inventory_ops`; `cinema-ops/{inventory.service,inventory.controller,dto/inventory.dto}.ts`; `combos/{combo-stock,combos.service,products.service,combos.controller}.ts`; shared `enums.ts` (InventoryTxnType), `schemas/cinema-ops.ts`.
 - Tests: `uc-m07-inventory.int-spec.ts` (4): receipt/write-off/adjustment amounts and history order with reasons and actor; write-off above stock 422 with count, 0 and negative quantities 400, nothing recorded; low-stock flag, pause hides the combo at this cinema only, counter sale refused while paused and accepted after, SALE row by the system, 3 audit rows; other cinema 404. Regression: combo/booking/staff/catalog/schema suites green.
 - Remaining: web screen; booking/order reference on automatic history rows (MC-46 limitation).
+
+### UC-M08 — IMPLEMENTED (API)
+
+- Features: counter shifts opened explicitly with a float or automatically at the first counter transaction; every counter money movement recorded in the handler's open shift; hand-over (CLOSE_REQUESTED); manager close with PIN, counted cash (optional notes), automatic Diff, 6a explanation required, figures stored; closed shift's transactions locked by trigger; counter refunds paid from the asker's till (MC-50).
+- Endpoints: `GET/POST /staff/pos-shifts`, `POST /staff/pos-shifts/:id/request-close`; `GET /manager/cinemas/:cinemaId/pos-shifts?status`, `GET …/:shiftId`, `POST …/:shiftId/close`.
+- Files: migration `20261212180000_pos_shifts`; `cinema-ops/{pos-shifts.service,pos-shifts.controller,pos-shift-link,dto/pos-shift.dto}.ts`; `staff/{pos.service,concessions.service}.ts`; `cinema-ops/{exchanges.service,refunds.service}.ts`; shared `enums.ts` (PosShiftStatus), `schemas/cinema-ops.ts`.
+- Tests: `uc-m08-pos-shifts.int-spec.ts` (4): first sale opens a shift, ticket + snack cash/card totals; explicit float, second open 409, hand-over then next sale in a new shift, other cinema's seller 403; 6a 422 with diff/cashSystem, wrong PIN 403, notes mismatch 400, close stores figures + audit without PIN, second close 409, trigger refuses moving a locked row, next sale new shift, other manager 404; counter cash refund from the asker's till (cashSystem back to 0), no manager till created.
+- Remaining: web screens (staff till panel, manager close dialog).

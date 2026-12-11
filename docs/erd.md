@@ -37,6 +37,9 @@ erDiagram
     bookings ||--o| booking_exchanges : "new (CONFIRMED)"
     tickets ||--o{ ticket_reprints : "UC-M06"
     product_stocks ||--o{ inventory_transactions : "UC-M07 history"
+    pos_shifts ||--o{ payments : "UC-M08 counter money"
+    pos_shifts ||--o{ concession_orders : "UC-M08"
+    pos_shifts ||--o{ refund_requests : "UC-M08 cash out"
     rooms ||--o{ seats : "contains"
     users ||--o{ staff_room_scopes : "may act in"
     rooms ||--o{ staff_room_scopes : ""
@@ -140,6 +143,7 @@ erDiagram
 
     refund_requests {
         uuid id PK
+        uuid pos_shift_id FK "nullable; UC-M08 till a counter refund came out of"
         uuid cinema_id FK "the booking's cinema, never the client's"
         uuid booking_id FK "one PENDING and one APPROVED per booking (partial UK)"
         refund_status status "PENDING | APPROVED | REJECTED"
@@ -205,6 +209,7 @@ erDiagram
 
     concession_orders {
         uuid id PK
+        uuid pos_shift_id FK "nullable; UC-M08 counter till (must be OPEN)"
         text code UK
         uuid staff_id FK "UK(staff_id, idempotency_key)"
         uuid cinema_id FK "whose stock the order took"
@@ -405,6 +410,26 @@ erDiagram
         timestamptz updated_at
     }
 
+    pos_shifts {
+        uuid id PK
+        uuid cinema_id FK
+        uuid staff_id FK "UK(staff_id, cinema_id) WHERE status = OPEN"
+        pos_shift_status status "OPEN | CLOSE_REQUESTED | CLOSED"
+        int opening_float "CHECK >= 0"
+        timestamptz opened_at
+        timestamptz close_requested_at "nullable"
+        timestamptz closed_at "nullable"
+        uuid closed_by_id FK "nullable, the approving manager"
+        int cash_sales "nullable, stored at closing"
+        int card_sales "nullable"
+        int cash_refunds "nullable"
+        int cash_system "nullable; float + cash sales - cash refunds"
+        int cash_actual "nullable; counted, CHECK >= 0"
+        int diff "nullable; = cash_actual - cash_system"
+        text explanation "required when diff <> 0 (CHECK)"
+        jsonb denominations "nullable, counted notes"
+    }
+
     inventory_transactions {
         uuid id PK
         bigint seq "order within one instant"
@@ -506,6 +531,7 @@ erDiagram
     payments {
         uuid id PK
         uuid booking_id FK "UK(booking_id) WHERE status = SUCCESS"
+        uuid pos_shift_id FK "nullable; UC-M08 counter till (must be OPEN)"
         payment_provider provider "VNPAY | MOMO | SEPAY | CASH | CARD_POS, default VNPAY"
         text txn_ref UK "vnp_TxnRef (VNPay) | orderId (MoMo) | payment code (SePay)"
         int amount

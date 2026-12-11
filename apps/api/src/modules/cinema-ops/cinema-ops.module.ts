@@ -7,6 +7,8 @@ import { RealtimeModule } from '../realtime/realtime.module';
 import { EmployeesService } from './employees.service';
 import { InventoryController } from './inventory.controller';
 import { InventoryService } from './inventory.service';
+import { ManagerPosShiftsController, StaffPosShiftsController } from './pos-shifts.controller';
+import { PosShiftsService } from './pos-shifts.service';
 import { ManagerStaffController, MyShiftsController } from './manager-staff.controller';
 import { ManagerApprovalService } from './manager-approval.service';
 import { ManagerRefundsController, StaffRefundsController } from './refunds.controller';
@@ -29,6 +31,8 @@ import { RoomOpsService } from './room-ops.service';
     ManagerRefundsController,
     StaffRefundsController,
     InventoryController,
+    ManagerPosShiftsController,
+    StaffPosShiftsController,
   ],
   providers: [
     ManagerApprovalService,
@@ -40,6 +44,7 @@ import { RoomOpsService } from './room-ops.service';
     ExchangesService,
     TicketCodes,
     InventoryService,
+    PosShiftsService,
   ],
   exports: [ManagerApprovalService],
 })

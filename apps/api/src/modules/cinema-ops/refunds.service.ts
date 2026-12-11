@@ -28,6 +28,7 @@ import { BookingChange } from '../../infra/outbox/outbox-payloads';
 import { PrismaErrorCode } from '../../infra/prisma/prisma-errors';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { returnConsumedStock } from '../combos/combo-stock';
+import { openShiftOf } from './pos-shift-link';
 import { SeatEvents } from '../realtime/seat-events';
 import { reversePoints } from '../users/loyalty';
 import { ManagerApprovalService } from './manager-approval.service';
@@ -413,9 +414,22 @@ export class RefundsService {
     const points = await reversePoints(tx, booking.id, now);
     const amount = payment?.amount ?? 0;
 
+    // UC-M08: counter money goes back from the till of whoever asked, if they have one open
+    // at this cinema, else from the till of whoever made the refund (opened if needed).
+    let posShiftId: string | null = null;
+    if (method === RefundMethod.COUNTER) {
+      const [asker] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT ps.id FROM refund_requests rr
+        JOIN pos_shifts ps ON ps.staff_id = rr.requested_by_id
+        WHERE rr.id = ${input.requestId}::uuid AND ps.cinema_id = ${booking.cinema_id}::uuid
+          AND ps.status = 'OPEN'
+        FOR SHARE OF ps`;
+      posShiftId = asker?.id ?? (await openShiftOf(tx, input.actorId, booking.cinema_id, now));
+    }
     await tx.refundRequest.update({
       where: { id: input.requestId },
       data: {
+        posShiftId,
         status: RefundStatus.APPROVED,
         decidedById: input.approverId,
         decidedAt: now,

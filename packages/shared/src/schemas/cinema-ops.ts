@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   BookingStatus,
   InventoryTxnType,
+  PosShiftStatus,
   PaymentProvider,
   PaymentStatus,
   RefundMethod,
@@ -561,3 +562,80 @@ export const InventoryErrorCode = {
   INVALID_QUANTITY: 'INVALID_QUANTITY',
 } as const;
 export type InventoryErrorCode = (typeof InventoryErrorCode)[keyof typeof InventoryErrorCode];
+
+// ─── UC-M08 counter shifts ───
+
+export const POS_SHIFT_LIMITS = {
+  floatMax: 100_000_000,
+  explanationMin: 5,
+  explanationMax: 500,
+} as const;
+
+/** `POST /staff/pos-shifts`: open a till with its float (otherwise opened at the first sale, 0). */
+export const openPosShiftSchema = z.object({
+  cinemaId: z.uuid(),
+  openingFloat: z.number().int().min(0).max(POS_SHIFT_LIMITS.floatMax),
+});
+export type OpenPosShift = z.infer<typeof openPosShiftSchema>;
+
+/** `POST /manager/cinemas/:cinemaId/pos-shifts/:id/close`. */
+export const closePosShiftSchema = managerApprovalSchema.extend({
+  cashActual: z
+    .number()
+    .int()
+    .min(0)
+    .max(POS_SHIFT_LIMITS.floatMax * 10),
+  /** Required when the counted cash differs from the system's (6a). */
+  explanation: z
+    .string()
+    .trim()
+    .min(POS_SHIFT_LIMITS.explanationMin)
+    .max(POS_SHIFT_LIMITS.explanationMax)
+    .optional(),
+  /** Counted notes by face value; when given, their sum must be cashActual. */
+  denominations: z.record(z.string().regex(/^\d+$/), z.number().int().min(0)).optional(),
+});
+export type ClosePosShift = z.infer<typeof closePosShiftSchema>;
+
+export const posShiftSummarySchema = z.object({
+  /** Tickets and snacks paid in cash. */
+  cashSales: z.number().int(),
+  /** Paid by card / QR at the terminal. */
+  cardSales: z.number().int(),
+  cashRefunds: z.number().int(),
+  /** openingFloat + cashSales − cashRefunds: what the till should hold. */
+  cashSystem: z.number().int(),
+  transactions: z.number().int(),
+});
+export type PosShiftSummary = z.infer<typeof posShiftSummarySchema>;
+
+export const posShiftSchema = z.object({
+  id: z.uuid(),
+  cinemaId: z.uuid(),
+  staff: z.object({ id: z.uuid(), fullName: z.string().nullable() }),
+  status: z.enum(PosShiftStatus),
+  openingFloat: z.number().int(),
+  openedAt: z.string(),
+  closeRequestedAt: z.string().nullable(),
+  closedAt: z.string().nullable(),
+  closedByName: z.string().nullable(),
+  /** Live for a shift not closed yet; as stored at closing for a closed one. */
+  summary: posShiftSummarySchema,
+  cashActual: z.number().int().nullable(),
+  diff: z.number().int().nullable(),
+  explanation: z.string().nullable(),
+});
+export type PosShiftView = z.infer<typeof posShiftSchema>;
+
+export const PosShiftErrorCode = {
+  POS_SHIFT_NOT_FOUND: 'POS_SHIFT_NOT_FOUND',
+  /** 409: this person already has an OPEN shift at this cinema. */
+  POS_SHIFT_ALREADY_OPEN: 'POS_SHIFT_ALREADY_OPEN',
+  /** 409: the shift is CLOSED already (or, for a close request, not OPEN). */
+  POS_SHIFT_NOT_OPEN: 'POS_SHIFT_NOT_OPEN',
+  /** 422 (6a): the counted cash differs (details.diff, details.cashSystem): explain it. */
+  POS_SHIFT_DIFF_NEEDS_EXPLANATION: 'POS_SHIFT_DIFF_NEEDS_EXPLANATION',
+  /** 400: the counted notes do not add up to cashActual. */
+  POS_SHIFT_DENOMINATIONS_MISMATCH: 'POS_SHIFT_DENOMINATIONS_MISMATCH',
+} as const;
+export type PosShiftErrorCode = (typeof PosShiftErrorCode)[keyof typeof PosShiftErrorCode];

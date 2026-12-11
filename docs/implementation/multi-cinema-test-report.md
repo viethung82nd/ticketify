@@ -114,3 +114,11 @@ pnpm --filter @ticketify/api test:integration -- test/integration/cinema-ops/uc-
 jest (integration, maxWorkers=3) schema catalog staff booking cinema-ops   Test Suites: 31 passed; Tests: 547 passed
 pnpm --filter @ticketify/api test:unit                                       Tests: 1264 passed
 ```
+
+## UC-M08 (12/12/2026)
+
+```
+pnpm --filter @ticketify/api test:integration -- test/integration/cinema-ops/uc-m08   Tests: 4 passed, 4 total (first run)
+jest (integration, maxWorkers=3) schema staff payment booking cinema-ops            Test Suites: 32 passed; Tests: 504 passed
+pnpm --filter @ticketify/api test:unit                                                Tests: 1265 passed
+```

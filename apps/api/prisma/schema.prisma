@@ -284,6 +284,8 @@ model User {
   reprintsRequested     TicketReprint[]        @relation("ReprintRequestedBy")
   reprintsApproved      TicketReprint[]        @relation("ReprintApprovedBy")
   inventoryTransactions InventoryTransaction[]
+  posShifts             PosShift[]             @relation("PosShiftStaff")
+  posShiftsClosed       PosShift[]             @relation("PosShiftClosedBy")
   favoriteCinema        Cinema?                @relation("FavoriteCinema", fields: [favoriteCinemaId], references: [id], onDelete: SetNull)
 
   seatIncidentsOpened   SeatIncident[]    @relation("SeatIncidentOpenedBy")
@@ -462,6 +464,7 @@ model Cinema {
   exchanges             BookingExchange[]
   reprints              TicketReprint[]
   inventoryTransactions InventoryTransaction[]
+  posShifts             PosShift[]
   fans                  User[]                 @relation("FavoriteCinema")
 
   productStocks    ProductStock[]
@@ -996,6 +999,9 @@ model Ticket {
 model Payment {
   id                    String          @id @default(uuid(7)) @db.Uuid
   bookingId             String          @map("booking_id") @db.Uuid
+  /// UC-M08: the counter shift that took this money (counter payments only).
+  posShiftId            String?         @map("pos_shift_id") @db.Uuid
+  posShift              PosShift?       @relation(fields: [posShiftId], references: [id], onDelete: Restrict)
   provider              PaymentProvider @default(VNPAY)
   /// Our order reference at the gateway: vnp_TxnRef (VNPay), orderId (MoMo) or the payment code
   /// in the transfer content (SePay). Unique across every provider, so a reference always names
@@ -1031,6 +1037,7 @@ model Payment {
 
   @@unique([provider, providerTransactionId])
   @@index([bookingId])
+  @@index([posShiftId])
   @@map("payments")
 }
 
@@ -1291,6 +1298,9 @@ model SeatIncident {
 /// method CASH or CARD_POS, total >= 0, cash_received >= total and only for CASH.
 model ConcessionOrder {
   id             String          @id @default(uuid(7)) @db.Uuid
+  /// UC-M08: the counter shift that took this money.
+  posShiftId     String?         @map("pos_shift_id") @db.Uuid
+  posShift       PosShift?       @relation(fields: [posShiftId], references: [id], onDelete: Restrict)
   /// Short code printed on the receipt.
   code           String          @unique
   staffId        String          @map("staff_id") @db.Uuid
@@ -1310,6 +1320,7 @@ model ConcessionOrder {
   @@unique([staffId, idempotencyKey])
   @@index([createdAt])
   @@index([cinemaId, createdAt])
+  @@index([posShiftId])
   @@map("concession_orders")
 }
 
@@ -1363,6 +1374,9 @@ enum RefundMethod {
 /// One PENDING and one APPROVED per booking at most (partial unique indexes, raw SQL).
 model RefundRequest {
   id              String        @id @default(uuid(7)) @db.Uuid
+  /// UC-M08: the counter shift that paid a counter refund back.
+  posShiftId      String?       @map("pos_shift_id") @db.Uuid
+  posShift        PosShift?     @relation(fields: [posShiftId], references: [id], onDelete: Restrict)
   cinemaId        String        @map("cinema_id") @db.Uuid
   bookingId       String        @map("booking_id") @db.Uuid
   status          RefundStatus  @default(PENDING)
@@ -1388,6 +1402,7 @@ model RefundRequest {
   payment     Payment? @relation(fields: [paymentId], references: [id], onDelete: Restrict)
 
   @@index([cinemaId, status, requestedAt])
+  @@index([posShiftId])
   @@map("refund_requests")
 }
 
@@ -1475,4 +1490,49 @@ model InventoryTransaction {
   @@index([cinemaId, createdAt])
   @@index([productId])
   @@map("inventory_transactions")
+}
+
+// ───────────────────────────── Cinema operations: counter shifts (UC-M08) ─────────────────────────────
+
+enum PosShiftStatus {
+  OPEN
+  /// The staff member asked a manager to close it; nothing new goes into it.
+  CLOSE_REQUESTED
+  CLOSED
+
+  @@map("pos_shift_status")
+}
+
+/// One person's till at one cinema (MC-15). One OPEN per (staff, cinema): partial unique index.
+/// CHECKs: CLOSED ⇒ closing figures; diff = cash_actual − cash_system; diff ≠ 0 ⇒ explanation.
+/// Trigger pos_shift_must_be_open on payments, concession_orders and refund_requests.
+model PosShift {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  cinemaId         String         @map("cinema_id") @db.Uuid
+  staffId          String         @map("staff_id") @db.Uuid
+  status           PosShiftStatus @default(OPEN)
+  openingFloat     Int            @default(0) @map("opening_float")
+  openedAt         DateTime       @map("opened_at") @db.Timestamptz(3)
+  closeRequestedAt DateTime?      @map("close_requested_at") @db.Timestamptz(3)
+  closedAt         DateTime?      @map("closed_at") @db.Timestamptz(3)
+  closedById       String?        @map("closed_by_id") @db.Uuid
+  cashSales        Int?           @map("cash_sales")
+  cardSales        Int?           @map("card_sales")
+  cashRefunds      Int?           @map("cash_refunds")
+  cashSystem       Int?           @map("cash_system")
+  cashActual       Int?           @map("cash_actual")
+  diff             Int?
+  explanation      String?
+  /// Counted notes: { "500000": 2, … }.
+  denominations    Json?
+
+  cinema           Cinema            @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
+  staff            User              @relation("PosShiftStaff", fields: [staffId], references: [id], onDelete: Restrict)
+  closedBy         User?             @relation("PosShiftClosedBy", fields: [closedById], references: [id], onDelete: Restrict)
+  payments         Payment[]
+  concessionOrders ConcessionOrder[]
+  refunds          RefundRequest[]
+
+  @@index([cinemaId, openedAt])
+  @@map("pos_shifts")
 }

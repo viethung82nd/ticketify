@@ -24,6 +24,7 @@ import { settlePayment } from '../payment/confirm-payment';
 import { TicketCodes } from '../payment/seat-settlement';
 import { SeatEvents } from '../realtime/seat-events';
 import { ManagerApprovalService } from '../cinema-ops/manager-approval.service';
+import { openShiftOf } from '../cinema-ops/pos-shift-link';
 
 type Tx = Prisma.TransactionClient;
 
@@ -41,6 +42,7 @@ interface PosBookingRow {
   status: BookingStatus;
   showtime_id: string;
   room_id: string;
+  cinema_id: string;
   subtotal: number;
   discount: number;
   total: number;
@@ -161,9 +163,9 @@ export class PosService {
     // The booking row first, as every payment flow locks it (after its payment, which a counter
     // booking does not have yet: no other flow can be waiting on it).
     const [booking] = await tx.$queryRaw<PosBookingRow[]>`
-      SELECT b.id, b.code, b.status::text AS status, b.showtime_id, s.room_id,
+      SELECT b.id, b.code, b.status::text AS status, b.showtime_id, s.room_id, r.cinema_id,
              b.subtotal, b.discount, b.total
-      FROM bookings b JOIN showtimes s ON s.id = b.showtime_id
+      FROM bookings b JOIN showtimes s ON s.id = b.showtime_id JOIN rooms r ON r.id = s.room_id
       WHERE b.id = ${bookingId}::uuid AND b.user_id = ${actor.id}::uuid AND b.channel = 'POS'
       FOR UPDATE OF b`;
     if (!booking) throw notFound();
@@ -235,6 +237,8 @@ export class PosService {
         txnRef,
         amount: total,
         createdAt: now,
+        // UC-M08: the money is in this seller's till.
+        posShiftId: await openShiftOf(tx, actor.id, booking.cinema_id, now),
       },
       select: { id: true },
     });
