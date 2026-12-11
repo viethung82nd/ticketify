@@ -49,14 +49,23 @@ const notRefundable = (status: string) =>
   apiException(
     HttpStatus.CONFLICT,
     RefundErrorCode.BOOKING_NOT_REFUNDABLE,
-    `Only a paid (CONFIRMED) booking can be refunded; this one is ${status}`,
+    `Only a paid booking (CONFIRMED, or paid but under review) can be refunded; this one is ${status}`,
     { status },
   );
+
+/**
+ * CONFIRMED, or NEEDS_REVIEW not yet marked handled by an admin: paid, but the seats were lost
+ * before the payment was recorded (UC-M09 → UC-M04, MC-44). It has no ticket and no seat.
+ */
+const refundable = (booking: { status: string; review_resolved_at: Date | null }) =>
+  booking.status === BookingStatus.CONFIRMED ||
+  (booking.status === BookingStatus.NEEDS_REVIEW && booking.review_resolved_at === null);
 
 interface LockedBooking {
   id: string;
   code: string;
   status: BookingStatus;
+  review_resolved_at: Date | null;
   channel: SalesChannel;
   user_id: string;
   total: number;
@@ -145,16 +154,21 @@ export class RefundsService {
         processedAt: payment.processedAt?.toISOString() ?? null,
       })),
       refund: {
-        allowed: booking.status === BookingStatus.CONFIRMED,
+        allowed: refundable({
+          status: booking.status,
+          review_resolved_at: booking.reviewResolvedAt,
+        }),
         needsException: late,
-        method:
-          booking.status !== BookingStatus.CONFIRMED
-            ? null
-            : !paid
-              ? RefundMethod.NONE
-              : COUNTER_PROVIDERS.includes(paid.provider)
-                ? RefundMethod.COUNTER
-                : RefundMethod.PROVIDER,
+        method: !refundable({
+          status: booking.status,
+          review_resolved_at: booking.reviewResolvedAt,
+        })
+          ? null
+          : !paid
+            ? RefundMethod.NONE
+            : COUNTER_PROVIDERS.includes(paid.provider)
+              ? RefundMethod.COUNTER
+              : RefundMethod.PROVIDER,
         pendingRequestId: booking.refunds[0]?.id ?? null,
       },
     };
@@ -182,7 +196,7 @@ export class RefundsService {
     const now = this.clock.now();
     const booking = await this.findBooking(dto.bookingCode, cinemaId);
     if (!cinemaId) await assertRoomInScope(this.prisma, actor, booking.room_id);
-    if (booking.status !== BookingStatus.CONFIRMED) throw notRefundable(booking.status);
+    if (!refundable(booking)) throw notRefundable(booking.status);
     try {
       const id = await this.prisma.$transaction(async (tx) => {
         const created = await tx.refundRequest.create({
@@ -338,7 +352,7 @@ export class RefundsService {
   ): Promise<{ showtimeId: string; seatIds: string[] }> {
     const { now } = input;
     const booking = await this.lockBooking(tx, input.bookingId);
-    if (booking.status !== BookingStatus.CONFIRMED) throw notRefundable(booking.status);
+    if (!refundable(booking)) throw notRefundable(booking.status);
 
     const checkedIn = await tx.ticket.findFirst({
       where: { bookingId: booking.id, status: TicketStatus.CHECKED_IN },
@@ -475,7 +489,8 @@ export class RefundsService {
 
   private bookingSelect() {
     return Prisma.sql`
-      SELECT b.id, b.code, b.status::text AS status, b.channel::text AS channel, b.user_id, b.total,
+      SELECT b.id, b.code, b.status::text AS status, b.review_resolved_at,
+             b.channel::text AS channel, b.user_id, b.total,
              b.showtime_id, s.starts_at, s.room_id, r.cinema_id
       FROM bookings b JOIN showtimes s ON s.id = b.showtime_id JOIN rooms r ON r.id = s.room_id`;
   }

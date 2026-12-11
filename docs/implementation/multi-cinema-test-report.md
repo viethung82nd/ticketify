@@ -93,3 +93,14 @@ pnpm --filter @ticketify/api test:integration -- test/integration/cinema-ops/uc-
 ```
 (First run: 19 failed at boot — `ReferenceError: Cannot access 'ManagerDiscountDto' before initialization`
 (decorator metadata of a class declared later). Fixed by declaring the DTO first; rerun 19/19.)
+
+## UC-M09 (12/12/2026)
+
+```
+pnpm --filter @ticketify/api test:integration -- test/integration/cinema-ops/uc-m09
+  first run: 2 failed, 3 passed — (1) test rows used DB time for created_at (fixed in the test),
+  (2) 500: two tests reused one fake MoMo transId → payments_provider_provider_transaction_id_key (test data, fixed);
+  then other-cinema list expected 403, the guard answers 404 CINEMA_NOT_FOUND (existing convention; test fixed)
+pnpm --filter @ticketify/api test:integration -- test/integration/cinema-ops test/integration/payment test/integration/staff
+  Tests: 282 passed, 282 total
+```

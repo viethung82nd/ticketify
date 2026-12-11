@@ -31,7 +31,7 @@ type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
  * the helpers every cinema-operations suite needs: users with a role and a fresh token, a cinema
  * with its manager, staff of a cinema, showtimes created through the manager API, and sales.
  */
-export function cinemaOpsHarness() {
+export function cinemaOpsHarness(options: { env?: () => Promise<Record<string, string>> } = {}) {
   const ctx = {} as {
     db: TestDatabase;
     redis: TestRedis;
@@ -42,7 +42,11 @@ export function cinemaOpsHarness() {
 
   beforeAll(async () => {
     [ctx.db, ctx.redis] = await Promise.all([createTestDatabase(), createTestRedis()]);
-    Object.assign(process.env, appTestEnv({ databaseUrl: ctx.db.url, redisUrl: ctx.redis.url }));
+    const extra = (await options.env?.()) ?? {};
+    Object.assign(
+      process.env,
+      appTestEnv({ databaseUrl: ctx.db.url, redisUrl: ctx.redis.url }, extra),
+    );
     const { AppModule } = await import('../../../src/app.module.js');
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(ClockService)

@@ -411,3 +411,78 @@ export const managerDiscountSchema = managerApprovalSchema.extend({
   reason: z.string().trim().min(REPRINT_LIMITS.reasonMin).max(REPRINT_LIMITS.reasonMax),
 });
 export type ManagerDiscount = z.infer<typeof managerDiscountSchema>;
+
+// ─── UC-M09 payment issues ───
+
+export const PAYMENT_ISSUE_LIMITS = { queryMax: 64, pageSize: 50, maxRangeDays: 31 } as const;
+
+/** `GET /manager/cinemas/:cinemaId/payment-issues`: by reference / booking code / phone, time. */
+export const paymentIssueQuerySchema = z.object({
+  q: z.string().trim().max(PAYMENT_ISSUE_LIMITS.queryMax).optional(),
+  /** ISO instants on the attempt's creation time. */
+  from: z.string().optional(),
+  to: z.string().optional(),
+});
+export type PaymentIssueQuery = z.infer<typeof paymentIssueQuerySchema>;
+
+/** One unfinished or doubtful attempt of a booking of the cinema. */
+export const paymentIssueSchema = z.object({
+  paymentId: z.uuid(),
+  provider: z.enum(PaymentProvider),
+  status: z.enum(PaymentStatus),
+  amount: z.number().int(),
+  txnRef: z.string(),
+  providerTransactionId: z.string().nullable(),
+  responseCode: z.string().nullable(),
+  createdAt: z.string(),
+  processedAt: z.string().nullable(),
+  booking: z.object({
+    id: z.uuid(),
+    code: z.string(),
+    status: z.enum(BookingStatus),
+    channel: z.enum(SalesChannel),
+    phone: z.string().nullable(),
+    customerName: z.string().nullable(),
+    movieTitle: z.string(),
+    startsAt: z.string(),
+  }),
+});
+export type PaymentIssue = z.infer<typeof paymentIssueSchema>;
+
+/**
+ * What asking the gateway did. `confirmed`: paid and seats still free, tickets issued (QR sent).
+ * `needs_review`: paid but the seats are gone: refund it (UC-M04). `not_paid`: the gateway's
+ * receipt says no money (4a). `early`: the hold still runs, the gateway's own callback decides.
+ * `unknown`: no answer to act on. `already_settled`: nothing asked, the stored result stands.
+ */
+export const PaymentQueryOutcome = {
+  CONFIRMED: 'confirmed',
+  NEEDS_REVIEW: 'needs_review',
+  PAID_TWICE: 'paid_twice',
+  NOT_PAID: 'not_paid',
+  EARLY: 'early',
+  UNKNOWN: 'unknown',
+  ALREADY_SETTLED: 'already_settled',
+} as const;
+export type PaymentQueryOutcome = (typeof PaymentQueryOutcome)[keyof typeof PaymentQueryOutcome];
+
+export const paymentQueryResultSchema = z.object({
+  outcome: z.enum(PaymentQueryOutcome),
+  /** The gateway's answer as a receipt for the customer; never a signature or a key. */
+  receipt: z.object({
+    provider: z.enum(PaymentProvider),
+    resultCode: z.string().nullable(),
+    message: z.string(),
+  }),
+  payment: paymentIssueSchema,
+});
+export type PaymentQueryResult = z.infer<typeof paymentQueryResultSchema>;
+
+export const PaymentIssueErrorCode = {
+  /** 422: this gateway has no status query here (SePay: transfers arrive by webhook only). */
+  GATEWAY_QUERY_UNSUPPORTED: 'GATEWAY_QUERY_UNSUPPORTED',
+  /** 503: the gateway's sandbox merchant settings are not configured on this server. */
+  GATEWAY_NOT_CONFIGURED: 'GATEWAY_NOT_CONFIGURED',
+} as const;
+export type PaymentIssueErrorCode =
+  (typeof PaymentIssueErrorCode)[keyof typeof PaymentIssueErrorCode];

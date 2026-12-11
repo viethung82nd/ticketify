@@ -1,14 +1,17 @@
 import { Module } from '@nestjs/common';
 import { RateLimitService } from '../../common/rate-limit/rate-limit.service';
+import { CinemasModule } from '../cinemas/cinemas.module';
 import { RealtimeModule } from '../realtime/realtime.module';
 import { BookingExpiryService } from '../bookings/booking-expiry.service';
 import { AdminPaymentsController } from './admin-payments.controller';
 import { AdminPaymentsService } from './admin-payments.service';
 import { AdminReviewController } from './admin-review.controller';
 import { AdminReviewService } from './admin-review.service';
+import { ManagerPaymentIssuesController } from './manager-payment-issues.controller';
 import { MomoClient } from './momo/momo.client';
 import { MomoPaymentService } from './momo/momo-payment.service';
 import { MomoPaymentsController } from './momo/momo-payments.controller';
+import { PaymentIssuesService } from './payment-issues.service';
 import { PaymentRateLimiter } from './payment-rate-limiter';
 import { PaymentService } from './payment.service';
 import { PaymentsController } from './payments.controller';
@@ -27,7 +30,7 @@ import { VnpayQuerydrClient } from './vnpay/vnpay-querydr.client';
  * of bookings that were paid but lost their seats (3.8).
  */
 @Module({
-  imports: [RealtimeModule],
+  imports: [RealtimeModule, CinemasModule],
   controllers: [
     PaymentsController,
     MomoPaymentsController,
@@ -35,6 +38,7 @@ import { VnpayQuerydrClient } from './vnpay/vnpay-querydr.client';
     AdminReviewController,
     AdminPaymentsController,
     ReconciliationController,
+    ManagerPaymentIssuesController,
   ],
   providers: [
     PaymentService,
@@ -52,6 +56,7 @@ import { VnpayQuerydrClient } from './vnpay/vnpay-querydr.client';
     BookingExpiryService,
     AdminPaymentsService,
     ReconciliationService,
+    PaymentIssuesService,
   ],
   exports: [VnpayService],
 })

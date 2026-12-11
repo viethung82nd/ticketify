@@ -2,9 +2,9 @@
 
 ## NEXT ACTION
 
-- Unfinished task: Phase C backend, UC-M09 (pending orders, gateway query, manual issue).
-- Last completed test: `pnpm test:integration -- test/integration/cinema-ops/uc-m06 test/integration/staff` → 19/19 (12/12/2026).
-- Next command / file: `modules/payment/admin-payments.service.ts` (existing recheck) → manager-scoped wrapper in `modules/cinema-ops`.
+- Unfinished task: Phase D backend, UC-M07 (inventory: pause sale MC-22, stock history MC-23), then UC-M08 (POS shifts MC-15).
+- Last completed test: `pnpm test:integration -- test/integration/cinema-ops test/integration/payment test/integration/staff` → 282/282 (12/12/2026).
+- Next command / file: `modules/combos/combo-stock.ts`, `product_stocks` (migration `inventory_ops`).
 - Web screens (all UCs) are done in one pass after the backend (decision MC-32).
 
 ## Session log
@@ -25,7 +25,7 @@
 | UC-M06 | IMPLEMENTED (API) | 4/4 integration + staff suite 15/15; web pending |
 | UC-M07 | NOT_STARTED | |
 | UC-M08 | NOT_STARTED | |
-| UC-M09 | NOT_STARTED | |
+| UC-M09 | IMPLEMENTED (API) | 5/5 integration (fake MoMo over HTTP); real sandbox not exercised; web pending |
 | UC-M10 | IMPLEMENTED (API) | web screens pending |
 | UC-M11 | NOT_STARTED | |
 | UC-M12 | NOT_STARTED | |
@@ -95,3 +95,12 @@
 - Files: migration `20261212160000_ticket_reprints`; `modules/staff/{desk.service,desk.controller,pos.service,staff.module,dto/pos.dto}.ts`; `modules/cinema-ops/refunds.service.ts` (printCount); shared `schemas/cinema-ops.ts`, `schemas/staff.ts`.
 - Tests: `uc-m06-reprints.int-spec.ts` (4): first print OK then 409 with count, wrong PIN 403, approved reprint keeps codes, counts 2, two reprint rows, audit, booking case shows counts; checked-in → 409 with time, nothing recorded; other cinema's manager can't approve, other cinema's cashier can't ask; special discount too large 422, wrong PIN 403, applied with change and audit. Existing staff suite 15/15 (first print unchanged).
 - Remaining: web popup at the counter (manager email + PIN) on 409 REPRINT_NEEDS_APPROVAL, discount field.
+
+### UC-M09 — IMPLEMENTED (API)
+
+- Features: cinema-scoped issue list with search (MC-45); gateway query that issues tickets only on a verified "paid" through `settlePayment` (MC-43); receipt on not paid (4a); paid-but-seats-lost → NEEDS_REVIEW → M04 refund now accepts it (MC-44); audit `payment.queried`.
+- Endpoints: `GET /manager/cinemas/:cinemaId/payment-issues?q&from&to`, `POST /manager/cinemas/:cinemaId/payment-issues/:paymentId/query`.
+- Files: `modules/payment/{payment-issues.service,manager-payment-issues.controller,dto/payment-issues.dto,payments.module}.ts`, `modules/cinema-ops/refunds.service.ts`, shared `schemas/cinema-ops.ts`, `infra/audit/audit-log.ts`; test harness accepts extra env.
+- Tests: `uc-m09-payment-issues.int-spec.ts` (5): list scoped and searchable (ref, phone, code, time), other cinema 404; paid + free seats → CONFIRMED, 2 tickets, seats SOLD, outbox `booking.confirmed`, audit, payment invariants hold, second query `already_settled`; paid + seat sold to someone else → NEEDS_REVIEW, no tickets, then M04 refund → REFUNDED / REFUND_REQUIRED, other seat untouched; not paid → receipt, unchanged; SePay → 422 and no gateway call.
+- Not verified: against the real MoMo/VNPay sandbox (no sandbox credentials in this environment; the code path is the same as the existing expiry query, which is covered by its own tests). ZaloPay is not integrated in Ticketify (listed in the use case): BLOCKED as out of scope (no provider integration exists).
+- Remaining: web screen (issue queue + query button + receipt).

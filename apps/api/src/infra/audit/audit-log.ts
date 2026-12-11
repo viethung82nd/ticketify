@@ -50,6 +50,8 @@ export const AuditAction = {
   /** UC-M06: a copy of the tickets printed with a manager's approval; a counter discount approved. */
   TICKETS_REPRINTED: 'tickets.reprinted',
   POS_DISCOUNT_APPROVED: 'pos.discount_approved',
+  /** UC-M09: a manager asked the gateway about a payment of their cinema. */
+  PAYMENT_QUERIED: 'payment.queried',
   /** UC-M03: room status; seats put under / taken out of long-term maintenance. */
   ROOM_STATUS_CHANGED: 'room.status_changed',
   SEATS_MAINTENANCE: 'room.seats_maintenance',
