@@ -41,40 +41,45 @@ const COLUMNS: FooterColumn[] = [
 
 export function SiteFooter() {
   return (
-    <footer className="theme-ink mt-24 bg-sunken">
-      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_repeat(4,1fr)]">
-        <div className="col-span-2 space-y-3 md:col-span-1">
-          <Logo />
-          <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
-            Đặt vé xem phim thời gian thực: chọn ghế, giữ chỗ và thanh toán trong vài phút.
+    <footer className="mx-auto mt-24 w-full max-w-7xl px-3 pb-6 sm:px-6">
+      <div className="panel rounded-[2rem]">
+        <div className="grid grid-cols-2 gap-10 px-6 py-10 sm:px-10 md:grid-cols-[1.4fr_repeat(4,1fr)]">
+          <div className="col-span-2 space-y-3 md:col-span-1">
+            <Logo />
+            <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
+              Đặt vé xem phim thời gian thực: chọn ghế, giữ chỗ và thanh toán trong vài phút.
+            </p>
+          </div>
+          {COLUMNS.map((column) => (
+            <div key={column.title} className="space-y-3">
+              <h2 className="text-sm font-semibold text-cream">{column.title}</h2>
+              <ul className="space-y-2 text-sm text-muted-foreground">
+                {column.items.map((item) => (
+                  <li key={item.label}>
+                    {item.to ? (
+                      <Link
+                        to={item.to}
+                        className="text-cream/85 transition-colors hover:text-cream"
+                      >
+                        {item.label}
+                      </Link>
+                    ) : (
+                      item.label
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="border-t border-line/8 px-6 sm:px-10">
+          <p className="pt-6 pb-2 text-xs text-muted-foreground">
+            © 2026 Ticketify · Dự án portfolio, không phải dịch vụ bán vé thật.
+          </p>
+          <p className="pb-6 text-xs text-muted-foreground" lang="en">
+            This product uses the TMDB API but is not endorsed or certified by TMDB.
           </p>
         </div>
-        {COLUMNS.map((column) => (
-          <div key={column.title} className="space-y-3">
-            <h2 className="text-sm font-medium text-cream">{column.title}</h2>
-            <ul className="space-y-2 text-sm text-muted-foreground">
-              {column.items.map((item) => (
-                <li key={item.label}>
-                  {item.to ? (
-                    <Link to={item.to} className="text-cream/85 transition-colors hover:text-cream">
-                      {item.label}
-                    </Link>
-                  ) : (
-                    item.label
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-      <div className="border-t border-line/8">
-        <p className="mx-auto max-w-7xl px-4 pt-6 pb-2 text-xs sm:px-6 text-muted-foreground">
-          © 2026 Ticketify · Dự án portfolio, không phải dịch vụ bán vé thật.
-        </p>
-        <p className="mx-auto max-w-7xl px-4 pb-6 text-xs sm:px-6 text-muted-foreground" lang="en">
-          This product uses the TMDB API but is not endorsed or certified by TMDB.
-        </p>
       </div>
     </footer>
   );

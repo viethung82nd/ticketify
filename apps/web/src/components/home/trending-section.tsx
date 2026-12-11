@@ -28,7 +28,7 @@ function WindowTabs({
   onChange: (window: TrendingWindow) => void;
 }) {
   return (
-    <div role="tablist" aria-label="Khoảng thời gian" className="flex gap-2">
+    <div role="tablist" aria-label="Khoảng thời gian" className="glass flex gap-1 rounded-full p-1">
       {TABS.map((tab) => {
         const active = tab.window === value;
         return (
@@ -41,10 +41,8 @@ function WindowTabs({
             aria-controls={PANEL_ID}
             onClick={() => onChange(tab.window)}
             className={cn(
-              'h-11 rounded-full border-2 px-5 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-              active
-                ? 'border-brand bg-brand text-brand-foreground'
-                : 'border-cream/70 text-cream hover:border-cream',
+              'h-10 rounded-full px-5 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+              active ? 'bg-brand text-brand-foreground' : 'text-cream hover:bg-white/70',
             )}
           >
             {tab.label}

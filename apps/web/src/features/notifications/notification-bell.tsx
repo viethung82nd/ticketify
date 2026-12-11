@@ -110,13 +110,13 @@ export function NotificationBell() {
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
       <PopoverPrimitive.Trigger
         aria-label={label}
-        className="relative flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-line/8 hover:text-cream"
+        className="relative flex size-10 items-center justify-center rounded-full text-cream transition-colors hover:bg-line/8"
       >
         <Bell className="size-[18px]" strokeWidth={1.75} aria-hidden />
         {unread > 0 && (
           <span
             aria-hidden
-            className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-brand px-1 text-[0.65rem] font-semibold leading-4 text-black"
+            className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-brand px-1 text-[0.65rem] font-semibold leading-4 text-brand-foreground"
           >
             {unread > 9 ? '9+' : unread}
           </span>
@@ -126,7 +126,7 @@ export function NotificationBell() {
         <PopoverPrimitive.Content
           align="end"
           sideOffset={10}
-          className="z-50 w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-line/10 bg-surface p-2 shadow-xl outline-none"
+          className="z-50 w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-line/10 bg-surface-raised p-2 shadow-xl outline-none"
         >
           <div className="flex items-center justify-between px-2 py-1">
             <h2 className="text-sm font-semibold text-cream">Thông báo</h2>

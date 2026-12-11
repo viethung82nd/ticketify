@@ -13,7 +13,7 @@ const REASON_LABELS: Record<QrUnavailableReason, string> = {
 function TicketCard({ ticket }: { ticket: MyTicket }) {
   const reason = ticket.qrUnavailableReason;
   return (
-    <li className="relative flex flex-col items-center gap-4 rounded-xl border border-line/8 bg-surface p-5 text-center">
+    <li className="relative flex flex-col items-center gap-4 panel rounded-2xl p-5 text-center">
       <p className="text-base font-medium text-cream">Ghế {ticket.seatLabel}</p>
       {/* Signature: each ticket is a stub, torn along a dashed line above its QR code. */}
       <div aria-hidden className="ticket-perforation w-full" />

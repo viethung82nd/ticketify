@@ -15,10 +15,12 @@ export function AuthCard({
 }) {
   return (
     <section className="px-4 py-16 sm:py-24">
-      <div className="mx-auto w-full max-w-md rounded-2xl border border-line/8 bg-surface p-6 sm:p-8">
-        <div className="mb-8 space-y-2 text-center">
-          <LogoMark className="mx-auto size-10 text-brand" />
-          <h1 className="text-2xl font-medium text-cream">{title}</h1>
+      <div className="glass mx-auto w-full max-w-md rounded-[2rem] p-6 sm:p-10">
+        <div className="mb-8 space-y-3 text-center">
+          <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-peach text-[#232246]">
+            <LogoMark className="size-7" />
+          </span>
+          <h1 className="text-2xl font-semibold tracking-[-0.01em] text-cream">{title}</h1>
           <p className="text-sm text-muted-foreground">{description}</p>
         </div>
         {children}

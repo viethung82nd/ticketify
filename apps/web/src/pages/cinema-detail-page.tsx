@@ -50,7 +50,7 @@ function SpecialTab({ cinemaId }: { cinemaId: string }) {
     );
   }
   return (
-    <ul className="divide-y divide-line/10 rounded-xl border border-line/8 bg-surface">
+    <ul className="divide-y divide-line/10 panel rounded-2xl">
       {data.map((showtime) => (
         <li key={showtime.id}>
           <Link
@@ -162,7 +162,7 @@ export function CinemaDetailPage() {
   const c = cinema.data;
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <h1 className="font-serif text-4xl font-semibold text-cream">{c.name}</h1>
+      <h1 className="text-3xl font-semibold tracking-[-0.02em] text-cream sm:text-4xl">{c.name}</h1>
       <p className="mt-3 flex gap-2 text-muted-foreground">
         <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />
         {c.address}

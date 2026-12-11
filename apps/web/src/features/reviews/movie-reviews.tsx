@@ -55,11 +55,7 @@ function ReviewForm({ slug, mine }: { slug: string; mine: Review | null }) {
     if (rating > 0) save.mutate();
   };
   return (
-    <form
-      onSubmit={onSubmit}
-      noValidate
-      className="space-y-3 rounded-xl border border-line/8 bg-surface p-5"
-    >
+    <form onSubmit={onSubmit} noValidate className="space-y-3 panel rounded-2xl p-5">
       <p className="font-semibold text-cream">{mine ? 'Sửa đánh giá của bạn' : 'Viết đánh giá'}</p>
       <div role="radiogroup" aria-label="Số sao" className="flex gap-1">
         {[1, 2, 3, 4, 5].map((n) => (
@@ -141,7 +137,7 @@ export function MovieReviewsSection({ slug }: { slug: string }) {
       {data && data.items.length > 0 && (
         <ul className="space-y-3">
           {data.items.map((review) => (
-            <li key={review.id} className="rounded-xl border border-line/8 bg-surface p-4">
+            <li key={review.id} className="panel rounded-2xl p-4">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-semibold text-cream">{review.author}</span>
                 <Stars value={review.rating} size="size-3.5" />

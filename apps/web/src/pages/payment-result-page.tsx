@@ -95,7 +95,7 @@ function Panel({
     <div
       role="status"
       data-testid={testId}
-      className="flex flex-col items-center gap-4 rounded-xl border border-line/8 bg-surface px-6 py-12 text-center"
+      className="flex flex-col items-center gap-4 panel rounded-2xl px-6 py-12 text-center"
     >
       {icon}
       <div className="space-y-2">
@@ -307,7 +307,9 @@ export function PaymentResultPage({
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
-      <h1 className="text-3xl leading-tight font-medium text-cream">Kết quả thanh toán</h1>
+      <h1 className="text-3xl leading-tight font-semibold tracking-[-0.02em] text-cream sm:text-4xl">
+        Kết quả thanh toán
+      </h1>
       <BookingStepper current={2} />
       {content}
     </div>
