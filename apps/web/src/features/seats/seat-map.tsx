@@ -6,18 +6,14 @@ import { groupOf, isSelectable, seatAriaLabel } from './seat-selection';
 
 /**
  * Seat looks: a dark auditorium where the seats are muted (graphite, dark gold for VIP, velvet for
- * couple seats) and the seats you pick are the only yellow in the room. Every state has its own
- * colour AND its own mark or border, so it never relies on colour alone.
+ * couple seats) and the seats you pick are the only bright ones in the room. A free seat shows its
+ * label ("C4"); a type is told by more than colour (VIP has a thick gold cap, couple seats are a
+ * joined pair) and a taken seat by its icon.
  */
 const TYPE_CLASSES: Record<SeatType, string> = {
-  [SeatType.STANDARD]: 'bg-[#3b3d44] text-cream/75 border-t border-line/15',
-  [SeatType.VIP]: 'bg-[#5b5232] text-[#f6efc4] border-t border-line/15',
+  [SeatType.STANDARD]: 'bg-[#3b3d44] text-cream/80 border-t border-line/15',
+  [SeatType.VIP]: 'bg-[#5b5232] text-[#f6efc4] border-t-[3px] border-[#e2c766]',
   [SeatType.COUPLE]: 'bg-[#5c3438] text-[#f7dfe0] border-t border-line/15',
-};
-const TYPE_MARKS: Record<SeatType, string> = {
-  [SeatType.STANDARD]: '',
-  [SeatType.VIP]: 'V',
-  [SeatType.COUPLE]: 'Đ',
 };
 const HELD_CLASSES = 'bg-transparent text-line/55 border border-dashed border-line/35';
 const SOLD_CLASSES = 'bg-line/[0.04] text-line/40 border border-line/8';
@@ -38,7 +34,7 @@ function SeatFace({ seat }: { seat: ShowtimeSeat }) {
   const look = lookOf(seat);
   if (look === 'held') return <Clock className="size-3.5" aria-hidden />;
   if (look === 'sold') return <Lock className="size-3.5" aria-hidden />;
-  return <>{look === 'off' ? '' : TYPE_MARKS[seat.type]}</>;
+  return <>{look === 'off' ? '' : seat.label}</>;
 }
 
 const seatClasses = (seat: ShowtimeSeat): string => {
@@ -185,7 +181,7 @@ export function SeatMap({ rows, cols, seats, selected, onToggle, label }: SeatMa
                     onFocus={() => setFocus({ r, c })}
                     onClick={() => onToggle(seat)}
                     className={cn(
-                      'relative flex size-8 items-center justify-center rounded-t-lg rounded-b-[4px] text-xs font-medium transition-[box-shadow,background-color,color] duration-150 ease-(--ease-out) outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cream',
+                      'relative flex size-8 items-center justify-center rounded-t-lg rounded-b-[4px] text-[10px] leading-none font-semibold tracking-tight tabular-nums transition-[box-shadow,background-color,color] duration-150 ease-(--ease-out) outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cream',
                       seatClasses(seat),
                       joinsRight && 'rounded-r-none border-r-0',
                       joinsLeft && 'rounded-l-none border-l-0',
@@ -241,19 +237,14 @@ export function SeatLegend() {
       <LegendItem swatch={<span aria-hidden className={cn(SWATCH, TYPE_CLASSES.STANDARD)} />}>
         Thường
       </LegendItem>
-      <LegendItem
-        swatch={
-          <span aria-hidden className={cn(SWATCH, TYPE_CLASSES.VIP)}>
-            V
-          </span>
-        }
-      >
+      <LegendItem swatch={<span aria-hidden className={cn(SWATCH, TYPE_CLASSES.VIP)} />}>
         VIP
       </LegendItem>
       <LegendItem
         swatch={
-          <span aria-hidden className={cn(SWATCH, TYPE_CLASSES.COUPLE)}>
-            Đ
+          <span aria-hidden className="flex">
+            <span className={cn(SWATCH, TYPE_CLASSES.COUPLE, 'rounded-r-none')} />
+            <span className={cn(SWATCH, TYPE_CLASSES.COUPLE, 'rounded-l-none')} />
           </span>
         }
       >

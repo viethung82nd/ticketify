@@ -27,7 +27,10 @@ test('sign in, pick seats, pay, see the confirmed booking and its tickets', asyn
     await page.goto(`/movies/${scene.movie.slug}`);
     await page.locator(`[data-date="${scene.date}"]`).click();
     await page.getByRole('link', { name: new RegExp(scene.room.name) }).click();
-    await expect(page).toHaveURL(new RegExp(`/showtimes/${scene.showtime.id}/book`));
+    // The seat map opens on the movie page itself, under the schedule.
+    await expect(page).toHaveURL(
+      new RegExp(`/movies/${scene.movie.slug}\\?.*showtime=${scene.showtime.id}`),
+    );
   });
 
   let bookingId = '';

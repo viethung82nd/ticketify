@@ -1,7 +1,15 @@
-import { CalendarDays, ChevronLeft, Clock, ShieldCheck } from 'lucide-react';
+import {
+  ChevronLeft,
+  Clock,
+  Globe,
+  type LucideIcon,
+  MessageSquareText,
+  Tag,
+  UserRound,
+} from 'lucide-react';
 import { type Movie, trailerEmbedUrl } from '@ticketify/shared';
-import type { ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { type ReactNode, useEffect, useRef } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { AgeBadge } from '@/components/catalog/movie-card';
 import { MoviePoster } from '@/components/catalog/movie-poster';
 import { EmptyState, ErrorState } from '@/components/catalog/query-states';
@@ -16,70 +24,76 @@ import {
 } from '@/features/catalog/movie-labels';
 import { useMovie } from '@/features/catalog/use-catalog';
 import { MovieReviewsSection } from '@/features/reviews/movie-reviews';
+import { longDayLabel } from '@/lib/cinema-time';
+import { scrollBehavior } from '@/lib/motion';
 import { usePageTitle } from '@/lib/page-title';
+import { BookingPanel } from '@/pages/booking-page';
 
-function Fact({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+/** One line of the facts beside the poster: an icon, then the value. */
+function InfoLine({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
-    // A <dl> may only hold <div>s of <dt>/<dd> (axe definition-list): the icon goes inside the
-    // <dt>, placed in the left gutter.
-    <div className="relative rounded-xl border border-line/8 bg-surface py-3 pr-4 pl-11">
-      <dt className="text-xs text-muted-foreground">
-        <span className="absolute top-3.5 left-4 text-muted-foreground">{icon}</span>
-        {label}
-      </dt>
-      <dd className="mt-0.5 font-medium text-cream tabular-nums">{children}</dd>
-    </div>
+    <li className="flex gap-3">
+      <Icon className="mt-1 size-5 shrink-0 text-brand" strokeWidth={1.75} aria-hidden />
+      <span>{children}</span>
+    </li>
   );
 }
 
 /**
- * The movie's backdrop across the top of the page, faded into the background so the text over
- * it keeps its contrast (the image is at 35%, under a navy layer of at least 60%).
+ * The movie's backdrop across the top of the page, faint and fading out downwards (a mask, so it
+ * melts into the sky behind the page whatever its colour there); the ink text over it stays legible.
  */
 function Backdrop({ url }: { url: string }) {
   return (
     <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[32rem] overflow-hidden">
-      <img src={url} alt="" className="size-full object-cover opacity-35" />
-      <div className="absolute inset-0 bg-gradient-to-b from-background/50 via-background/80 to-background" />
+      <img
+        src={url}
+        alt=""
+        className="size-full object-cover opacity-15 [mask-image:linear-gradient(to_bottom,black,transparent)]"
+      />
     </div>
   );
 }
 
 function DetailSkeleton() {
   return (
-    <div role="status" aria-label="Đang tải phim" className="grid gap-8 md:grid-cols-[280px_1fr]">
-      <div className="aspect-[2/3] animate-pulse rounded-xl bg-line/5" />
+    <div
+      role="status"
+      aria-label="Đang tải phim"
+      className="grid gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12"
+    >
+      <div className="aspect-[2/3] animate-pulse rounded-3xl bg-line/5" />
       <div className="space-y-4">
-        <div className="h-10 w-2/3 animate-pulse rounded bg-line/10" />
-        <div className="h-5 w-1/3 animate-pulse rounded bg-line/5" />
-        <div className="grid gap-3 sm:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-16 animate-pulse rounded-xl bg-line/5" />
-          ))}
-        </div>
+        <div className="h-12 w-2/3 animate-pulse rounded bg-line/10" />
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-6 w-1/2 animate-pulse rounded bg-line/5" />
+        ))}
       </div>
     </div>
   );
 }
 
-/** Director, cast, language and end date (UC-A03); renders nothing when none is known. */
-function MovieCredits({ movie }: { movie: Movie }) {
+/** "Mô tả": director, cast, release and end dates, as "Label: value" lines. */
+function MovieDescription({ movie }: { movie: Movie }) {
   const rows: [string, string][] = [];
   if (movie.director) rows.push(['Đạo diễn', movie.director]);
   if (movie.cast.length > 0) rows.push(['Diễn viên', movie.cast.join(', ')]);
-  if (movie.language) rows.push(['Ngôn ngữ', movie.language]);
-  if (movie.subtitle) rows.push(['Phụ đề', movie.subtitle]);
+  rows.push(['Khởi chiếu', longDayLabel(movie.releaseDate)]);
   if (movie.endDate) rows.push(['Chiếu đến', formatReleaseDate(movie.endDate)]);
-  if (rows.length === 0) return null;
   return (
-    <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-      {rows.map(([label, value]) => (
-        <div key={label} className="contents">
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd className="text-cream">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <section aria-labelledby="mo-ta" className="space-y-3">
+      <h2 id="mo-ta" className="text-2xl font-semibold tracking-[-0.01em] text-cream">
+        Mô tả
+      </h2>
+      <dl className="space-y-1.5 leading-relaxed text-cream">
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt className="inline font-semibold">{label}: </dt>
+            <dd className="inline">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -89,7 +103,7 @@ function MovieTrailer({ title, url }: { title: string; url: string | null }) {
   const embed = trailerEmbedUrl(url);
   return (
     <section aria-labelledby="trailer" className="mt-16 max-w-3xl space-y-3">
-      <h2 id="trailer" className="text-2xl font-medium text-cream">
+      <h2 id="trailer" className="text-2xl font-semibold tracking-[-0.01em] text-cream">
         Trailer
       </h2>
       {embed ? (
@@ -113,12 +127,28 @@ function MovieTrailer({ title, url }: { title: string; url: string | null }) {
   );
 }
 
+/**
+ * The movie page, which is also where tickets are booked: the film (poster, facts, description,
+ * synopsis), its trailer, "Lịch chiếu" by day and cinema, and — once a time is picked
+ * (`?showtime=`) — the seat map, food and drinks and the order bar right under the schedule.
+ */
 export function MovieDetailPage() {
   const { slug = '' } = useParams();
+  const [params] = useSearchParams();
+  const showtimeId = params.get('showtime');
+  const bookingRef = useRef<HTMLElement>(null);
   const { data: movie, isPending, error, refetch } = useMovie(slug);
   usePageTitle(
     movie?.title ?? (errorCodeOf(error) === 'MOVIE_NOT_FOUND' ? 'Không tìm thấy phim' : undefined),
   );
+  const loadedId = movie?.id;
+
+  // A time was picked (or the page opened on one, back from signing in): go to its seat map.
+  useEffect(() => {
+    if (!showtimeId || !loadedId) return;
+    bookingRef.current?.focus({ preventScroll: true });
+    bookingRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+  }, [showtimeId, loadedId]);
 
   let body: ReactNode;
   if (isPending) {
@@ -137,84 +167,109 @@ export function MovieDetailPage() {
   } else {
     body = (
       <>
-        <div className="grid gap-8 md:grid-cols-[280px_1fr]">
-          <MoviePoster
-            title={movie.title}
-            posterUrl={movie.posterUrl}
-            className="rounded-xl ring-1 ring-line/8"
-          />
-          <div className="space-y-6">
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <AgeBadge rating={movie.ageRating} />
-                <span className="text-sm text-cream/80">{STATUS_LABELS[movie.status]}</span>
-              </div>
-              <div className="space-y-1">
+        <div className="grid gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12">
+          <div className="relative self-start">
+            <MoviePoster
+              title={movie.title}
+              posterUrl={movie.posterUrl}
+              className="rounded-3xl shadow-card ring-4 ring-white/70"
+            />
+            <AgeBadge
+              rating={movie.ageRating}
+              className="absolute top-4 left-4 h-7 px-2.5 text-sm"
+            />
+          </div>
+          <div className="space-y-8">
+            <div className="space-y-5">
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-muted-foreground">
+                  {STATUS_LABELS[movie.status]}
+                </p>
                 <h1 className="text-4xl leading-[1.08] font-semibold tracking-[-0.02em] text-cream sm:text-5xl">
-                  {movie.title}
+                  {movie.title} <span className="text-muted-foreground">({movie.ageRating})</span>
                 </h1>
                 {movie.originalTitle && (
-                  <p className="text-lg text-cream/70">{movie.originalTitle}</p>
+                  <p className="text-lg text-muted-foreground">{movie.originalTitle}</p>
                 )}
               </div>
-              {movie.genres.length > 0 && (
-                <ul className="flex flex-wrap gap-2" aria-label="Thể loại">
-                  {movie.genres.map((genre) => (
-                    <li key={genre.id}>
-                      <Link
-                        to={`/movies?genre=${genre.slug}`}
-                        className="flex h-8 items-center rounded-lg border border-line/10 px-3 text-sm text-cream transition-colors hover:bg-line/8"
-                      >
-                        {genre.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <ul className="space-y-3 text-lg text-cream">
+                {movie.genres.length > 0 && (
+                  <InfoLine icon={Tag}>
+                    <span className="sr-only">Thể loại: </span>
+                    {movie.genres.map((genre, index) => (
+                      <span key={genre.id}>
+                        {index > 0 && ', '}
+                        <Link
+                          to={`/movies?genre=${genre.slug}`}
+                          className="rounded-sm underline-offset-4 outline-none hover:text-brand hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                        >
+                          {genre.name}
+                        </Link>
+                      </span>
+                    ))}
+                  </InfoLine>
+                )}
+                <InfoLine icon={Clock}>
+                  <span className="sr-only">Thời lượng: </span>
+                  {formatDuration(movie.duration)}
+                </InfoLine>
+                {movie.language && (
+                  <InfoLine icon={Globe}>
+                    <span className="sr-only">Ngôn ngữ: </span>
+                    {movie.language}
+                  </InfoLine>
+                )}
+                {movie.subtitle && (
+                  <InfoLine icon={MessageSquareText}>
+                    <span className="sr-only">Phụ đề: </span>
+                    {movie.subtitle}
+                  </InfoLine>
+                )}
+                <InfoLine icon={UserRound}>
+                  <mark className="rounded-md bg-peach/70 px-1.5 text-cream">
+                    {AGE_RATING_LABELS[movie.ageRating]}
+                  </mark>
+                </InfoLine>
+              </ul>
             </div>
-            <dl className="grid gap-3 sm:grid-cols-3">
-              <Fact
-                icon={<Clock className="size-[18px]" strokeWidth={1.5} aria-hidden />}
-                label="Thời lượng"
-              >
-                {formatDuration(movie.duration)}
-              </Fact>
-              <Fact
-                icon={<CalendarDays className="size-[18px]" strokeWidth={1.5} aria-hidden />}
-                label="Khởi chiếu"
-              >
-                {formatReleaseDate(movie.releaseDate)}
-              </Fact>
-              <Fact
-                icon={<ShieldCheck className="size-[18px]" strokeWidth={1.5} aria-hidden />}
-                label="Độ tuổi"
-              >
-                {AGE_RATING_LABELS[movie.ageRating]}
-              </Fact>
-            </dl>
-            <MovieCredits movie={movie} />
+            <MovieDescription movie={movie} />
+            {movie.synopsis && (
+              <section aria-labelledby="noi-dung" className="space-y-3">
+                <h2 id="noi-dung" className="text-2xl font-semibold tracking-[-0.01em] text-cream">
+                  Nội dung phim
+                </h2>
+                <p className="leading-relaxed whitespace-pre-line text-muted-foreground">
+                  {movie.synopsis}
+                </p>
+              </section>
+            )}
           </div>
         </div>
 
-        {movie.synopsis && (
-          <section aria-labelledby="noi-dung" className="mt-16 max-w-3xl space-y-3">
-            <h2 id="noi-dung" className="text-2xl font-medium text-cream">
-              Nội dung
-            </h2>
-            <p className="leading-relaxed whitespace-pre-line text-muted-foreground">
-              {movie.synopsis}
-            </p>
-          </section>
-        )}
-
         <MovieTrailer title={movie.title} url={movie.trailerUrl} />
 
-        <section aria-labelledby="lich-chieu" className="mt-16 space-y-4">
-          <h2 id="lich-chieu" className="text-2xl font-medium text-cream">
+        <section aria-labelledby="lich-chieu" className="mt-20 space-y-8">
+          <h2
+            id="lich-chieu"
+            className="text-center text-3xl font-semibold tracking-[-0.02em] text-cream sm:text-4xl"
+          >
             Lịch chiếu
           </h2>
           <MovieSchedule movieId={movie.id} />
         </section>
+
+        {showtimeId && (
+          <section
+            ref={bookingRef}
+            id="dat-ve"
+            tabIndex={-1}
+            data-focus-target
+            aria-label="Chọn ghế và đặt vé"
+            className="mt-20 scroll-mt-24 outline-none"
+          >
+            <BookingPanel key={showtimeId} showtimeId={showtimeId} />
+          </section>
+        )}
 
         <MovieReviewsSection slug={movie.slug} />
       </>
