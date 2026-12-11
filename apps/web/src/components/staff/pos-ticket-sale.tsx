@@ -30,6 +30,9 @@ import { AUDIENCE_LABELS } from '@/features/staff/audience-labels';
 import { posCancel, posCheckout, posHold } from '@/features/staff/pos-api';
 import { apiErrorOf, isNetworkError } from '@/lib/api-error';
 import { cinemaTime } from '@/lib/cinema-time';
+import { type SpecialDiscount, SpecialDiscountFields } from './pos-till';
+
+const NO_DISCOUNT: SpecialDiscount = { amount: '', reason: '', managerEmail: '', managerPin: '' };
 import { cn } from '@/lib/utils';
 
 const vnd = (amount: number) => `${formatVnd(amount)} ₫`;
@@ -103,6 +106,7 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
   const [cash, setCash] = useState('');
   const [phone, setPhone] = useState('');
   const [override, setOverride] = useState('');
+  const [special, setSpecial] = useState<SpecialDiscount>(NO_DISCOUNT);
   const [notice, setNotice] = useState<{ text: string; pendingId?: string } | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [busy, setBusy] = useState(false);
@@ -145,7 +149,8 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
   const combosTotal = held
     ? held.booking.combos.reduce((sum, line) => sum + line.amount, 0)
     : (combos.data ?? []).reduce((sum, c) => sum + c.price * (quantities[c.id] ?? 0), 0);
-  const total = seatsTotal + combosTotal - discount;
+  const specialAmount = Number(special.amount) || 0;
+  const total = seatsTotal + combosTotal - discount - specialAmount;
   const cashValue = cashOf(cash);
   const unchecked = lines.some((line) => {
     const choice = choiceOf(line.id);
@@ -235,7 +240,18 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
         method,
         ...(method === PosPaymentMethod.CASH ? { cashReceived: cashValue } : {}),
         ...(override.trim() ? { orphanOverrideReason: override.trim() } : {}),
+        ...(specialAmount > 0
+          ? {
+              managerDiscount: {
+                amount: specialAmount,
+                reason: special.reason.trim(),
+                managerEmail: special.managerEmail.trim(),
+                managerPin: special.managerPin,
+              },
+            }
+          : {}),
       });
+      setSpecial(NO_DISCOUNT);
       onSold(result);
     });
 
@@ -433,6 +449,12 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
               <dd className="tabular-nums">−{vnd(discount)}</dd>
             </div>
           )}
+          {specialAmount > 0 && (
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">Giảm đặc biệt (quản lý duyệt)</dt>
+              <dd className="tabular-nums">−{vnd(specialAmount)}</dd>
+            </div>
+          )}
           <div className="flex justify-between text-xl font-semibold text-cream">
             <dt>Tổng</dt>
             <dd className="tabular-nums">{vnd(total)}</dd>
@@ -460,6 +482,7 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
         ) : (
           <div className="space-y-3">
             <Countdown held={held} />
+            <SpecialDiscountFields value={special} onChange={setSpecial} />
             <CashTender
               total={total}
               method={method}

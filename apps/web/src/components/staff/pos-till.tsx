@@ -207,3 +207,54 @@ export function ReprintApproval({
     </form>
   );
 }
+
+export interface SpecialDiscount {
+  amount: string;
+  reason: string;
+  managerEmail: string;
+  managerPin: string;
+}
+
+/** UC-M06: a special discount on this sale, approved by a manager's email and PIN at checkout. */
+export function SpecialDiscountFields({
+  value,
+  onChange,
+}: {
+  value: SpecialDiscount;
+  onChange: (value: SpecialDiscount) => void;
+}) {
+  const set = (patch: Partial<SpecialDiscount>) => onChange({ ...value, ...patch });
+  return (
+    <details className="rounded-lg border border-line/10 p-3 text-sm">
+      <summary className="cursor-pointer text-muted-foreground">
+        Giảm giá đặc biệt (cần quản lý duyệt)
+      </summary>
+      <div className="mt-3 grid gap-2">
+        <Input
+          aria-label="Số tiền giảm"
+          placeholder="Số tiền giảm"
+          inputMode="numeric"
+          value={value.amount}
+          onChange={(e) => set({ amount: e.target.value.replace(/\D/g, '') })}
+          className="h-9"
+        />
+        <Input
+          aria-label="Lý do giảm"
+          placeholder="Lý do giảm"
+          value={value.reason}
+          onChange={(e) => set({ reason: e.target.value })}
+          className="h-9"
+        />
+        <Input
+          type="email"
+          aria-label="Email quản lý duyệt"
+          placeholder="Email quản lý"
+          value={value.managerEmail}
+          onChange={(e) => set({ managerEmail: e.target.value })}
+          className="h-9"
+        />
+        <PinInput value={value.managerPin} onChange={(managerPin) => set({ managerPin })} />
+      </div>
+    </details>
+  );
+}

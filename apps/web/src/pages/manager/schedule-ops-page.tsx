@@ -1,4 +1,9 @@
-import { addDays, type ScheduleCopyResult } from '@ticketify/shared';
+import {
+  addDays,
+  type OccupancyItem,
+  type ScheduleCopyResult,
+  ShowtimeAudio,
+} from '@ticketify/shared';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { AdminShell } from '@/components/admin/admin-shell';
@@ -12,6 +17,7 @@ import { FormAlert } from '@/features/auth/auth-card';
 import {
   copySchedule,
   reassignShowtime,
+  updateShowtime,
   useOccupancy,
   useOpsMutation,
 } from '@/features/cinema-ops/ops-api';
@@ -25,7 +31,7 @@ import {
   when,
 } from '@/features/cinema-ops/ops-ui';
 import { useRooms } from '@/features/rooms/use-rooms';
-import { cinemaTime, cinemaToday } from '@/lib/cinema-time';
+import { cinemaIso, cinemaTime, cinemaToday } from '@/lib/cinema-time';
 
 const pct = (rate: number) => `${Math.round(rate * 100)}%`;
 
@@ -71,12 +77,13 @@ function Occupancy({ cinemaId }: { cinemaId: string }) {
               <th className={th}>Lấp đầy</th>
               <th className={th}>Đề xuất</th>
               <th className={th}>Đổi phòng</th>
+              <th className={th}>Sửa giờ / ngôn ngữ</th>
             </tr>
           </thead>
           <tbody>
             {data?.length === 0 && (
               <tr>
-                <td colSpan={6} className={`${td} text-muted-foreground`}>
+                <td colSpan={7} className={`${td} text-muted-foreground`}>
                   Không có suất chiếu trong ngày.
                 </td>
               </tr>
@@ -117,12 +124,84 @@ function Occupancy({ cinemaId }: { cinemaId: string }) {
                       ))}
                   </Select>
                 </td>
+                <td className={td}>
+                  {show.soldCount + show.heldCount === 0 ? (
+                    <EditShowtime cinemaId={cinemaId} show={show} date={date} />
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Đã có khách đặt</span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </TableScroll>
     </div>
+  );
+}
+
+const AUDIO_LABELS: Record<ShowtimeAudio, string> = {
+  [ShowtimeAudio.SUBTITLED]: 'Phụ đề',
+  [ShowtimeAudio.DUBBED]: 'Lồng tiếng',
+  [ShowtimeAudio.ORIGINAL]: 'Nguyên bản',
+};
+
+/** UC-M01: move the start or change the audio of a showtime nobody has booked yet. */
+function EditShowtime({
+  cinemaId,
+  show,
+  date,
+}: {
+  cinemaId: string;
+  show: OccupancyItem;
+  date: string;
+}) {
+  const [time, setTime] = useState(cinemaTime(show.startsAt));
+  const [audio, setAudio] = useState(show.audio);
+  const action = useAction();
+  const save = useOpsMutation(cinemaId, () =>
+    updateShowtime(cinemaId, show.id, { startsAt: cinemaIso(date, time) ?? undefined, audio }),
+  );
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void action
+          .run(() => save.mutateAsync(undefined))
+          .then((ok) => ok && toast({ tone: 'success', title: 'Đã sửa suất chiếu' }));
+      }}
+      className="space-y-1"
+    >
+      <div className="flex gap-1">
+        <Input
+          aria-label="Giờ bắt đầu mới"
+          type="time"
+          value={time}
+          onChange={(e) => setTime(e.target.value)}
+          className="h-9 w-28"
+        />
+        <Select
+          aria-label="Ngôn ngữ"
+          value={audio}
+          onChange={(e) => setAudio(e.target.value as ShowtimeAudio)}
+          className="h-9 w-32"
+        >
+          {Object.values(ShowtimeAudio).map((value) => (
+            <option key={value} value={value}>
+              {AUDIO_LABELS[value]}
+            </option>
+          ))}
+        </Select>
+        <Button type="submit" size="sm" variant="outline" disabled={action.busy}>
+          Lưu
+        </Button>
+      </div>
+      {action.error && (
+        <p role="alert" className="text-xs text-destructive">
+          {action.error}
+        </p>
+      )}
+    </form>
   );
 }
 
