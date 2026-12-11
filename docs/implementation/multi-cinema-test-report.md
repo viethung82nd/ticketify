@@ -138,3 +138,47 @@ pnpm --filter @ticketify/api test:integration -- test/integration/cinema-ops/uc-
 pnpm --filter @ticketify/api test:integration -- test/integration/schema              Tests: 58 passed
 pnpm --filter @ticketify/api test:unit -- src/shared-enums.spec.ts                   Tests: 39 passed
 ```
+
+## Web screens (12/12/2026, commits 9a00287, 66c1f74, 0a17700, 666ad5c)
+
+```
+apps/web: npx tsc --noEmit -p tsconfig.json         no errors
+apps/web: npx eslint src                            no errors
+apps/web: npx vitest run                            Test Files: 23 passed (23)  Tests: 130 passed (130)
+apps/web: pnpm build                                exit 0
+```
+
+New web tests: `pages/manager/cinema-ops-pages.test.tsx` (UC-M08 note count → difference →
+explanation → PIN sent, exact body; wrong PIN message; UC-M12 rating filter request and respond
+request), `components/staff/pos-reprint.test.tsx` (UC-M06: 409 REPRINT_NEEDS_APPROVAL opens the
+manager approval, email + PIN + reason sent, checked-in refusal shown). `admin-nav.test.ts`
+updated for the new admin page (15 → 16) with assertions for the manager "Vận hành" group.
+
+## Dev database migrations (12/12/2026)
+
+DATABASE_URL checked first: host localhost, port 5432, database ticketify (no env override).
+
+```
+npx prisma migrate status   → 10 not yet applied (20261212100000 … 20261212190000), no drift reported
+npx prisma migrate deploy   → All migrations have been successfully applied.
+npx prisma migrate status   → Database schema is up to date!
+npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script
+  → only reconciliation_lines_payment_id_fkey (ON DELETE SET NULL): pre-existing, from
+    20261204090000_reconciliation on main, not part of this branch; left unchanged.
+```
+
+## Final regression (12/12/2026, after commit 666ad5c)
+
+```
+apps/api: pnpm test:unit
+Test Suites: 78 passed, 78 total
+Tests:       1268 passed, 1268 total
+
+apps/api: jest --config jest.integration.config.js --maxWorkers=3   (all suites)
+Test Suites: 1 failed, 2 skipped, 59 passed, 60 of 62 total
+Tests:       4 failed, 6 skipped, 965 passed, 975 total
+```
+
+The only failing suite is `delivery/emails.int-spec.ts` (4 tests): SMTP timeout on this machine,
+same as the baseline before any change (see above). Every cinema-ops, payment, staff, booking,
+schema and security suite passed.

@@ -2,13 +2,13 @@
 
 ## NEXT ACTION
 
-- Unfinished task: web UI (MC-32). DONE: `features/cinema-ops/ops-api.ts` (clients + hooks for every M01–M12 route), `features/cinema-ops/ops-ui.tsx` (Vietnamese error messages, PinInput, NoteForm, useAction, Panel), `pages/manager/team-page.tsx` (UC-M10, route + nav wired). TODO pages, in order: schedule copy/occupancy/reassign (M01/M02), room maintenance (M03), refunds queue + booking case + exchange (M04/M05), payment issues (M09), inventory (M07), POS shifts close (M08), performance + exports (M11), feedback (M12) + admin moderation page; staff: refund request, reprint popup (M06), till panel in POS; customer: feedback form on booking detail + public list on cinema page; manager PIN form in profile (PUT /me/manager-pin). Then web tsc/tests/build, `prisma migrate deploy` on local dev DB only (check DATABASE_URL = localhost:5432/ticketify first), full regression, final report.
-- Last completed test: `pnpm test:integration -- test/integration/cinema-ops/uc-m12` → 4/4; schema 58/58; enum parity 39/39 (12/12/2026).
-- Next command / file: `apps/web/src/features/manager/` (existing manager area) — add API clients and pages.
-- Web screens (all UCs) are done in one pass after the backend (decision MC-32).
+- All twelve use cases are implemented with API, web screens and tests; migrations applied to the local dev DB; final report written (`multi-cinema-final-report.md`).
+- Remaining for a human: review the decisions listed in the final report, real gateway sandbox credentials (UC-M09 query, UC-M04 provider refunds stay BLOCKED by design), check CI on the draft PR, merge decision.
+- Last completed test: full regression after 666ad5c (unit 1268/1268; integration 965 passed, 4 failed = emails SMTP environment only); web 130/130, build OK.
 
 ## Session log
 
+- 12/12/2026 session 3: UC-M06–M09, M11, M12 backend; all web screens; dev DB migrations; final regression; final report.
 - 12/12/2026 session 2: UC-M01 and UC-M03 backend + tests (commits below).
 - 12/12/2026 session 1: read MASTER_PROMPT, the docx (UC-M01–M11; **UC-M12 missing from the docx**, MASTER_PROMPT summary used, decision MC-1), inspected repo; wrote architecture + gap analysis. Phase A + UC-M10 backend committed (5103f45) and pushed.
 
@@ -16,19 +16,19 @@
 
 | UC | Status | Notes |
 |---|---|---|
-| Phase A foundation | IMPLEMENTED (API) | web: manager PIN form pending |
-| UC-M01 | IMPLEMENTED (API) | 15/15 integration; web pending |
-| UC-M02 | IMPLEMENTED (API) | 7/7 integration; web pending |
-| UC-M03 | IMPLEMENTED (API) | 9/9 integration; web pending |
-| UC-M04 | IMPLEMENTED (API) | 7/7 integration; automatic gateway refund BLOCKED (MC-9); web pending |
-| UC-M05 | IMPLEMENTED (API) | 6/6 integration; web pending |
-| UC-M06 | IMPLEMENTED (API) | 4/4 integration + staff suite 15/15; web pending |
-| UC-M07 | IMPLEMENTED (API) | 4/4 integration; web pending |
-| UC-M08 | IMPLEMENTED (API) | 4/4 integration; web pending |
-| UC-M09 | IMPLEMENTED (API) | 5/5 integration (fake MoMo over HTTP); real sandbox not exercised; web pending |
-| UC-M10 | IMPLEMENTED (API) | web screens pending |
-| UC-M11 | IMPLEMENTED (API) | 3/3 integration + sales report 4/4; web pending |
-| UC-M12 | IMPLEMENTED (API) | 4/4 integration; web pending |
+| Phase A foundation | VERIFIED | 12/12 integration; PIN form on profile |
+| UC-M01 | API VERIFIED · web IMPLEMENTED (typecheck/build only) | 15/15 integration; web: schedule board (copy with preview, edit start/audio) |
+| UC-M02 | API VERIFIED · web IMPLEMENTED (typecheck/build only) | 7/7 integration; web: occupancy board + reassign; room-change email not sent (in-app, MC-34) |
+| UC-M03 | API VERIFIED · web IMPLEMENTED (typecheck/build only) | 9/9 integration; web: room status + seat map maintenance |
+| UC-M04 | API VERIFIED (counter/manual) · web IMPLEMENTED (typecheck/build only) · gateway refund BLOCKED (MC-9) | 7/7 integration; web: POS request, manager queue, refund now |
+| UC-M05 | API VERIFIED · web IMPLEMENTED (typecheck/build only) | 6/6 integration; web: exchange with seat picker, quote, PIN |
+| UC-M06 | VERIFIED (API + web test) | 4/4 integration + web test; POS reprint approval + special discount |
+| UC-M07 | API VERIFIED · web IMPLEMENTED (typecheck/build only) | 4/4 integration; web: stock, movements, pause, history |
+| UC-M08 | VERIFIED (API + web test) | 4/4 integration + web test; staff till tab, manager close |
+| UC-M09 | API VERIFIED with fake gateway · real sandbox NOT VERIFIED · web IMPLEMENTED (typecheck/build only) · ZaloPay BLOCKED | 5/5 integration (fake MoMo over HTTP); web queue + query |
+| UC-M10 | API VERIFIED · web IMPLEMENTED (typecheck/build only) | 12/12 integration; web: employees + weekly roster |
+| UC-M11 | API VERIFIED · web IMPLEMENTED (typecheck/build only) | 3/3 integration; web: presets, figures, peak hours, xlsx/pdf export |
+| UC-M12 | VERIFIED (API + web test) | 4/4 integration + web test; customer form, public list, manager actions, admin moderation |
 
 ## Details per use case
 
