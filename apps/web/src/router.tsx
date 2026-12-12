@@ -144,6 +144,7 @@ export const router = createBrowserRouter([
           { path: 'admin/users', element: <AdminUsersPage /> },
           { path: 'admin/reviews', element: <AdminReviewsPage /> },
           { path: 'admin/cinema-feedback', element: <AdminFeedbackModerationPage /> },
+          { path: 'admin/profile', element: <ProfilePage /> },
         ],
       },
     ],
@@ -158,6 +159,7 @@ export const router = createBrowserRouter([
         element: <AdminLayout />,
         children: [
           { path: 'manager', element: <ManagerHomePage /> },
+          { path: 'manager/profile', element: <ProfilePage /> },
           { path: 'manager/cinemas/:cinemaId', element: <ManagerCinemaPage /> },
           { path: 'manager/cinemas/:cinemaId/rooms', element: <AdminRoomsPage /> },
           { path: 'manager/cinemas/:cinemaId/rooms/new', element: <NewRoomPage /> },

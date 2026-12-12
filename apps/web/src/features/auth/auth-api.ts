@@ -27,7 +27,7 @@ export async function logout(): Promise<void> {
   } catch {
     // Offline or already logged out: forgetting the token locally is what matters.
   } finally {
-    useAuthStore.getState().clear();
+    useAuthStore.getState().clear(true);
     queryClient.clear();
   }
 }

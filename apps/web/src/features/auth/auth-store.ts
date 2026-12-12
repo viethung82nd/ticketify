@@ -13,17 +13,26 @@ interface AuthState {
   /** Kept in memory only — never persisted (localStorage is readable by any injected script). */
   accessToken: string | null;
   user: CurrentUser | null;
+  /** Set by "Đăng xuất": the next sign-in must not return to the page the last account was on. */
+  signedOut: boolean;
   setLoading: () => void;
   setSession: (session: AuthSession) => void;
-  clear: () => void;
+  clear: (signedOut?: boolean) => void;
 }
 
 export const useAuthStore = create<AuthState>()((set) => ({
   status: 'idle',
   accessToken: null,
   user: null,
+  signedOut: false,
   setLoading: () => set({ status: 'loading' }),
   setSession: (session) =>
-    set({ status: 'authenticated', accessToken: session.accessToken, user: session.user }),
-  clear: () => set({ status: 'anonymous', accessToken: null, user: null }),
+    set({
+      status: 'authenticated',
+      accessToken: session.accessToken,
+      user: session.user,
+      signedOut: false,
+    }),
+  clear: (signedOut = false) =>
+    set({ status: 'anonymous', accessToken: null, user: null, signedOut }),
 }));
