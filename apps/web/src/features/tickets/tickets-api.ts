@@ -2,6 +2,7 @@ import {
   type CheckInRequest,
   type CheckInResponse,
   checkInResponseSchema,
+  checkInUndoResponseSchema,
   type MyTickets,
   myTicketsSchema,
   type TicketPdfLink,
@@ -14,6 +15,12 @@ import { apiClient } from '@/lib/api-client';
 export async function checkInTicket(body: CheckInRequest): Promise<CheckInResponse> {
   const res = await apiClient.post<unknown>('/tickets/check-in', body);
   return checkInResponseSchema.parse(res.data);
+}
+
+/** `POST /tickets/check-in/undo`: the codes that went back to ISSUED (own scans, last 30 s). */
+export async function undoCheckIn(codes: string[]): Promise<string[]> {
+  const res = await apiClient.post<unknown>('/tickets/check-in/undo', { codes });
+  return checkInUndoResponseSchema.parse(res.data).codes;
 }
 
 /** `GET /bookings/:id/ticket-pdf`: a short-lived link straight to object storage. */
