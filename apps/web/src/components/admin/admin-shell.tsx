@@ -8,10 +8,13 @@ export function AdminShell({
   title,
   description,
   actions,
+  compact,
   children,
 }: {
   title: string;
   description?: string;
+  /** A working screen: no group label above the title, less space under it. */
+  compact?: boolean;
   actions?: ReactNode;
   children: ReactNode;
 }) {
@@ -19,9 +22,11 @@ export function AdminShell({
   const group = adminSectionOf(useLocation().pathname)?.group;
   return (
     <section>
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div
+        className={`${compact ? 'mb-4' : 'mb-8'} flex flex-wrap items-end justify-between gap-4`}
+      >
         <div className="max-w-2xl space-y-2">
-          {group && group !== title && (
+          {!compact && group && group !== title && (
             <p className="text-xs font-medium text-muted-foreground">{group}</p>
           )}
           <h1 className="text-3xl font-semibold tracking-tight text-cream">{title}</h1>

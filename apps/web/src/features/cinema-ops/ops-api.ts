@@ -2,6 +2,12 @@ import {
   type ApproveRefund,
   type BookingCase,
   bookingCaseSchema,
+  type BulkScheduleApplyRequest,
+  type BulkSchedulePlan,
+  bulkSchedulePlanSchema,
+  type BulkSchedulePreviewRequest,
+  type BulkScheduleResult,
+  bulkScheduleResultSchema,
   type CinemaEmployee,
   cinemaEmployeeSchema,
   type CinemaFeedbackView,
@@ -144,6 +150,22 @@ export const copySchedule = async (
 ): Promise<ScheduleCopyResult> =>
   scheduleCopyResultSchema.parse(
     (await apiClient.post<unknown>(`${m(cinemaId)}/showtimes/copy`, body)).data,
+  );
+/** Simple scheduling: what the bulk form would create, problems marked, nothing written. */
+export const previewBulkSchedule = async (
+  cinemaId: string,
+  body: BulkSchedulePreviewRequest,
+): Promise<BulkSchedulePlan> =>
+  bulkSchedulePlanSchema.parse(
+    (await apiClient.post<unknown>(`${m(cinemaId)}/showtimes/bulk/preview`, body)).data,
+  );
+/** All or nothing: a 409 BULK_SCHEDULE_CONFLICTS carries `details.items` checked again. */
+export const applyBulkSchedule = async (
+  cinemaId: string,
+  body: BulkScheduleApplyRequest,
+): Promise<BulkScheduleResult> =>
+  bulkScheduleResultSchema.parse(
+    (await apiClient.post<unknown>(`${m(cinemaId)}/showtimes/bulk`, body)).data,
   );
 export const getOccupancy = async (cinemaId: string, date: string): Promise<OccupancyItem[]> =>
   list(occupancyItemSchema)(
