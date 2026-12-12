@@ -241,6 +241,11 @@ async function main(): Promise<void> {
     await seedStaffScopes(prisma, cinemaIds);
     await seedGenres(prisma);
     const imported = await importTmdbMovies();
+    // The demo plays every imported movie still on show: open them for scheduling (simple scheduling).
+    await prisma.movie.updateMany({
+      where: { tmdbId: { not: null }, status: { not: 'ENDED' } },
+      data: { scheduleOpen: true },
+    });
     const showtimes = await seedShowtimes(prisma, {
       // A standalone script has no ClockService: the plan starts from the real now.
       // eslint-disable-next-line no-restricted-syntax
