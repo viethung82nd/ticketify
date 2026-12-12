@@ -44,7 +44,8 @@ Hoàn tác: các bước nằm ở đầu `migration.sql` (xóa trigger, ràng b
 | `ADMIN` | Mọi rạp: tạo, sửa, mở, tạm ngưng, giao, thay, gỡ quản lý; danh mục phim dùng chung; vào được trang quản lý của bất kỳ rạp nào |
 | `CINEMA_MANAGER` | Chỉ các rạp đang được giao: phòng và sơ đồ ghế, suất chiếu, đơn hàng, báo cáo. Không tạo rạp, không đổi trạng thái rạp, không giao quyền |
 | Khách (`USER`) | Xem rạp đang hoạt động, lọc lịch chiếu theo rạp, đặt vé, xem đơn của mình |
-| `POS_STAFF`, `TICKET_CHECKER` | Không đổi: phạm vi là danh sách phòng (`staff_room_scopes`) |
+| `POS_STAFF` | Từ 12/12/2026 (STAFF_PLAN S14): mọi phòng của rạp được giao (`cinema_staff`), không đọc `staff_room_scopes` |
+| `TICKET_CHECKER` | Phòng được chọn (`staff_room_scopes`), không chọn phòng nào = mọi phòng của rạp được giao |
 
 - Phạm vi nhân viên của `CINEMA_MANAGER` (quầy POS, soát vé, báo ghế hỏng) giờ là **mọi phòng của các rạp đang quản lý**, tính từ `cinema_managers` (`common/room-scope.ts`), không còn từ `staff_room_scopes`. Các dòng `staff_room_scopes` cũ của quản lý vẫn nằm trong DB nhưng không còn được đọc.
 - Chỉ giao rạp được cho tài khoản `CINEMA_MANAGER` chưa bị khóa (`422 NOT_A_CINEMA_MANAGER`). Đổi vai trò một người đang quản lý rạp bị từ chối (`409 USER_MANAGES_CINEMA`) cho tới khi admin giao rạp cho người khác.

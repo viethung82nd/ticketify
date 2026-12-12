@@ -16,7 +16,7 @@ import type { Prisma } from '../../generated/prisma/client';
 import { ClockService } from '../../infra/clock/clock.service';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { bookingCode } from '../bookings/booking-rules';
-import { openShiftOf } from '../cinema-ops/pos-shift-link';
+import { requireOpenShift } from '../cinema-ops/pos-shift-link';
 import { stockNeedsOf, takeStock } from '../combos/combo-stock';
 
 type Tx = Prisma.TransactionClient;
@@ -100,8 +100,8 @@ export class ConcessionsService {
   }
 
   /**
-   * The counter sells from the stock of a cinema the staff works in (one of their rooms is there;
-   * ADMIN and the legacy STAFF work everywhere), and only while that cinema is open.
+   * The counter sells from the stock of the cinema the staff works at (a POS_STAFF: their cinema;
+   * ADMIN works everywhere), and only while that cinema is open.
    */
   private async assertCinemaOnDuty(tx: Tx, actor: ScopedActor, cinemaId: string): Promise<void> {
     const cinema = await tx.cinema.findUnique({
@@ -172,6 +172,8 @@ export class ConcessionsService {
       );
     }
 
+    // UC-M08: checked before any stock moves; the money goes into this seller's open shift.
+    const posShiftId = await requireOpenShift(tx, staffId, request.cinemaId);
     const short = await takeStock(tx, request.cinemaId, await stockNeedsOf(tx, request.items), now);
     if (short.length > 0) {
       throw apiException(
@@ -193,8 +195,7 @@ export class ConcessionsService {
         total,
         cashReceived: cash ?? null,
         createdAt: now,
-        // UC-M08: the money is in this seller's till.
-        posShiftId: await openShiftOf(tx, staffId, request.cinemaId, now),
+        posShiftId,
         items: {
           create: request.items.map((item) => ({
             comboId: item.comboId,

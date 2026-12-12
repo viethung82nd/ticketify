@@ -1,7 +1,6 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiForbiddenResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
-  type AdminShowtime,
   type CheckInProgress,
   DOOR_SEARCH_LIMIT,
   type DoorTicketHit,
@@ -10,6 +9,7 @@ import {
   rolesWith,
   STAFF_AREA_ROLES,
   type StaffScope,
+  type StaffShowtime,
 } from '@ticketify/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -37,12 +37,14 @@ export class StaffController {
 
   @Get('showtimes')
   @ApiOkResponse({
-    description: 'Scheduled showtimes of that day (cinema time zone) in the rooms of the scope',
+    description:
+      'Scheduled showtimes of that day (cinema time zone) in the rooms of the scope, with the ' +
+      'good seats left (GOOD_SEAT_ZONE)',
   })
   showtimes(
     @CurrentUser() user: AuthUser,
     @Query() query: AdminShowtimesQueryDto,
-  ): Promise<AdminShowtime[]> {
+  ): Promise<StaffShowtime[]> {
     return this.staff.showtimes(user, query.date);
   }
 

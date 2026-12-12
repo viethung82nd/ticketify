@@ -1,8 +1,8 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
-  type AdminShowtime,
   type CheckInProgress,
   DOOR_SEARCH_LIMIT,
+  GOOD_SEAT_ZONE,
   type DoorTicketHit,
   maskName,
   maskPhone,
@@ -11,6 +11,7 @@ import {
   ShowtimeErrorCode,
   ShowtimeStatus,
   type StaffScope,
+  type StaffShowtime,
 } from '@ticketify/shared';
 import { apiException } from '../../common/errors/api-error';
 import { assertRoomInScope, roomsInScope, type ScopedActor } from '../../common/room-scope';
@@ -50,25 +51,63 @@ export class StaffService {
     const ids = await roomsInScope(this.prisma, actor);
     const rooms = await this.prisma.room.findMany({
       where: ids === 'ALL' ? {} : { id: { in: ids } },
-      select: { id: true, name: true, cinemaId: true },
+      select: { id: true, name: true, cinemaId: true, cinema: { select: { name: true } } },
     });
+    const cinemas = new Map(rooms.map((room) => [room.cinemaId, room.cinema.name]));
     return {
       allRooms: ids === 'ALL',
-      rooms: rooms.sort((a, b) => byName.compare(a.name, b.name)),
+      rooms: rooms
+        .map(({ id, name, cinemaId }) => ({ id, name, cinemaId }))
+        .sort((a, b) => byName.compare(a.name, b.name)),
+      cinemas: [...cinemas]
+        .map(([id, name]) => ({ id, name }))
+        .sort((a, b) => byName.compare(a.name, b.name)),
     };
   }
 
-  /** Scheduled showtimes starting on `date` (cinema time zone) in the actor's rooms. */
-  async showtimes(actor: ScopedActor, date?: string): Promise<AdminShowtime[]> {
+  /**
+   * Scheduled showtimes starting on `date` (cinema time zone) in the actor's rooms, each with
+   * its AVAILABLE seats (a BLOCKED, held or sold seat is not on sale), its good seats
+   * (GOOD_SEAT_ZONE, same bounds as `goodSeatBounds`) and how many are still AVAILABLE,
+   * counted for all of them in one query.
+   */
+  async showtimes(actor: ScopedActor, date?: string): Promise<StaffShowtime[]> {
     const [ids, all] = await Promise.all([
       roomsInScope(this.prisma, actor),
       this.schedule.listByDate(date),
     ]);
-    return all.filter(
+    const shown = all.filter(
       (showtime) =>
         showtime.status === ShowtimeStatus.SCHEDULED &&
         (ids === 'ALL' || ids.includes(showtime.room.id)),
     );
+    if (shown.length === 0) return [];
+    const { from, to } = GOOD_SEAT_ZONE;
+    const counts = await this.prisma.$queryRaw<
+      { id: string; left: number; total: number; free: number }[]
+    >`
+      SELECT id, count(*) FILTER (WHERE available)::int AS "left",
+             count(*) FILTER (WHERE good)::int AS total,
+             count(*) FILTER (WHERE good AND available)::int AS free
+      FROM (
+        SELECT ss.showtime_id AS id, ss.status = 'AVAILABLE' AS available,
+               ascii(s.row) - ascii('A') >= floor(r.rows * ${from}::float8)
+               AND ascii(s.row) - ascii('A') < ceil(r.rows * ${to}::float8)
+               AND s.number - 1 >= floor(r.cols * ${from}::float8)
+               AND s.number - 1 < ceil(r.cols * ${to}::float8) AS good
+        FROM showtime_seats ss
+        JOIN seats s ON s.id = ss.seat_id
+        JOIN rooms r ON r.id = s.room_id
+        WHERE ss.showtime_id = ANY(${shown.map((showtime) => showtime.id)}::uuid[])
+      ) seat
+      GROUP BY id`;
+    const byId = new Map(counts.map((row) => [row.id, row]));
+    return shown.map((showtime) => ({
+      ...showtime,
+      seatsLeft: byId.get(showtime.id)?.left ?? 0,
+      goodSeatCount: byId.get(showtime.id)?.total ?? 0,
+      goodSeatsLeft: byId.get(showtime.id)?.free ?? 0,
+    }));
   }
 
   /** Tickets of one showtime gone in so far (UC-S05), for the door's progress bar. */

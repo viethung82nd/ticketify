@@ -17,16 +17,20 @@ const managedRooms = (userId: string) => ({
 });
 
 /**
- * Rooms of a POS_STAFF or TICKET_CHECKER: the rooms picked for them in `staff_room_scopes`
- * (UC-A08; inside their cinema once they have one), or, with none picked, every room of the cinema
- * they work for (`cinema_staff`, MC-3).
+ * Rooms of a POS_STAFF: every room of the cinema they work for (`cinema_staff`, MC-3), rooms
+ * added later included; the counter serves the whole cinema (STAFF_PLAN S14).
+ * Rooms of a TICKET_CHECKER: the rooms picked for them in `staff_room_scopes` (UC-A08), or, with
+ * none picked, every room of their cinema.
  */
-const staffRooms = (userId: string) => ({
-  OR: [
-    { staffScopes: { some: { userId } } },
-    { cinema: { staff: { some: { userId, user: { roomScopes: { none: {} } } } } } },
-  ],
-});
+const staffRooms = ({ id: userId, role }: ScopedActor) =>
+  role === Role.POS_STAFF
+    ? { cinema: { staff: { some: { userId } } } }
+    : {
+        OR: [
+          { staffScopes: { some: { userId } } },
+          { cinema: { staff: { some: { userId, user: { roomScopes: { none: {} } } } } } },
+        ],
+      };
 
 /**
  * The rooms a member of staff works in: the rooms of their cinemas for a CINEMA_MANAGER
@@ -39,7 +43,7 @@ export async function roomsInScope(db: Db, actor: ScopedActor): Promise<string[]
     return rooms.map((room) => room.id);
   }
   if (!SCOPED_ROLES.includes(actor.role)) return 'ALL';
-  const rooms = await db.room.findMany({ where: staffRooms(actor.id), select: { id: true } });
+  const rooms = await db.room.findMany({ where: staffRooms(actor), select: { id: true } });
   return rooms.map((room) => room.id);
 }
 
@@ -49,7 +53,7 @@ export async function assertRoomInScope(db: Db, actor: ScopedActor, roomId: stri
   if (actor.role === Role.CINEMA_MANAGER) {
     inScope = (await db.room.count({ where: { id: roomId, ...managedRooms(actor.id) } })) > 0;
   } else if (SCOPED_ROLES.includes(actor.role)) {
-    inScope = (await db.room.count({ where: { id: roomId, ...staffRooms(actor.id) } })) > 0;
+    inScope = (await db.room.count({ where: { id: roomId, ...staffRooms(actor) } })) > 0;
   } else {
     return;
   }

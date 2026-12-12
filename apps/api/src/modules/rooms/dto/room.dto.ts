@@ -25,7 +25,13 @@ const ROOM_FORMATS = Object.values(RoomFormat);
 /** Mirrors `renameRoomRequestSchema`. */
 export class RenameRoomDto {
   @ApiProperty({ example: 'Phòng 2', maxLength: ROOM_LIMITS.nameMax })
-  @Transform(trimNfcValue)
+  // "phòng 2" is shown as "Phòng 2" everywhere: capitalise the first letter once, here.
+  @Transform((params) => {
+    const value = trimNfcValue(params);
+    return typeof value === 'string'
+      ? value.charAt(0).toLocaleUpperCase('vi') + value.slice(1)
+      : value;
+  })
   @IsString()
   @Length(1, ROOM_LIMITS.nameMax)
   name: string;

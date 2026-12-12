@@ -1,9 +1,18 @@
-import { type ConcessionOrder, formatVnd, type TicketPrint } from '@ticketify/shared';
+import {
+  type BookingSeat,
+  type ConcessionOrder,
+  formatVnd,
+  type TicketPrint,
+} from '@ticketify/shared';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { PROVIDER_LABELS } from '@/features/admin-payments/payment-labels';
 import { AUDIENCE_LABELS } from '@/features/staff/audience-labels';
 import { cinemaDate, cinemaTime } from '@/lib/cinema-time';
+
+/** A ticket sold with a UC-S04 discount before 12/2026 still says whose price it is. */
+const audienceOf = (seat: BookingSeat) =>
+  seat.audienceDiscount > 0 ? `${AUDIENCE_LABELS[seat.audience]} · ` : '';
 
 const vnd = (amount: number) => `${formatVnd(amount)} đ`;
 const stamp = (iso: string) =>
@@ -45,7 +54,8 @@ export function TicketPrintSheet({ data }: { data: TicketPrint }) {
             <p style={{ fontSize: '22pt', fontWeight: 700, margin: '2mm 0' }}>{ticket.seatLabel}</p>
             {seat && (
               <p>
-                {AUDIENCE_LABELS[seat.audience]} · {vnd(seat.price - seat.audienceDiscount)}
+                {audienceOf(seat)}
+                {vnd(seat.price - seat.audienceDiscount)}
               </p>
             )}
             {ticket.qrImage ? (
@@ -68,7 +78,7 @@ export function TicketPrintSheet({ data }: { data: TicketPrint }) {
         {booking.seats.map((seat) => (
           <Line
             key={seat.seatId}
-            label={`Ghế ${seat.label} (${AUDIENCE_LABELS[seat.audience]})`}
+            label={`Ghế ${seat.label}${seat.audienceDiscount > 0 ? ` (${AUDIENCE_LABELS[seat.audience]})` : ''}`}
             value={vnd(seat.price - seat.audienceDiscount)}
           />
         ))}

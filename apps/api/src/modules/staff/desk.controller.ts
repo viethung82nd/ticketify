@@ -10,11 +10,11 @@ import {
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import {
-  type Booking,
   type ConcessionOrder,
   Permission,
   rolesWith,
   type TicketPrint,
+  type StaffLookupHit,
 } from '@ticketify/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -57,7 +57,7 @@ export class DeskController {
   @ApiOkResponse({
     description: 'Bookings of the staff rooms with this code or phone, newest first',
   })
-  lookup(@CurrentUser() user: AuthUser, @Query() query: LookupQueryDto): Promise<Booking[]> {
+  lookup(@CurrentUser() user: AuthUser, @Query() query: LookupQueryDto): Promise<StaffLookupHit[]> {
     return this.desk.lookup(user, query.q);
   }
 

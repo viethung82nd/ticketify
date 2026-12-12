@@ -2,7 +2,10 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   AdminUserErrorCode,
   type ClosePosShift,
+  type HandOverPosShift,
   type OpenPosShift,
+  POS_SHIFT_RECENT_LIMIT,
+  type PosShiftSale,
   PosShiftErrorCode,
   PosShiftStatus,
   type PosShiftSummary,
@@ -22,10 +25,30 @@ type Tx = Prisma.TransactionClient;
 type Db = Tx | PrismaService;
 
 const SHIFT_INCLUDE = {
+  cinema: { select: { name: true } },
   staff: { select: { id: true, fullName: true } },
   closedBy: { select: { fullName: true } },
 } as const;
 type ShiftRow = Prisma.PosShiftGetPayload<{ include: typeof SHIFT_INCLUDE }>;
+
+/** The counts of a summary; the money of a closed shift is what was stored at closing. */
+const countsOf = ({
+  transactions,
+  ticketOrders,
+  ticketRevenue,
+  concessionOrders,
+  concessionRevenue,
+  managerDiscount,
+  managerDiscountOrders,
+}: PosShiftSummary) => ({
+  transactions,
+  ticketOrders,
+  ticketRevenue,
+  concessionOrders,
+  concessionRevenue,
+  managerDiscount,
+  managerDiscountOrders,
+});
 
 const shiftNotFound = () =>
   apiException(HttpStatus.NOT_FOUND, PosShiftErrorCode.POS_SHIFT_NOT_FOUND, 'Shift not found');
@@ -38,8 +61,9 @@ const notOpen = (status: string) =>
   );
 
 /**
- * UC-M08: counter shifts (MC-15). Staff open one (or get one at their first sale), ask for it
- * to be closed; the cinema's manager counts the till and closes it. Closing locks the shift
+ * UC-M08: counter shifts (MC-15). Staff open one with their float before selling (a sale without
+ * one is refused, `requireOpenShift`), end it with the cash they counted; the cinema's manager
+ * counts the till again and closes it. Closing locks the shift
  * FOR UPDATE: a sale recording money into it holds it FOR SHARE (`openShiftOf`), so the totals
  * read at closing are final, and the trigger refuses anything later.
  */
@@ -53,13 +77,19 @@ export class PosShiftsService {
 
   // ─── Staff ───
 
+  /** The seller's shifts not closed yet (OPEN, or ended and waiting for the manager), with sales. */
   async mine(actor: ScopedActor): Promise<PosShiftView[]> {
     const rows = await this.prisma.posShift.findMany({
       where: { staffId: actor.id, status: { not: PosShiftStatus.CLOSED } },
       include: SHIFT_INCLUDE,
       orderBy: { openedAt: 'desc' },
     });
-    return Promise.all(rows.map((row) => this.view(this.prisma, row)));
+    return Promise.all(
+      rows.map(async (row) => ({
+        ...(await this.view(this.prisma, row)),
+        recent: await this.recent(row.id),
+      })),
+    );
   }
 
   async open(actor: ScopedActor, dto: OpenPosShift): Promise<PosShiftView> {
@@ -80,27 +110,58 @@ export class PosShiftsService {
         throw apiException(
           HttpStatus.CONFLICT,
           PosShiftErrorCode.POS_SHIFT_ALREADY_OPEN,
-          'You already have an open shift at this cinema',
+          'You already have an open shift',
         );
       }
       throw error;
     }
   }
 
-  /** The staff member hands the till over: nothing new goes into this shift. */
-  async requestClose(actor: ScopedActor, shiftId: string): Promise<PosShiftView> {
+  /**
+   * The seller ends their shift with the cash they counted: nothing new goes into it (the trigger
+   * refuses it), selling again needs a new shift. Expected cash is the system's at this moment,
+   * read under the shift's lock, so no sale slips in between; the variance is shown, never
+   * corrected. Audited.
+   */
+  async requestClose(
+    actor: ScopedActor,
+    shiftId: string,
+    dto: HandOverPosShift,
+  ): Promise<PosShiftView> {
     const now = this.clock.now();
+    const note = dto.note?.trim() || null;
     const row = await this.prisma.$transaction(async (tx) => {
       const shift = await this.lock(tx, shiftId);
       if (!shift || shift.staff_id !== actor.id) throw shiftNotFound();
       if (shift.status !== PosShiftStatus.OPEN) throw notOpen(shift.status);
+      const summary = await this.summary(tx, shiftId, shift.opening_float);
+      const handover = {
+        handoverCash: dto.countedCash,
+        handoverExpected: summary.cashSystem,
+        handoverVariance: dto.countedCash - summary.cashSystem,
+        handoverNote: note,
+      };
+      await writeAuditLog(
+        tx,
+        {
+          action: AuditAction.POS_SHIFT_HANDED_OVER,
+          entityType: AuditEntity.POS_SHIFT,
+          entityId: shiftId,
+          actorId: actor.id,
+          cinemaId: shift.cinema_id,
+          note: note ?? (handover.handoverVariance === 0 ? 'Khớp quỹ' : 'Lệch quỹ'),
+          before: { status: shift.status },
+          after: { status: PosShiftStatus.CLOSE_REQUESTED, ...summary, ...handover },
+        },
+        now,
+      );
       return tx.posShift.update({
         where: { id: shiftId },
-        data: { status: PosShiftStatus.CLOSE_REQUESTED, closeRequestedAt: now },
+        data: { status: PosShiftStatus.CLOSE_REQUESTED, closeRequestedAt: now, ...handover },
         include: SHIFT_INCLUDE,
       });
     });
-    return this.view(this.prisma, row);
+    return { ...(await this.view(this.prisma, row)), recent: await this.recent(shiftId) };
   }
 
   // ─── Manager ───
@@ -226,16 +287,42 @@ export class PosShiftsService {
   /** Every counter movement recorded into the shift; computed live until it is closed. */
   private async summary(db: Db, shiftId: string, openingFloat: number): Promise<PosShiftSummary> {
     const [row] = await db.$queryRaw<
-      { cash_sales: number; card_sales: number; cash_refunds: number; transactions: number }[]
+      {
+        cash_sales: number;
+        card_sales: number;
+        cash_refunds: number;
+        transactions: number;
+        ticket_orders: number;
+        ticket_revenue: number;
+        concession_orders: number;
+        concession_revenue: number;
+        manager_discount: number;
+        manager_discount_orders: number;
+      }[]
     >`
       WITH moves AS (
-        SELECT provider::text AS method, amount FROM payments WHERE pos_shift_id = ${shiftId}::uuid
+        SELECT 'TICKET' AS kind, provider::text AS method, amount
+        FROM payments WHERE pos_shift_id = ${shiftId}::uuid
         UNION ALL
-        SELECT method::text, total FROM concession_orders WHERE pos_shift_id = ${shiftId}::uuid
+        SELECT 'CONCESSION', method::text, total
+        FROM concession_orders WHERE pos_shift_id = ${shiftId}::uuid
       )
       SELECT
         COALESCE((SELECT sum(amount) FROM moves WHERE method = 'CASH'), 0)::int AS cash_sales,
         COALESCE((SELECT sum(amount) FROM moves WHERE method <> 'CASH'), 0)::int AS card_sales,
+        (SELECT count(*) FROM moves WHERE kind = 'TICKET')::int AS ticket_orders,
+        COALESCE((SELECT sum(amount) FROM moves WHERE kind = 'TICKET'), 0)::int AS ticket_revenue,
+        (SELECT count(*) FROM moves WHERE kind = 'CONCESSION')::int AS concession_orders,
+        COALESCE((SELECT sum(amount) FROM moves WHERE kind = 'CONCESSION'), 0)::int
+          AS concession_revenue,
+        COALESCE((
+          SELECT sum(b.manager_discount) FROM bookings b
+          WHERE b.id IN (SELECT booking_id FROM payments WHERE pos_shift_id = ${shiftId}::uuid)
+        ), 0)::int AS manager_discount,
+        (SELECT count(*) FROM bookings b
+          WHERE b.manager_discount > 0
+            AND b.id IN (SELECT booking_id FROM payments WHERE pos_shift_id = ${shiftId}::uuid)
+        )::int AS manager_discount_orders,
         COALESCE((
           SELECT sum(rr.amount) FROM refund_requests rr JOIN payments p ON p.id = rr.payment_id
           WHERE rr.pos_shift_id = ${shiftId}::uuid AND rr.status = 'APPROVED'
@@ -251,7 +338,49 @@ export class PosShiftsService {
       cashRefunds,
       cashSystem: openingFloat + cashSales - cashRefunds,
       transactions: row?.transactions ?? 0,
+      ticketOrders: row?.ticket_orders ?? 0,
+      ticketRevenue: row?.ticket_revenue ?? 0,
+      concessionOrders: row?.concession_orders ?? 0,
+      concessionRevenue: row?.concession_revenue ?? 0,
+      managerDiscount: row?.manager_discount ?? 0,
+      managerDiscountOrders: row?.manager_discount_orders ?? 0,
     };
+  }
+
+  /** The newest sales of a shift, tickets with their room. */
+  private async recent(shiftId: string): Promise<PosShiftSale[]> {
+    const rows = await this.prisma.$queryRaw<
+      {
+        kind: PosShiftSale['kind'];
+        code: string;
+        at: Date;
+        room_name: string | null;
+        amount: number;
+        method: PosShiftSale['method'];
+        manager_discount: number;
+      }[]
+    >`
+      SELECT 'TICKET' AS kind, b.code, p.created_at AS at, r.name AS room_name, p.amount,
+             p.provider::text AS method, b.manager_discount
+      FROM payments p
+      JOIN bookings b ON b.id = p.booking_id
+      JOIN showtimes s ON s.id = b.showtime_id
+      JOIN rooms r ON r.id = s.room_id
+      WHERE p.pos_shift_id = ${shiftId}::uuid
+      UNION ALL
+      SELECT 'CONCESSION', code, created_at, NULL, total, method::text, 0
+      FROM concession_orders WHERE pos_shift_id = ${shiftId}::uuid
+      ORDER BY at DESC
+      LIMIT ${POS_SHIFT_RECENT_LIMIT}`;
+    return rows.map((row) => ({
+      kind: row.kind,
+      code: row.code,
+      at: row.at.toISOString(),
+      roomName: row.room_name,
+      amount: row.amount,
+      method: row.method,
+      managerDiscount: row.manager_discount,
+    }));
   }
 
   private async view(db: Db, row: ShiftRow): Promise<PosShiftView> {
@@ -261,8 +390,8 @@ export class PosShiftsService {
             cashSales: row.cashSales ?? 0,
             cardSales: row.cardSales ?? 0,
             cashRefunds: row.cashRefunds ?? 0,
+            ...countsOf(await this.summary(db, row.id, row.openingFloat)),
             cashSystem: row.cashSystem ?? 0,
-            transactions: (await this.summary(db, row.id, row.openingFloat)).transactions,
           }
         : await this.summary(db, row.id, row.openingFloat);
     return {
@@ -279,6 +408,17 @@ export class PosShiftsService {
       cashActual: row.cashActual,
       diff: row.diff,
       explanation: row.explanation,
+      cinemaName: row.cinema.name,
+      handover:
+        row.handoverCash === null
+          ? null
+          : {
+              countedCash: row.handoverCash,
+              expectedCash: row.handoverExpected ?? 0,
+              variance: row.handoverVariance ?? 0,
+              note: row.handoverNote,
+            },
+      recent: [],
     };
   }
 

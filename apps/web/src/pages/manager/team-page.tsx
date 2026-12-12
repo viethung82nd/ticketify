@@ -120,8 +120,9 @@ function NewEmployeeForm({ cinemaId }: { cinemaId: string }) {
 }
 
 /**
- * Rooms the employee works in, picked by the cinema's manager only (the admin only assigns the
- * cinema). None ticked = every room of the cinema.
+ * Rooms a ticket checker works in, picked by the cinema's manager only (the admin only assigns the
+ * cinema). None ticked = every room of the cinema. A counter seller always works at the whole
+ * cinema (S14): nothing to pick.
  */
 function EmployeeRooms({ cinemaId, person }: { cinemaId: string; person: CinemaEmployee }) {
   const canEdit = useAuthStore((state) => state.user?.role === Role.CINEMA_MANAGER);
@@ -132,6 +133,7 @@ function EmployeeRooms({ cinemaId, person }: { cinemaId: string; person: CinemaE
     setEmployeeRooms(cinemaId, person.id, roomIds),
   );
   const current = person.rooms.map((room) => room.name).join(', ') || 'Toàn bộ rạp';
+  if (person.role !== Role.TICKET_CHECKER) return <p className="text-cream">Toàn bộ rạp</p>;
   if (!selected) {
     return (
       <div className="space-y-0.5">
