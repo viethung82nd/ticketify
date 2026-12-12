@@ -17,11 +17,15 @@ const managedRooms = (userId: string) => ({
 });
 
 /**
- * Rooms of a POS_STAFF or TICKET_CHECKER: every room of the cinema they work for (`cinema_staff`,
- * MC-3), plus the rooms an admin listed for them in `staff_room_scopes` (UC-A08).
+ * Rooms of a POS_STAFF or TICKET_CHECKER: the rooms picked for them in `staff_room_scopes`
+ * (UC-A08; inside their cinema once they have one), or, with none picked, every room of the cinema
+ * they work for (`cinema_staff`, MC-3).
  */
 const staffRooms = (userId: string) => ({
-  OR: [{ staffScopes: { some: { userId } } }, { cinema: { staff: { some: { userId } } } }],
+  OR: [
+    { staffScopes: { some: { userId } } },
+    { cinema: { staff: { some: { userId, user: { roomScopes: { none: {} } } } } } },
+  ],
 });
 
 /**

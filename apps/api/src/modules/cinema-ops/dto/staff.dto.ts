@@ -76,6 +76,14 @@ export class UpdateEmployeeDto {
   phone?: string | null;
 }
 
+export class SetRoomScopeDto {
+  @ApiProperty({ type: [String], description: 'The whole pick; [] = every room of the cinema' })
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsUUID('all', { each: true })
+  roomIds: string[];
+}
+
 export class LockEmployeeDto {
   @ApiProperty({ maxLength: STAFF_LIMITS.lockReasonMax })
   @Transform(trimNfcValue)

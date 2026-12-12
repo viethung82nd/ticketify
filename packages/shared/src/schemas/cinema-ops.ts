@@ -119,6 +119,8 @@ export const cinemaEmployeeSchema = z.object({
   role: z.enum(Role),
   lockedAt: z.string().nullable(),
   lockedReason: z.string().nullable(),
+  /** Rooms the manager picked for them; empty = every room of the cinema (MC-58). */
+  rooms: z.array(z.object({ id: z.uuid(), name: z.string() })),
   assignedAt: z.string(),
 });
 export type CinemaEmployee = z.infer<typeof cinemaEmployeeSchema>;

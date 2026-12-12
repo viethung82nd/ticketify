@@ -1,9 +1,11 @@
 import {
   addDays,
+  type CinemaEmployee,
   type CreateEmployeeRequest,
   createEmployeeRequestSchema,
   MANAGEABLE_STAFF_ROLES,
   type ManageableStaffRole,
+  Role,
   ShiftSlot,
   type StaffShiftEntry,
 } from '@ticketify/shared';
@@ -17,10 +19,12 @@ import { Select } from '@/components/ui/select';
 import { TableScroll } from '@/components/ui/table-scroll';
 import { toast } from '@/components/ui/toast-store';
 import { ROLE_LABELS } from '@/features/admin-users/role-labels';
+import { useAuthStore } from '@/features/auth/auth-store';
 import { FormAlert } from '@/features/auth/auth-card';
 import {
   createEmployee,
   lockEmployee,
+  setEmployeeRooms,
   setWeek,
   unlockEmployee,
   updateEmployee,
@@ -29,6 +33,7 @@ import {
   useWeek,
 } from '@/features/cinema-ops/ops-api';
 import { Panel, td, th, useAction } from '@/features/cinema-ops/ops-ui';
+import { useRooms } from '@/features/rooms/use-rooms';
 import { cinemaToday } from '@/lib/cinema-time';
 
 const SLOT_LABELS: Record<ShiftSlot, string> = {
@@ -114,6 +119,78 @@ function NewEmployeeForm({ cinemaId }: { cinemaId: string }) {
   );
 }
 
+/**
+ * Rooms the employee works in, picked by the cinema's manager only (the admin only assigns the
+ * cinema). None ticked = every room of the cinema.
+ */
+function EmployeeRooms({ cinemaId, person }: { cinemaId: string; person: CinemaEmployee }) {
+  const canEdit = useAuthStore((state) => state.user?.role === Role.CINEMA_MANAGER);
+  const rooms = useRooms(`/manager/cinemas/${cinemaId}`);
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const { error, busy, run } = useAction();
+  const save = useOpsMutation(cinemaId, (roomIds: string[]) =>
+    setEmployeeRooms(cinemaId, person.id, roomIds),
+  );
+  const current = person.rooms.map((room) => room.name).join(', ') || 'Toàn bộ rạp';
+  if (!selected) {
+    return (
+      <div className="space-y-0.5">
+        <p className="text-cream">{current}</p>
+        {canEdit && (
+          <Button
+            variant="link"
+            size="sm"
+            className="h-auto p-0"
+            onClick={() => setSelected(new Set(person.rooms.map((room) => room.id)))}
+          >
+            Chọn phòng
+          </Button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <fieldset className="flex flex-wrap gap-x-3 gap-y-1">
+        <legend className="sr-only">Phòng phụ trách của {person.fullName}</legend>
+        {rooms.data?.map((room) => (
+          <label key={room.id} className="flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={selected.has(room.id)}
+              onChange={(e) => {
+                const next = new Set(selected);
+                if (e.target.checked) next.add(room.id);
+                else next.delete(room.id);
+                setSelected(next);
+              }}
+            />
+            {room.name}
+          </label>
+        ))}
+      </fieldset>
+      <p className="text-xs text-muted-foreground">Không chọn phòng nào = toàn bộ rạp.</p>
+      <div className="flex gap-1">
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={() =>
+            void run(() => save.mutateAsync([...selected])).then((done) => {
+              if (done) setSelected(null);
+            })
+          }
+        >
+          Lưu phòng
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>
+          Hủy
+        </Button>
+      </div>
+      <FormAlert message={error} />
+    </div>
+  );
+}
+
 function Employees({ cinemaId }: { cinemaId: string }) {
   const { data, error, refetch } = useEmployees(cinemaId);
   const action = useAction();
@@ -123,11 +200,12 @@ function Employees({ cinemaId }: { cinemaId: string }) {
     <div className="space-y-2">
       <FormAlert message={action.error} />
       <TableScroll label="Nhân viên của rạp" busy={!data}>
-        <table className="w-full min-w-[760px] text-left text-sm">
+        <table className="w-full min-w-[900px] text-left text-sm">
           <thead>
             <tr>
               <th className={th}>Nhân viên</th>
               <th className={th}>Vai trò</th>
+              <th className={th}>Phòng phụ trách</th>
               <th className={th}>Trạng thái</th>
               <th className={th}>
                 <span className="sr-only">Thao tác</span>
@@ -163,6 +241,9 @@ function Employees({ cinemaId }: { cinemaId: string }) {
                       </option>
                     ))}
                   </Select>
+                </td>
+                <td className={td}>
+                  <EmployeeRooms cinemaId={cinemaId} person={person} />
                 </td>
                 <td className={td}>
                   {person.lockedAt ? `Đã khóa: ${person.lockedReason ?? ''}` : 'Đang làm'}

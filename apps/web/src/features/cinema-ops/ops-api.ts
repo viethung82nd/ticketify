@@ -111,6 +111,9 @@ export const createEmployee = (cinemaId: string, body: CreateEmployeeRequest) =>
   apiClient.post(`${m(cinemaId)}/staff`, body);
 export const updateEmployee = (cinemaId: string, userId: string, body: UpdateEmployeeRequest) =>
   apiClient.patch(`${m(cinemaId)}/staff/${userId}`, body);
+/** CINEMA_MANAGER only: rooms of this cinema; [] = the whole cinema. */
+export const setEmployeeRooms = (cinemaId: string, userId: string, roomIds: string[]) =>
+  apiClient.put(`${m(cinemaId)}/staff/${userId}/rooms`, { roomIds });
 export const lockEmployee = (cinemaId: string, userId: string, reason: string) =>
   apiClient.post(`${m(cinemaId)}/staff/${userId}/lock`, { reason });
 export const unlockEmployee = (cinemaId: string, userId: string) =>

@@ -34,6 +34,7 @@ import { CinemaAccessGuard } from '../cinemas/cinema-access.guard';
 import {
   CreateEmployeeDto,
   LockEmployeeDto,
+  SetRoomScopeDto,
   SetWeekShiftsDto,
   UpdateEmployeeDto,
   WeekQueryDto,
@@ -77,6 +78,19 @@ export class ManagerStaffController {
     @Body() dto: UpdateEmployeeDto,
   ): Promise<CinemaEmployee> {
     return this.employees.update(actor.id, cinemaId, userId, dto);
+  }
+
+  @Put('staff/:userId/rooms')
+  @Roles(Role.CINEMA_MANAGER)
+  @ApiOkResponse({ description: 'Rooms the employee works in (audited); [] = the whole cinema' })
+  @ApiUnprocessableEntityResponse({ description: 'INVALID_ROOMS: unknown or of another cinema' })
+  setRooms(
+    @CurrentUser() actor: AuthUser,
+    @Param('cinemaId') cinemaId: string,
+    @Param('userId', uuid) userId: string,
+    @Body() dto: SetRoomScopeDto,
+  ): Promise<CinemaEmployee> {
+    return this.employees.setRooms(actor.id, cinemaId, userId, dto.roomIds);
   }
 
   @Post('staff/:userId/lock')

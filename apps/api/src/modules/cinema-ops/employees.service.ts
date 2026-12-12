@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   addDays,
+  AdminUserErrorCode,
   AuthErrorCode,
   type CinemaEmployee,
   CinemaOpsErrorCode,
@@ -53,9 +54,12 @@ const MEMBER = {
       role: true,
       lockedAt: true,
       lockedReason: true,
+      roomScopes: { select: { room: { select: { id: true, name: true } } } },
     },
   },
 } as const;
+
+const byName = new Intl.Collator('vi', { sensitivity: 'base', numeric: true });
 
 type MemberRow = Prisma.CinemaStaffGetPayload<{ select: typeof MEMBER }>;
 
@@ -67,6 +71,9 @@ const toView = (row: MemberRow): CinemaEmployee => ({
   role: row.user.role,
   lockedAt: row.user.lockedAt?.toISOString() ?? null,
   lockedReason: row.user.lockedReason,
+  rooms: row.user.roomScopes
+    .map((scope) => scope.room)
+    .sort((a, b) => byName.compare(a.name, b.name)),
   assignedAt: row.assignedAt.toISOString(),
 });
 
@@ -176,6 +183,58 @@ export class EmployeesService {
           this.clock.now(),
         );
       }
+      return toView(await tx.cinemaStaff.findUniqueOrThrow({ where: { userId }, select: MEMBER }));
+    });
+  }
+
+  /**
+   * The rooms an employee works in, all of this cinema (MC-58): picked rooms narrow them to those,
+   * none picked = every room of the cinema. Only the cinema's manager decides this (owner, 12/12).
+   */
+  async setRooms(
+    actorId: string,
+    cinemaId: string,
+    userId: string,
+    roomIds: string[],
+  ): Promise<CinemaEmployee> {
+    const unique = [...new Set(roomIds)];
+    return this.prisma.$transaction(async (tx) => {
+      const before = await this.lockMember(tx, cinemaId, userId);
+      const rooms = await tx.room.findMany({
+        where: { id: { in: unique }, cinemaId },
+        select: { id: true },
+      });
+      const known = new Set(rooms.map((room) => room.id));
+      const missing = unique.filter((roomId) => !known.has(roomId));
+      if (missing.length > 0) {
+        throw apiException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          AdminUserErrorCode.INVALID_ROOMS,
+          'Some rooms do not exist or are not in this cinema',
+          { roomIds: missing },
+        );
+      }
+      const now = this.clock.now();
+      await tx.staffRoomScope.deleteMany({ where: { userId } });
+      if (unique.length > 0) {
+        await tx.staffRoomScope.createMany({
+          data: unique.map((roomId) => ({ userId, roomId, createdAt: now })),
+        });
+      }
+      await writeAuditLog(
+        tx,
+        {
+          action: AuditAction.USER_ROOMS_SET,
+          entityType: AuditEntity.USER,
+          entityId: userId,
+          actorId,
+          cinemaId,
+          note: `${unique.length} room(s)`,
+          before: { roomIds: before.user.roomScopes.map((scope) => scope.room.id).sort() },
+          after: { roomIds: [...unique].sort() },
+        },
+        now,
+      );
       return toView(await tx.cinemaStaff.findUniqueOrThrow({ where: { userId }, select: MEMBER }));
     });
   }

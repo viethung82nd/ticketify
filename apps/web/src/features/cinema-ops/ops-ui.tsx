@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- shortcut: helpers live beside the small form components; split into ops-format.ts when the file grows */
 import {
+  AdminUserErrorCode,
   ApprovalErrorCode,
   CinemaOpsErrorCode,
   ExchangeErrorCode,
@@ -42,6 +43,7 @@ export const CATEGORY_LABELS: Record<FeedbackCategory, string> = {
 };
 
 const MESSAGES: Record<string, string> = {
+  [AdminUserErrorCode.INVALID_ROOMS]: 'Có phòng không còn thuộc rạp này. Hãy tải lại trang.',
   [ApprovalErrorCode.MANAGER_PIN_NOT_SET]:
     'Quản lý chưa đặt mã PIN. Vào Hồ sơ để đặt mã PIN 6 số trước.',
   [ApprovalErrorCode.MANAGER_PIN_INVALID]: 'Mã PIN (hoặc email quản lý) không đúng.',

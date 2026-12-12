@@ -10,6 +10,7 @@ import {
   type WeekShifts,
 } from '@ticketify/shared';
 import request from 'supertest';
+import { roomsInScope } from '../../../src/common/room-scope';
 import { bodyOf, errorOf } from '../../support/http';
 import { cinemaOpsHarness, NOW } from './harness';
 
@@ -199,6 +200,49 @@ describe('UC-M10 employees and shifts (real Postgres + Redis)', () => {
     );
     expect(bodyOf<CinemaEmployee>(unlocked).lockedAt).toBeNull();
     expect((await h.withToken(checkerToken, 'get', '/staff/scope')).status).toBe(200);
+  });
+
+  it('only the manager picks rooms: inside the cinema, they narrow it; none = the whole cinema', async () => {
+    const a = await h.cinemaWithManager();
+    const b = await h.cinemaWithManager();
+    const second = await h.addRoom(a.manager.id, a.cinema.id);
+    const checker = await h.staffOf(a.cinema.id, Role.TICKET_CHECKER);
+    const pick = (actorId: string, cinemaId: string, userId: string, roomIds: string[]) =>
+      h.as(actorId, 'put', `/manager/cinemas/${cinemaId}/staff/${userId}/rooms`, { roomIds });
+    const scope = async () =>
+      (
+        (await roomsInScope(h.ctx.db.prisma, {
+          id: checker.id,
+          role: Role.TICKET_CHECKER,
+        })) as string[]
+      ).sort();
+
+    const ok = await pick(a.manager.id, a.cinema.id, checker.id, [a.room.id]);
+    expect(bodyOf<CinemaEmployee>(ok).rooms).toEqual([{ id: a.room.id, name: a.room.name }]);
+    expect(await scope()).toEqual([a.room.id]);
+
+    const outside = await pick(a.manager.id, a.cinema.id, checker.id, [b.room.id]);
+    expect(errorOf(outside)).toMatchObject({
+      code: 'INVALID_ROOMS',
+      details: { roomIds: [b.room.id] },
+    });
+    // Another cinema's employee, through either cinema: 404, nothing changes.
+    expect((await pick(b.manager.id, b.cinema.id, checker.id, [])).status).toBe(404);
+    expect((await pick(b.manager.id, a.cinema.id, checker.id, [])).status).toBe(404);
+    // The admin assigns cinemas, not rooms.
+    const admin = await h.newUser(Role.ADMIN);
+    expect((await pick(admin.id, a.cinema.id, checker.id, [])).status).toBe(403);
+
+    expect((await pick(a.manager.id, a.cinema.id, checker.id, [])).status).toBe(200);
+    expect(await scope()).toEqual([a.room.id, second.id].sort());
+    const audit = await h.ctx.db.prisma.auditLog.findMany({
+      where: { action: 'user.rooms_set', entityId: checker.id },
+      select: { actorId: true, cinemaId: true },
+    });
+    expect(audit).toEqual([
+      { actorId: a.manager.id, cinemaId: a.cinema.id },
+      { actorId: a.manager.id, cinemaId: a.cinema.id },
+    ]);
   });
 
   it('staff and customers cannot reach the staff management routes', async () => {
