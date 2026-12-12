@@ -78,6 +78,7 @@ const toAdmin = (row: CinemaRow): AdminCinema => ({
   status: row.status,
   manager: row.managers[0] ? toManager(row.managers[0]) : null,
   roomCount: row._count.rooms,
+  closingMinutes: row.closingMinutes,
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
 });
@@ -221,6 +222,7 @@ export class CinemasService {
             city: dto.city,
             phone: dto.phone ?? null,
             email: dto.email ?? null,
+            closingMinutes: dto.closingMinutes,
             status: dto.managerId ? CinemaStatus.ACTIVE : CinemaStatus.INACTIVE,
           },
         });
@@ -246,6 +248,7 @@ export class CinemasService {
           city: dto.city,
           phone: dto.phone,
           email: dto.email,
+          closingMinutes: dto.closingMinutes,
         },
       });
     } catch (error) {

@@ -1,13 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { SCHEDULE_COPY_LIMITS, ShowtimeAudio } from '@ticketify/shared';
-import { Transform } from 'class-transformer';
+import { BULK_SCHEDULE_LIMITS, SCHEDULE_COPY_LIMITS, ShowtimeAudio } from '@ticketify/shared';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsOptional,
+  Matches,
+  Max,
+  Min,
+  ValidateNested,
   IsUUID,
 } from 'class-validator';
 import { IsIsoDate, IsIsoInstant } from '../../../common/dto/validators';
@@ -128,4 +133,79 @@ export class ListShowtimesQueryDto extends MovieDatesQueryDto {
   @IsOptional()
   @IsIsoDate()
   date?: string;
+}
+
+const AUDIOS = Object.values(ShowtimeAudio);
+const L = BULK_SCHEDULE_LIMITS;
+
+/** Fields both bulk requests share (mirrors `bulkTimingFields`). */
+class BulkTimingDto {
+  @ApiProperty()
+  @IsUUID('all')
+  movieId: string;
+
+  @ApiProperty({ enum: AUDIOS })
+  @IsIn(AUDIOS)
+  audio: ShowtimeAudio;
+
+  @ApiProperty({ minimum: L.adsMin, maximum: L.adsMax, example: 15 })
+  @IsInt()
+  @Min(L.adsMin)
+  @Max(L.adsMax)
+  adsMinutes: number;
+
+  @ApiProperty({ minimum: L.cleanupMin, maximum: L.cleanupMax, example: 15 })
+  @IsInt()
+  @Min(L.cleanupMin)
+  @Max(L.cleanupMax)
+  cleanupMinutes: number;
+}
+
+/** Mirrors `bulkSchedulePreviewRequestSchema`; `fromDate ≤ toDate` and the span are checked by the service. */
+export class BulkSchedulePreviewDto extends BulkTimingDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(L.roomsMax)
+  @IsUUID('all', { each: true })
+  roomIds: string[];
+
+  @ApiProperty({ example: '2026-12-15' })
+  @IsIsoDate()
+  fromDate: string;
+
+  @ApiProperty({ example: '2026-12-21' })
+  @IsIsoDate()
+  toDate: string;
+
+  @ApiProperty({ minimum: 1, maximum: L.perDayMax })
+  @IsInt()
+  @Min(1)
+  @Max(L.perDayMax)
+  perDay: number;
+
+  @ApiProperty({ example: '09:00' })
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  firstStart: string;
+}
+
+class BulkItemDto {
+  @ApiProperty()
+  @IsUUID('all')
+  roomId: string;
+
+  @ApiProperty({ example: '2026-12-15T09:00:00+07:00' })
+  @IsIsoInstant()
+  startsAt: string;
+}
+
+/** Mirrors `bulkScheduleApplyRequestSchema`. */
+export class BulkScheduleApplyDto extends BulkTimingDto {
+  @ApiProperty({ type: [BulkItemDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(L.itemsMax)
+  @ValidateNested({ each: true })
+  @Type(() => BulkItemDto)
+  items: BulkItemDto[];
 }

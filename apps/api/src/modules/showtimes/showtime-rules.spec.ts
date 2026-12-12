@@ -9,7 +9,9 @@ import { FakeHolidayCalendar } from '../pricing/testing/fake-holiday-calendar';
 import {
   assertStartsInFuture,
   cancelDecision,
+  daysBetween,
   nearestFreeSlot,
+  planBulkStarts,
   publicSeatStatus,
   showtimeEndsAt,
 } from './showtime-rules';
@@ -260,5 +262,100 @@ describe('nearestFreeSlot (UC-M01 5a)', () => {
         latest: at('23:00'),
       }),
     ).toEqual(at('12:00'));
+  });
+});
+
+describe('bulk schedule starts (simple scheduling)', () => {
+  const hhmm = (minutes: number) =>
+    `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+  it('adds ads to the end of the room range', () => {
+    expect(showtimeEndsAt(instant('2026-11-02T02:00:00Z'), 120, 15, 15)).toEqual(
+      instant('2026-11-02T04:30:00Z'),
+    );
+  });
+
+  it('one room: 120-minute film, 15 ads + 15 cleaning, 5 from 09:00', () => {
+    const starts = planBulkStarts({
+      dates: ['2026-11-02'],
+      firstStart: '09:00',
+      perDay: 5,
+      roomCount: 1,
+      cycleMinutes: 15 + 120 + 15,
+      staggerMinutes: 10,
+    });
+    expect(starts.map((s) => hhmm(s.minuteOfDay))).toEqual([
+      '09:00',
+      '11:30',
+      '14:00',
+      '16:30',
+      '19:00',
+    ]);
+  });
+
+  it('several days repeat the day plan on each', () => {
+    const starts = planBulkStarts({
+      dates: daysBetween('2026-11-02', '2026-11-04'),
+      firstStart: '09:00',
+      perDay: 5,
+      roomCount: 1,
+      cycleMinutes: 150,
+      staggerMinutes: 10,
+    });
+    expect(starts).toHaveLength(15);
+    expect(new Set(starts.map((s) => s.date))).toEqual(
+      new Set(['2026-11-02', '2026-11-03', '2026-11-04']),
+    );
+  });
+
+  it('two rooms alternate, never start within 10 minutes and never overlap in a room', () => {
+    const cycle = 150;
+    const starts = planBulkStarts({
+      dates: ['2026-11-02'],
+      firstStart: '09:00',
+      perDay: 6,
+      roomCount: 2,
+      cycleMinutes: cycle,
+      staggerMinutes: 10,
+    });
+    expect(starts.map((s) => s.roomIndex)).toEqual([0, 1, 0, 1, 0, 1]);
+    expect(starts.map((s) => hhmm(s.minuteOfDay))).toEqual([
+      '09:00',
+      '10:15',
+      '11:30',
+      '12:45',
+      '14:00',
+      '15:15',
+    ]);
+    const sorted = starts.map((s) => s.minuteOfDay).sort((a, b) => a - b);
+    sorted.slice(1).forEach((m, i) => expect(m - sorted[i]!).toBeGreaterThanOrEqual(10));
+    for (const room of [0, 1]) {
+      const own = starts.filter((s) => s.roomIndex === room).map((s) => s.minuteOfDay);
+      own.slice(1).forEach((m, i) => expect(m - own[i]!).toBeGreaterThanOrEqual(cycle));
+    }
+  });
+
+  it('rounds the first start and the cycle up to 5 minutes', () => {
+    const starts = planBulkStarts({
+      dates: ['2026-11-02'],
+      firstStart: '09:02',
+      perDay: 2,
+      roomCount: 1,
+      cycleMinutes: 15 + 97 + 15,
+      staggerMinutes: 10,
+    });
+    expect(starts.map((s) => hhmm(s.minuteOfDay))).toEqual(['09:05', '11:15']);
+  });
+
+  it('keeps the stagger when many rooms share a short cycle', () => {
+    const starts = planBulkStarts({
+      dates: ['2026-11-02'],
+      firstStart: '10:00',
+      perDay: 3,
+      roomCount: 3,
+      cycleMinutes: 25,
+      staggerMinutes: 10,
+    });
+    expect(starts.map((s) => s.minuteOfDay - 600)).toEqual([0, 10, 20]);
   });
 });

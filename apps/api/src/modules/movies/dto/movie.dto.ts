@@ -328,3 +328,10 @@ export class UpdateMovieDto {
   @IsBoolean()
   force?: boolean;
 }
+
+/** Mirrors `setMovieScheduleRequestSchema`. */
+export class SetMovieScheduleDto {
+  @ApiProperty({ description: 'true = open for new showtimes, false = locked' })
+  @IsBoolean()
+  open!: boolean;
+}

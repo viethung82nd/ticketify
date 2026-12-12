@@ -14,6 +14,10 @@ export const CINEMA_LIMITS = {
   cityMax: 50,
   phoneMax: 20,
   emailMax: 254,
+  /** CHECK cinemas_closing_minutes_check: 10:00 to 06:00 the next morning. */
+  closingMinutesMin: 600,
+  closingMinutesMax: 1800,
+  closingMinutesDefault: 1440,
 } as const;
 
 const required = (label: string, max: number) =>
@@ -51,6 +55,13 @@ const cinemaFields = {
   city: required('thành phố', CINEMA_LIMITS.cityMax).optional(),
   phone: cinemaPhoneSchema.optional(),
   email: cinemaEmailSchema.optional(),
+  /** Closing time, minutes after 00:00 of the cinema day (1440 = midnight, 1500 = 01:00). */
+  closingMinutes: z
+    .number()
+    .int()
+    .min(CINEMA_LIMITS.closingMinutesMin)
+    .max(CINEMA_LIMITS.closingMinutesMax)
+    .optional(),
 };
 
 /**
@@ -109,6 +120,8 @@ export const adminCinemaSchema = publicCinemaSchema.extend({
   /** The active manager; `null` when nobody is in charge. */
   manager: cinemaManagerSchema.nullable(),
   roomCount: z.number().int(),
+  /** Minutes after 00:00 of the cinema day (1440 = midnight). */
+  closingMinutes: z.number().int(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

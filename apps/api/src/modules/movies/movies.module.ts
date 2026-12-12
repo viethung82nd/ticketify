@@ -20,5 +20,6 @@ import { TrendingService } from './trending.service';
     AdminUploadsController,
   ],
   providers: [MoviesService, GenresService, TrendingService, tmdbImportProvider],
+  exports: [MoviesService],
 })
 export class MoviesModule {}

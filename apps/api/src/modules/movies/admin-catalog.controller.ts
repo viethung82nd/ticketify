@@ -34,11 +34,12 @@ import {
   Role,
   type TmdbImportReport,
 } from '@ticketify/shared';
+import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { StorageService } from '../../infra/storage/storage.service';
 import { GenreDto } from './dto/genre.dto';
 import { ListMoviesQueryDto } from './dto/list-movies-query.dto';
-import { CreateMovieDto, UpdateMovieDto } from './dto/movie.dto';
+import { CreateMovieDto, SetMovieScheduleDto, UpdateMovieDto } from './dto/movie.dto';
 import { BackdropUploadDto, PosterUploadDto } from './dto/poster-upload.dto';
 import { TmdbImportDto } from './dto/tmdb-import.dto';
 import { runForHttp } from './tmdb/tmdb-import.provider';
@@ -118,6 +119,18 @@ export class AdminMoviesController {
   @ApiServiceUnavailableResponse({ description: 'STORAGE_UNAVAILABLE' })
   update(@Param('id', uuid) id: string, @Body() dto: UpdateMovieDto): Promise<AdminMovie> {
     return this.movies.update(id, dto);
+  }
+
+  /** Open or lock for new showtimes (every path). Existing showtimes and tickets are untouched. */
+  @Patch(':id/schedule')
+  @ApiOkResponse({ description: 'The movie with its new scheduleOpen; audited when it changed' })
+  @ApiNotFoundResponse({ description: 'MOVIE_NOT_FOUND' })
+  setSchedule(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', uuid) id: string,
+    @Body() dto: SetMovieScheduleDto,
+  ): Promise<AdminMovie> {
+    return this.movies.setScheduleOpen(actor.id, id, dto.open);
   }
 
   @Delete(':id')

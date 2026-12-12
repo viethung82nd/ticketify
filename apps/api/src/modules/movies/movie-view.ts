@@ -71,6 +71,7 @@ export function toAdminMovieView(movie: MovieWithGenres, images: MovieImageUrls)
     posterKey: movie.posterKey,
     backdropKey: movie.backdropKey,
     ticketSurcharge: movie.ticketSurcharge,
+    scheduleOpen: movie.scheduleOpen,
     createdAt: movie.createdAt.toISOString(),
     updatedAt: movie.updatedAt.toISOString(),
   };

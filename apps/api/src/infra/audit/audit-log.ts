@@ -71,6 +71,11 @@ export const AuditAction = {
   ROOM_STATUS_CHANGED: 'room.status_changed',
   SEATS_MAINTENANCE: 'room.seats_maintenance',
   SEATS_RESTORED: 'room.seats_restored',
+  /** Simple scheduling: an admin opened or locked a movie for new showtimes. */
+  MOVIE_SCHEDULE_OPENED: 'movie.schedule_opened',
+  MOVIE_SCHEDULE_LOCKED: 'movie.schedule_locked',
+  /** Simple scheduling: a manager created a bulk schedule from the form. */
+  SHOWTIME_BULK_CREATED: 'showtime.bulk_created',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 
@@ -87,6 +92,7 @@ export const AuditEntity = {
   PRODUCT: 'product',
   POS_SHIFT: 'pos_shift',
   CINEMA_FEEDBACK: 'cinema_feedback',
+  MOVIE: 'movie',
 } as const;
 export type AuditEntity = (typeof AuditEntity)[keyof typeof AuditEntity];
 

@@ -27,17 +27,21 @@ import {
   type AdminRoom,
   type AdminRoomSummary,
   type AdminShowtime,
+  type BulkSchedulePlan,
+  type BulkScheduleResult,
   type CinemaReport,
   type CreatedShowtime,
   type OccupancyItem,
   type Page,
   type ReassignShowtimeResult,
   Role,
+  type SchedulableMovie,
   type ScheduleCopyResult,
   type ShowtimePreview,
 } from '@ticketify/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { MoviesService } from '../movies/movies.service';
 import { AdminBookingsService } from '../reports/admin-bookings.service';
 import { DashboardService } from '../reports/dashboard.service';
 import { AdminBookingsQueryDto } from '../reports/dto/admin-report.dto';
@@ -45,6 +49,8 @@ import { CreateRoomDto, RenameRoomDto, UpdateSeatsDto } from '../rooms/dto/room.
 import { RoomsService } from '../rooms/rooms.service';
 import {
   AdminShowtimesQueryDto,
+  BulkScheduleApplyDto,
+  BulkSchedulePreviewDto,
   CopyScheduleDto,
   CreateShowtimeDto,
   PreviewShowtimeQueryDto,
@@ -65,7 +71,17 @@ const uuid = new ParseUUIDPipe();
 @Roles(Role.CINEMA_MANAGER, Role.ADMIN)
 @Controller('manager/cinemas')
 export class ManagerCinemasController {
-  constructor(private readonly cinemas: CinemasService) {}
+  constructor(
+    private readonly cinemas: CinemasService,
+    private readonly movies: MoviesService,
+  ) {}
+
+  /** The movie choices of every showtime form: open for scheduling and not ENDED. */
+  @Get('schedulable-movies')
+  @ApiOkResponse({ description: 'Movies an admin opened for scheduling, not ENDED, by title' })
+  schedulableMovies(): Promise<SchedulableMovie[]> {
+    return this.movies.listSchedulable();
+  }
 
   @Get()
   @ApiOkResponse({ description: 'Cinemas the caller manages now, any status (none for ADMIN)' })
@@ -230,6 +246,31 @@ export class ManagerCinemaController {
     @Body() dto: CopyScheduleDto,
   ): Promise<ScheduleCopyResult> {
     return this.showtimes.copy(cinemaId, dto, actor.id);
+  }
+
+  /** Simple scheduling: the showtimes the bulk form would create, problems marked, nothing written. */
+  @Post('showtimes/bulk/preview')
+  @HttpCode(HttpStatus.OK)
+  @ApiNotFoundResponse({ description: 'MOVIE_NOT_FOUND, ROOM_NOT_FOUND (also another cinema)' })
+  @ApiUnprocessableEntityResponse({ description: 'MOVIE_LOCKED, MOVIE_ENDED' })
+  bulkPreview(
+    @Param('cinemaId') cinemaId: string,
+    @Body() dto: BulkSchedulePreviewDto,
+  ): Promise<BulkSchedulePlan> {
+    return this.showtimes.bulkPreview(cinemaId, dto);
+  }
+
+  /** Simple scheduling: create the (edited) preview, all or nothing. */
+  @Post('showtimes/bulk')
+  @ApiNotFoundResponse({ description: 'MOVIE_NOT_FOUND, ROOM_NOT_FOUND (also another cinema)' })
+  @ApiConflictResponse({ description: 'BULK_SCHEDULE_CONFLICTS (details.items; nothing created)' })
+  @ApiUnprocessableEntityResponse({ description: 'MOVIE_LOCKED, MOVIE_ENDED' })
+  bulkApply(
+    @CurrentUser() actor: AuthUser,
+    @Param('cinemaId') cinemaId: string,
+    @Body() dto: BulkScheduleApplyDto,
+  ): Promise<BulkScheduleResult> {
+    return this.showtimes.bulkApply(cinemaId, dto, actor.id);
   }
 
   /** UC-M01 5b: move or change the audio of a showtime with no booking (prices locked again). */

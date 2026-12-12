@@ -3,6 +3,7 @@ import { seatTypePriceSchema } from './price-rule.js';
 import {
   AgeRating,
   DayType,
+  MovieStatus,
   RoomFormat,
   SeatType,
   ShowtimeAudio,
@@ -101,9 +102,14 @@ export const adminShowtimeSchema = z.object({
   movie: movieRefSchema.extend({ ageRating: z.enum(AgeRating) }),
   cinema: cinemaRefSchema,
   room: roomRefSchema.extend({ format: z.enum(RoomFormat) }),
+  /** Printed on the ticket: the start of the ads. */
   startsAt: z.string(),
-  /** startsAt + movie duration + cleaning time. */
+  /** startsAt + ads + movie duration + cleaning time (old showtimes: without ads). */
   endsAt: z.string(),
+  /** Ads before the film; an old showtime without a stored value reads DEFAULT_ADS_MINUTES. */
+  adsMinutes: z.number().int(),
+  /** startsAt + adsMinutes. */
+  filmStartsAt: z.string(),
   status: z.enum(ShowtimeStatus),
   /** ROADMAP C.3d: no member price, no voucher. */
   isSpecial: z.boolean(),
@@ -268,6 +274,10 @@ export const ShowtimeErrorCode = {
   SHOWTIME_HAS_BOOKINGS: 'SHOWTIME_HAS_BOOKINGS',
   /** 422: an ENDED movie cannot get new showtimes. */
   MOVIE_ENDED: 'MOVIE_ENDED',
+  /** 422: the admin has not opened the movie for scheduling (create, copy, bulk). */
+  MOVIE_LOCKED: 'MOVIE_LOCKED',
+  /** 409: a bulk schedule has errors; `details.items` (nothing created). */
+  BULK_SCHEDULE_CONFLICTS: 'BULK_SCHEDULE_CONFLICTS',
   /** 422 (UC-M01): the room is INACTIVE or under MAINTENANCE. */
   ROOM_NOT_ACTIVE: 'ROOM_NOT_ACTIVE',
   /** 422 (UC-M01, MC-20): the cinema day is before the movie's release date or after its end date. */
@@ -328,3 +338,153 @@ export const reassignShowtimeResultSchema = z.object({
   notifiedBookings: z.number().int(),
 });
 export type ReassignShowtimeResult = z.infer<typeof reassignShowtimeResultSchema>;
+
+// ─── Simple scheduling: ads before the film, bulk creation (docs/implementation/simple-scheduling.md) ───
+
+/** Ads/trailers before the film, in minutes, when nothing else is given (and for old showtimes). */
+export const DEFAULT_ADS_MINUTES = 15;
+
+/** Ads minutes of a showtime; one stored before the column existed (`null`) reads as the default. */
+export const adsMinutesOf = (stored: number | null): number => stored ?? DEFAULT_ADS_MINUTES;
+
+export const BULK_SCHEDULE_LIMITS = {
+  daysMax: 14,
+  perDayMax: 20,
+  roomsMax: 10,
+  itemsMax: 300,
+  adsMin: 0,
+  adsMax: 30,
+  cleanupMin: 10,
+  cleanupMax: 40,
+  /** Two starts in different rooms closer than this crowd the counter and the door. */
+  staggerMinutes: 10,
+} as const;
+
+const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const bulkTimingFields = {
+  movieId: z.uuid({ error: 'Vui lòng chọn phim' }),
+  audio: z.enum(ShowtimeAudio),
+  adsMinutes: z.number().int().min(BULK_SCHEDULE_LIMITS.adsMin).max(BULK_SCHEDULE_LIMITS.adsMax),
+  cleanupMinutes: z
+    .number()
+    .int()
+    .min(BULK_SCHEDULE_LIMITS.cleanupMin)
+    .max(BULK_SCHEDULE_LIMITS.cleanupMax),
+};
+
+/**
+ * `POST …/showtimes/bulk/preview`: the showtimes a form would create, nothing written. Per day,
+ * `perDay` starts from `firstStart`, one cycle (ads + film + cleaning, rounded up to 5 minutes)
+ * apart, dealt in turn to `roomIds`, each room offset by at least the stagger.
+ */
+export const bulkSchedulePreviewRequestSchema = z
+  .object({
+    ...bulkTimingFields,
+    roomIds: z
+      .array(z.uuid())
+      .min(1, { error: 'Chọn ít nhất một phòng' })
+      .max(BULK_SCHEDULE_LIMITS.roomsMax),
+    fromDate: z.string().refine(isIsoDate, { error: 'Chọn ngày bắt đầu' }),
+    toDate: z.string().refine(isIsoDate, { error: 'Chọn ngày kết thúc' }),
+    perDay: z.number().int().min(1).max(BULK_SCHEDULE_LIMITS.perDayMax),
+    firstStart: z.string().regex(HH_MM, { error: 'Giờ suất đầu dạng HH:mm' }),
+  })
+  .refine((v) => v.fromDate <= v.toDate, {
+    path: ['toDate'],
+    error: 'Ngày kết thúc trước ngày bắt đầu',
+  });
+export type BulkSchedulePreviewRequest = z.infer<typeof bulkSchedulePreviewRequestSchema>;
+
+/** `POST …/showtimes/bulk`: the (possibly edited) preview, created all together or not at all. */
+export const bulkScheduleApplyRequestSchema = z.object({
+  ...bulkTimingFields,
+  items: z
+    .array(
+      z.object({
+        roomId: z.uuid(),
+        startsAt: z.string().refine(isIsoInstant, { error: 'Giờ bắt đầu phải là ISO 8601' }),
+      }),
+    )
+    .min(1)
+    .max(BULK_SCHEDULE_LIMITS.itemsMax),
+});
+export type BulkScheduleApplyRequest = z.infer<typeof bulkScheduleApplyRequestSchema>;
+
+/** What is wrong with one planned showtime. Errors block saving; warnings do not. */
+export const BulkIssueCode = {
+  /** Error: the room is taken (an existing showtime or another planned one). */
+  SHOWTIME_OVERLAP: 'SHOWTIME_OVERLAP',
+  /** Error: the start is not in the future. */
+  PAST: 'PAST',
+  /** Error: the room is INACTIVE or under MAINTENANCE. */
+  ROOM_NOT_ACTIVE: 'ROOM_NOT_ACTIVE',
+  /** Error: the cinema day is outside the movie's release dates. */
+  OUTSIDE_RELEASE_WINDOW: 'OUTSIDE_RELEASE_WINDOW',
+  /** Warning: another room of the cinema starts less than the stagger before or after. */
+  TOO_CLOSE: 'TOO_CLOSE',
+  /** Warning: the film ends after the cinema's closing time. */
+  AFTER_CLOSING: 'AFTER_CLOSING',
+} as const;
+export type BulkIssueCode = (typeof BulkIssueCode)[keyof typeof BulkIssueCode];
+
+export const isBulkWarning = (code: BulkIssueCode): boolean =>
+  code === BulkIssueCode.TOO_CLOSE || code === BulkIssueCode.AFTER_CLOSING;
+
+export const bulkIssueSchema = z.object({
+  code: z.enum(BulkIssueCode),
+  /** What it clashes with (OVERLAP) or starts too close to (TOO_CLOSE); `id: null` = planned. */
+  with: z.array(
+    z.object({
+      id: z.uuid().nullable(),
+      roomName: z.string(),
+      movieTitle: z.string(),
+      startsAt: z.string(),
+    }),
+  ),
+});
+export type BulkIssue = z.infer<typeof bulkIssueSchema>;
+
+export const bulkPlannedShowtimeSchema = z.object({
+  /** Cinema day the start belongs to (a start before 06:00 belongs to the day before). */
+  date: z.string(),
+  roomId: z.uuid(),
+  roomName: z.string(),
+  /** Printed on the ticket: the ads start. */
+  startsAt: z.string(),
+  filmStartsAt: z.string(),
+  filmEndsAt: z.string(),
+  /** The room is free again from here (film + cleaning). */
+  endsAt: z.string(),
+  issues: z.array(bulkIssueSchema),
+});
+export type BulkPlannedShowtime = z.infer<typeof bulkPlannedShowtimeSchema>;
+
+export const bulkSchedulePlanSchema = z.object({
+  movie: z.object({ id: z.uuid(), title: z.string(), duration: z.number().int() }),
+  /** ads + film + cleaning, rounded up to 5 minutes. */
+  cycleMinutes: z.number().int(),
+  /** Minutes after 00:00 of the cinema day; over 1440 = after midnight. */
+  closingMinutes: z.number().int(),
+  items: z.array(bulkPlannedShowtimeSchema),
+  errorCount: z.number().int(),
+  warningCount: z.number().int(),
+});
+export type BulkSchedulePlan = z.infer<typeof bulkSchedulePlanSchema>;
+
+export const bulkScheduleResultSchema = z.object({
+  created: z.array(z.object({ id: z.uuid(), startsAt: z.string(), roomName: z.string() })),
+});
+export type BulkScheduleResult = z.infer<typeof bulkScheduleResultSchema>;
+
+/** `GET /manager/schedulable-movies`: open for scheduling and not ENDED, by title. */
+export const schedulableMovieSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  /** Minutes. */
+  duration: z.number().int(),
+  status: z.enum(MovieStatus),
+  releaseDate: z.string(),
+  endDate: z.string().nullable(),
+});
+export type SchedulableMovie = z.infer<typeof schedulableMovieSchema>;

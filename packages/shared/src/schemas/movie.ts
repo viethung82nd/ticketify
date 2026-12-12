@@ -362,6 +362,8 @@ export const movieListQuerySchema = z.object({
   genre: z.string().regex(SLUG_PATTERN).optional().catch(undefined),
   cinemaId: z.uuid().optional().catch(undefined),
   q: z.string().trim().max(CATALOG_LIMITS.searchMax).optional().catch(undefined),
+  /** Admin list only: `true` open, `false` locked for scheduling. */
+  scheduleOpen: z.enum(['true', 'false']).optional().catch(undefined),
 });
 export type MovieListQuery = z.infer<typeof movieListQuerySchema>;
 
@@ -455,10 +457,16 @@ export const adminMovieSchema = movieSchema.extend({
   backdropKey: z.string().nullable(),
   /** VND added to every seat of new showtimes (ROADMAP C.3c). */
   ticketSurcharge: z.number().int(),
+  /** Open for new showtimes (only ADMIN switches it); locked = existing showtimes go on as they are. */
+  scheduleOpen: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
 export type AdminMovie = z.infer<typeof adminMovieSchema>;
+
+/** `PATCH /admin/movies/:id/schedule`: open or lock the movie for new showtimes. */
+export const setMovieScheduleRequestSchema = z.object({ open: z.boolean() });
+export type SetMovieScheduleRequest = z.infer<typeof setMovieScheduleRequestSchema>;
 
 export const pageSchema = <T extends z.ZodType>(item: T) =>
   z.object({

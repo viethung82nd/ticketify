@@ -4,6 +4,9 @@ import { Transform } from 'class-transformer';
 import {
   IsEmail,
   IsIn,
+  IsInt,
+  Max,
+  Min,
   IsOptional,
   IsString,
   IsUUID,
@@ -57,6 +60,17 @@ export class UpdateCinemaDto {
   @IsEmail()
   @MaxLength(CINEMA_LIMITS.emailMax)
   email?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Closing time, minutes after 00:00 of the cinema day (1440 = midnight)',
+    minimum: CINEMA_LIMITS.closingMinutesMin,
+    maximum: CINEMA_LIMITS.closingMinutesMax,
+  })
+  @OptionalNotNull()
+  @IsInt()
+  @Min(CINEMA_LIMITS.closingMinutesMin)
+  @Max(CINEMA_LIMITS.closingMinutesMax)
+  closingMinutes?: number;
 }
 
 /** Mirrors `createCinemaRequestSchema`. */

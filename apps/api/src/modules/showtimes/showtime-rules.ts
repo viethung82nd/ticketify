@@ -8,13 +8,71 @@ import { validationFailed } from '../../common/errors/api-error';
 
 const MINUTE_MS = 60_000;
 
-/** `startsAt` + film + cleaning. The room is free again from `endsAt` (half-open range). */
+/**
+ * `startsAt` + ads + film + cleaning. The room is free again from `endsAt` (half-open range).
+ * `startsAt` is what the ticket shows: the ads start.
+ */
 export function showtimeEndsAt(
   startsAt: Date,
   durationMinutes: number,
   cleanupMinutes: number,
+  adsMinutes = 0,
 ): Date {
-  return new Date(startsAt.getTime() + (durationMinutes + cleanupMinutes) * MINUTE_MS);
+  return new Date(startsAt.getTime() + (adsMinutes + durationMinutes + cleanupMinutes) * MINUTE_MS);
+}
+
+const ceil5 = (minutes: number) => Math.ceil(minutes / 5) * 5;
+const floor5 = (minutes: number) => Math.floor(minutes / 5) * 5;
+
+/** One planned start of a bulk schedule: minutes after 00:00 of its day, and the room's index. */
+export interface PlannedStart {
+  date: string;
+  roomIndex: number;
+  minuteOfDay: number;
+}
+
+/**
+ * The starts of a bulk schedule (docs/implementation/simple-scheduling.md). One cycle = ads +
+ * film + cleaning, rounded up to 5 minutes. Per day, `perDay` showtimes are dealt in turn to the
+ * rooms: showtime i goes to room i mod k, as that room's (i div k)-th, so each room runs back to
+ * back one cycle apart, and room j starts `j × offset` after the first, where
+ * offset = max(stagger, cycle / k rounded down to 5): the rooms' starts spread evenly over a cycle
+ * and never fall closer than the stagger while k × stagger ≤ cycle. Every start is on 5 minutes.
+ */
+export function planBulkStarts(input: {
+  dates: readonly string[];
+  /** `HH:mm`. */
+  firstStart: string;
+  perDay: number;
+  roomCount: number;
+  cycleMinutes: number;
+  staggerMinutes: number;
+}): PlannedStart[] {
+  const [hour, minute] = input.firstStart.split(':').map(Number);
+  const first = ceil5(hour! * 60 + minute!);
+  const cycle = ceil5(input.cycleMinutes);
+  const k = input.roomCount;
+  const offset = Math.max(input.staggerMinutes, floor5(cycle / k));
+  return input.dates.flatMap((date) =>
+    Array.from({ length: input.perDay }, (_, i) => ({
+      date,
+      roomIndex: i % k,
+      minuteOfDay: first + Math.floor(i / k) * cycle + (i % k) * offset,
+    })),
+  );
+}
+
+/** Calendar days from `from` to `to`, both included (`YYYY-MM-DD`). */
+export function daysBetween(from: string, to: string): string[] {
+  const days: string[] = [];
+  for (
+    let at = Date.parse(`${from}T00:00:00Z`);
+    at <= Date.parse(`${to}T00:00:00Z`);
+    at += 86_400_000
+  ) {
+    days.push(new Date(at).toISOString().slice(0, 10));
+  }
+  return days;
 }
 
 /**

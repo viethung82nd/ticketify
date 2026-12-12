@@ -1,7 +1,18 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
+  adsMinutesOf,
   type AdminShowtime,
   type AgeRating,
+  BULK_SCHEDULE_LIMITS,
+  type BulkIssue,
+  BulkIssueCode,
+  type BulkPlannedShowtime,
+  type BulkScheduleApplyRequest,
+  type BulkSchedulePlan,
+  type BulkSchedulePreviewRequest,
+  type BulkScheduleResult,
+  DEFAULT_ADS_MINUTES,
+  isBulkWarning,
   BookingStatus,
   CatalogErrorCode,
   type CopyScheduleRequest,
@@ -29,7 +40,7 @@ import {
   type UpdateShowtimeRequest,
 } from '@ticketify/shared';
 import { formatIsoDate } from '../../common/calendar-date';
-import { apiException, defaultErrorCode } from '../../common/errors/api-error';
+import { apiException, defaultErrorCode, validationFailed } from '../../common/errors/api-error';
 import { AppConfig } from '../../config/app-config.service';
 import { Prisma } from '../../generated/prisma/client';
 import { AuditAction, AuditEntity, writeAuditLog } from '../../infra/audit/audit-log';
@@ -44,7 +55,9 @@ import type { CreateShowtimeDto } from './dto/showtime.dto';
 import {
   assertStartsInFuture,
   cancelDecision,
+  daysBetween,
   nearestFreeSlot,
+  planBulkStarts,
   showtimeEndsAt,
 } from './showtime-rules';
 
@@ -83,6 +96,20 @@ const movieEnded = () =>
     ShowtimeErrorCode.MOVIE_ENDED,
     'The movie has ENDED and cannot get new showtimes',
     { field: 'movieId' },
+  );
+const movieLocked = () =>
+  apiException(
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    ShowtimeErrorCode.MOVIE_LOCKED,
+    'The movie is locked for scheduling: an admin must open it before new showtimes',
+    { field: 'movieId' },
+  );
+const bulkConflicts = (plan: BulkSchedulePlan) =>
+  apiException(
+    HttpStatus.CONFLICT,
+    ShowtimeErrorCode.BULK_SCHEDULE_CONFLICTS,
+    'Some planned showtimes cannot be created: nothing was created',
+    { items: plan.items, errorCount: plan.errorCount },
   );
 const roomNotActive = (status: RoomStatus) =>
   apiException(
@@ -140,6 +167,7 @@ interface MovieRow {
   ticket_surcharge: number;
   release_date: Date;
   end_date: Date | null;
+  schedule_open: boolean;
 }
 
 interface RoomRow {
@@ -158,6 +186,7 @@ interface AdminShowtimeRow {
   status: ShowtimeStatus;
   is_special: boolean;
   audio: ShowtimeAudio;
+  ads_minutes: number | null;
   created_at: Date;
   movie_id: string;
   movie_title: string;
@@ -188,6 +217,10 @@ const toAdminShowtime = (row: AdminShowtimeRow): AdminShowtime => ({
   room: { id: row.room_id, name: row.room_name, format: row.room_format },
   startsAt: row.starts_at.toISOString(),
   endsAt: row.ends_at.toISOString(),
+  adsMinutes: adsMinutesOf(row.ads_minutes),
+  filmStartsAt: new Date(
+    row.starts_at.getTime() + adsMinutesOf(row.ads_minutes) * MINUTE_MS,
+  ).toISOString(),
   status: row.status,
   isSpecial: row.is_special,
   audio: row.audio,
@@ -205,6 +238,7 @@ interface NewShowtime {
   endsAt: Date;
   isSpecial: boolean;
   audio: ShowtimeAudio;
+  adsMinutes: number;
 }
 
 /**
@@ -276,9 +310,15 @@ export class ShowtimesService {
     if (!room) throw roomNotFound();
     if (room.status !== RoomStatus.ACTIVE) throw roomNotActive(room.status);
     const movie = await this.readMovie(this.prisma, dto.movieId, false);
+    this.assertOpen(movie);
     this.assertShowable(movie, startsAt);
 
-    const endsAt = showtimeEndsAt(startsAt, movie.duration, this.cleanupMinutes);
+    const endsAt = showtimeEndsAt(
+      startsAt,
+      movie.duration,
+      this.cleanupMinutes,
+      DEFAULT_ADS_MINUTES,
+    );
     const dayType = await this.pricing.dayType(startsAt);
     const seatTypes = await this.prisma.seat.findMany({
       where: { roomId: dto.roomId, isActive: true },
@@ -355,8 +395,9 @@ export class ShowtimesService {
         if (room.status !== RoomStatus.ACTIVE) throw roomNotActive(room.status);
         // FOR SHARE on the movie: it cannot be ENDED or change duration until we commit.
         const movie = await this.readMovie(tx, dto.movieId, true);
+        this.assertOpen(movie);
         this.assertShowable(movie, startsAt);
-        endsAt = showtimeEndsAt(startsAt, movie.duration, this.cleanupMinutes);
+        endsAt = showtimeEndsAt(startsAt, movie.duration, this.cleanupMinutes, DEFAULT_ADS_MINUTES);
         return this.insertShowtime(tx, {
           room,
           movie,
@@ -364,6 +405,7 @@ export class ShowtimesService {
           endsAt,
           isSpecial: dto.isSpecial ?? false,
           audio: dto.audio ?? ShowtimeAudio.SUBTITLED,
+          adsMinutes: DEFAULT_ADS_MINUTES,
         });
       }, SHOWTIME_TX);
       return {
@@ -414,7 +456,14 @@ export class ShowtimesService {
           if (room.status !== RoomStatus.ACTIVE) throw roomNotActive(room.status);
           const movie = await this.readMovie(tx, current.movie_id, true);
           this.assertShowable(movie, startsAt);
-          const endsAt = showtimeEndsAt(startsAt, movie.duration, this.cleanupMinutes);
+          // Locking does not stop a move: it only stops new showtimes. An old showtime without
+          // stored ads keeps its old length (no ads reserved), so a move never grows it silently.
+          const endsAt = showtimeEndsAt(
+            startsAt,
+            movie.duration,
+            this.cleanupMinutes,
+            current.ads_minutes ?? 0,
+          );
           moved = { roomId: room.id, startsAt, endsAt };
           data.startsAt = startsAt;
           data.endsAt = endsAt;
@@ -484,6 +533,7 @@ export class ShowtimesService {
         startsAt: true,
         isSpecial: true,
         audio: true,
+        adsMinutes: true,
       },
       orderBy: { startsAt: 'asc' },
     });
@@ -507,7 +557,8 @@ export class ShowtimesService {
           const room = rooms.get(source.roomId)!;
           const movie = movies.get(source.movieId)!;
           const startsAt = this.pricing.sameTimeOn(source.startsAt, date);
-          const endsAt = showtimeEndsAt(startsAt, movie.duration, this.cleanupMinutes);
+          const adsMinutes = adsMinutesOf(source.adsMinutes);
+          const endsAt = showtimeEndsAt(startsAt, movie.duration, this.cleanupMinutes, adsMinutes);
           const problem = (
             code: string,
             conflicts: ShowtimeConflict[] = [],
@@ -533,6 +584,10 @@ export class ShowtimesService {
           }
           if (movie.status === MovieStatus.ENDED) {
             problem(ShowtimeErrorCode.MOVIE_ENDED);
+            continue;
+          }
+          if (!movie.schedule_open) {
+            problem(ShowtimeErrorCode.MOVIE_LOCKED);
             continue;
           }
           if (!this.inReleaseWindow(movie, startsAt)) {
@@ -569,6 +624,7 @@ export class ShowtimesService {
             endsAt,
             isSpecial: source.isSpecial,
             audio: source.audio,
+            adsMinutes,
           });
         }
       }
@@ -608,6 +664,268 @@ export class ShowtimesService {
       );
       return { created, plannedCount: accepted.length, problems };
     }, COPY_TX);
+  }
+
+  /**
+   * Bulk schedule from the form (docs/implementation/simple-scheduling.md): the planned showtimes
+   * with every problem marked, nothing written. The movie must be open and not ENDED; the rooms
+   * must be the cinema's (404 otherwise).
+   */
+  async bulkPreview(cinemaId: string, dto: BulkSchedulePreviewRequest): Promise<BulkSchedulePlan> {
+    if (dto.fromDate > dto.toDate) {
+      throw validationFailed([
+        { field: 'toDate', messages: ['toDate must not be before fromDate'] },
+      ]);
+    }
+    const dates = daysBetween(dto.fromDate, dto.toDate);
+    if (dates.length > BULK_SCHEDULE_LIMITS.daysMax) {
+      throw validationFailed([
+        { field: 'toDate', messages: [`at most ${BULK_SCHEDULE_LIMITS.daysMax} days`] },
+      ]);
+    }
+    const movie = await this.readMovie(this.prisma, dto.movieId, false);
+    this.assertBulkMovie(movie);
+    const roomIds = [...new Set(dto.roomIds)];
+    const found = await this.prisma.room.findMany({
+      where: { id: { in: roomIds }, cinemaId },
+      select: { id: true, name: true, status: true },
+    });
+    if (found.length !== roomIds.length) throw roomNotFound();
+    // In the order the manager picked them: the first room gets the first showtime.
+    const rooms = roomIds.map((id) => found.find((room) => room.id === id)!);
+    const starts = planBulkStarts({
+      dates,
+      firstStart: dto.firstStart,
+      perDay: dto.perDay,
+      roomCount: rooms.length,
+      cycleMinutes: dto.adsMinutes + movie.duration + dto.cleanupMinutes,
+      staggerMinutes: BULK_SCHEDULE_LIMITS.staggerMinutes,
+    });
+    const items = starts.map((start) => ({
+      room: rooms[start.roomIndex]!,
+      startsAt: new Date(
+        this.pricing.cinemaDayRange(start.date).from.getTime() + start.minuteOfDay * MINUTE_MS,
+      ),
+    }));
+    return this.checkBulk(this.prisma, cinemaId, movie, items, dto);
+  }
+
+  /**
+   * Creates the (possibly edited) bulk schedule in one transaction, under the locks of every room,
+   * after checking it again against the schedule and the movie as they are now. Any error (not a
+   * warning) → 409 BULK_SCHEDULE_CONFLICTS with every item and nothing created. Sending the same
+   * schedule twice creates it once: the second finds its own showtimes and overlaps them.
+   */
+  async bulkApply(
+    cinemaId: string,
+    dto: BulkScheduleApplyRequest,
+    actorId: string,
+  ): Promise<BulkScheduleResult> {
+    const now = this.clock.now();
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const roomIds = [...new Set(dto.items.map((item) => item.roomId))].sort();
+        const rooms = await this.lockRooms(tx, roomIds, cinemaId);
+        if (rooms.length !== roomIds.length) throw roomNotFound();
+        const movie = await this.readMovie(tx, dto.movieId, true);
+        this.assertBulkMovie(movie);
+        const items = dto.items.map((item) => ({
+          room: rooms.find((room) => room.id === item.roomId)!,
+          startsAt: new Date(item.startsAt),
+        }));
+        const plan = await this.checkBulk(tx, cinemaId, movie, items, dto);
+        if (plan.errorCount > 0) throw bulkConflicts(plan);
+
+        const created: BulkScheduleResult['created'] = [];
+        for (const item of items) {
+          const row = await this.insertShowtime(tx, {
+            room: item.room,
+            movie,
+            startsAt: item.startsAt,
+            endsAt: showtimeEndsAt(
+              item.startsAt,
+              movie.duration,
+              dto.cleanupMinutes,
+              dto.adsMinutes,
+            ),
+            isSpecial: false,
+            audio: dto.audio,
+            adsMinutes: dto.adsMinutes,
+          });
+          created.push({
+            id: row.id,
+            startsAt: item.startsAt.toISOString(),
+            roomName: item.room.name,
+          });
+        }
+        await writeAuditLog(
+          tx,
+          {
+            action: AuditAction.SHOWTIME_BULK_CREATED,
+            entityType: AuditEntity.CINEMA,
+            entityId: cinemaId,
+            actorId,
+            cinemaId,
+            note: `bulk schedule: ${movie.title}, ${created.length} showtimes`,
+            before: {},
+            after: {
+              movieId: movie.id,
+              created: created.length,
+              adsMinutes: dto.adsMinutes,
+              cleanupMinutes: dto.cleanupMinutes,
+              audio: dto.audio,
+              warnings: plan.warningCount,
+            },
+          },
+          now,
+        );
+        return { created };
+      }, COPY_TX);
+    } catch (error) {
+      // Only reachable if a row appeared outside the room locks; nothing was created.
+      if (isConstraintViolation(error, NO_OVERLAP)) {
+        throw apiException(
+          HttpStatus.CONFLICT,
+          ShowtimeErrorCode.BULK_SCHEDULE_CONFLICTS,
+          'The room schedule changed while saving: nothing was created, preview again',
+          { items: [] },
+        );
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Marks every problem of planned showtimes: errors (room taken, past, room not active, outside
+   * the release dates) and warnings (another room starting within the stagger, film ending after
+   * closing time). Reads the cinema's non-cancelled showtimes around the plan once.
+   */
+  private async checkBulk(
+    db: Db,
+    cinemaId: string,
+    movie: MovieRow,
+    items: { room: { id: string; name: string; status: RoomStatus }; startsAt: Date }[],
+    timing: { adsMinutes: number; cleanupMinutes: number },
+  ): Promise<BulkSchedulePlan> {
+    const now = this.clock.now();
+    const stagger = BULK_SCHEDULE_LIMITS.staggerMinutes * MINUTE_MS;
+    const cinema = await db.cinema.findUniqueOrThrow({
+      where: { id: cinemaId },
+      select: { closingMinutes: true },
+    });
+    const planned = items.map((item, index) => {
+      const startsAt = item.startsAt.getTime();
+      const filmStartsAt = startsAt + timing.adsMinutes * MINUTE_MS;
+      const filmEndsAt = filmStartsAt + movie.duration * MINUTE_MS;
+      return {
+        index,
+        room: item.room,
+        startsAt,
+        filmStartsAt,
+        filmEndsAt,
+        endsAt: filmEndsAt + timing.cleanupMinutes * MINUTE_MS,
+        // A start before 06:00 belongs to the night of the day before (its closing time).
+        date: this.pricing.cinemaDay(new Date(startsAt - 6 * 60 * MINUTE_MS)).date,
+      };
+    });
+    const from = Math.min(...planned.map((p) => p.startsAt)) - stagger;
+    const to = Math.max(...planned.map((p) => p.endsAt)) + stagger;
+    const existing = await db.$queryRaw<
+      {
+        id: string;
+        room_id: string;
+        room_name: string;
+        movie_title: string;
+        starts_at: Date;
+        ends_at: Date;
+      }[]
+    >`
+      SELECT s.id, s.room_id, r.name AS room_name, m.title AS movie_title, s.starts_at, s.ends_at
+      FROM showtimes s
+      JOIN rooms r ON r.id = s.room_id
+      JOIN movies m ON m.id = s.movie_id
+      WHERE r.cinema_id = ${cinemaId}::uuid AND s.status <> 'CANCELLED'
+        AND s.ends_at > ${new Date(from)}::timestamptz
+        AND s.starts_at < ${new Date(to)}::timestamptz
+      ORDER BY s.starts_at`;
+    const others = [
+      ...existing.map((row) => ({
+        index: -1,
+        id: row.id,
+        roomId: row.room_id,
+        roomName: row.room_name,
+        movieTitle: row.movie_title,
+        startsAt: row.starts_at.getTime(),
+        endsAt: row.ends_at.getTime(),
+      })),
+      ...planned.map((p) => ({
+        index: p.index,
+        id: null,
+        roomId: p.room.id,
+        roomName: p.room.name,
+        movieTitle: movie.title,
+        startsAt: p.startsAt,
+        endsAt: p.endsAt,
+      })),
+    ];
+    const ref = (other: (typeof others)[number]) => ({
+      id: other.id,
+      roomName: other.roomName,
+      movieTitle: other.movieTitle,
+      startsAt: new Date(other.startsAt).toISOString(),
+    });
+
+    let errorCount = 0;
+    let warningCount = 0;
+    const result: BulkPlannedShowtime[] = planned.map((p) => {
+      const issues: BulkIssue[] = [];
+      const add = (code: BulkIssueCode, with_: BulkIssue['with'] = []) =>
+        issues.push({ code, with: with_ });
+      if (p.startsAt <= now.getTime()) add(BulkIssueCode.PAST);
+      if (p.room.status !== RoomStatus.ACTIVE) add(BulkIssueCode.ROOM_NOT_ACTIVE);
+      if (!this.inReleaseWindow(movie, new Date(p.startsAt))) {
+        add(BulkIssueCode.OUTSIDE_RELEASE_WINDOW);
+      }
+      const clashes = others.filter(
+        (o) =>
+          o.index !== p.index &&
+          o.roomId === p.room.id &&
+          o.startsAt < p.endsAt &&
+          p.startsAt < o.endsAt,
+      );
+      if (clashes.length > 0) add(BulkIssueCode.SHOWTIME_OVERLAP, clashes.map(ref));
+      const close = others.filter(
+        (o) =>
+          o.index !== p.index &&
+          o.roomId !== p.room.id &&
+          Math.abs(o.startsAt - p.startsAt) < stagger,
+      );
+      if (close.length > 0) add(BulkIssueCode.TOO_CLOSE, close.map(ref));
+      const closesAt =
+        this.pricing.cinemaDayRange(p.date).from.getTime() + cinema.closingMinutes * MINUTE_MS;
+      if (p.filmEndsAt > closesAt) add(BulkIssueCode.AFTER_CLOSING);
+
+      if (issues.some((issue) => !isBulkWarning(issue.code))) errorCount += 1;
+      else if (issues.length > 0) warningCount += 1;
+      return {
+        date: p.date,
+        roomId: p.room.id,
+        roomName: p.room.name,
+        startsAt: new Date(p.startsAt).toISOString(),
+        filmStartsAt: new Date(p.filmStartsAt).toISOString(),
+        filmEndsAt: new Date(p.filmEndsAt).toISOString(),
+        endsAt: new Date(p.endsAt).toISOString(),
+        issues,
+      };
+    });
+    return {
+      movie: { id: movie.id, title: movie.title, duration: movie.duration },
+      cycleMinutes: Math.ceil((timing.adsMinutes + movie.duration + timing.cleanupMinutes) / 5) * 5,
+      closingMinutes: cinema.closingMinutes,
+      items: result,
+      errorCount,
+      warningCount,
+    };
   }
 
   /**
@@ -955,7 +1273,7 @@ export class ShowtimesService {
   private async adminRows(where: Prisma.Sql, cinemaId?: string): Promise<AdminShowtime[]> {
     const rows = await this.prisma.$queryRaw<AdminShowtimeRow[]>`
       SELECT s.id, s.starts_at, s.ends_at, s.status::text AS status, s.is_special,
-             s.audio::text AS audio, s.created_at,
+             s.audio::text AS audio, s.ads_minutes, s.created_at,
              m.id AS movie_id, m.title AS movie_title, m.slug AS movie_slug,
              m.duration AS movie_duration, m.age_rating::text AS movie_age_rating,
              r.id AS room_id, r.name AS room_name, r.format::text AS room_format,
@@ -998,6 +1316,7 @@ export class ShowtimesService {
         status: ShowtimeStatus.SCHEDULED,
         isSpecial: input.isSpecial,
         audio: input.audio,
+        adsMinutes: input.adsMinutes,
       },
       select: { id: true },
     });
@@ -1084,10 +1403,11 @@ export class ShowtimesService {
         cinema_id: string;
         is_special: boolean;
         audio: ShowtimeAudio;
+        ads_minutes: number | null;
       }[]
     >`
       SELECT s.status::text AS status, s.starts_at, s.room_id, s.movie_id, r.cinema_id,
-             s.is_special, s.audio::text AS audio
+             s.is_special, s.audio::text AS audio, s.ads_minutes
       FROM showtimes s JOIN rooms r ON r.id = s.room_id
       WHERE s.id = ${id}::uuid
         AND (${cinemaId ?? null}::uuid IS NULL OR r.cinema_id = ${cinemaId ?? null}::uuid)
@@ -1146,10 +1466,22 @@ export class ShowtimesService {
 
   private async readMovie(db: Db, id: string, forShare: boolean): Promise<MovieRow> {
     const [movie] = await db.$queryRaw<MovieRow[]>`
-      SELECT id, title, duration, status::text AS status, ticket_surcharge, release_date, end_date
+      SELECT id, title, duration, status::text AS status, ticket_surcharge, release_date, end_date,
+             schedule_open
       FROM movies WHERE id = ${id}::uuid ${forShare ? Prisma.sql`FOR SHARE` : Prisma.empty}`;
     if (!movie) throw movieNotFound();
     return movie;
+  }
+
+  /** The movie of a bulk schedule as a whole: open and not ENDED. */
+  private assertBulkMovie(movie: MovieRow): void {
+    this.assertOpen(movie);
+    if (movie.status === MovieStatus.ENDED) throw movieEnded();
+  }
+
+  /** Only a movie the admin opened gets new showtimes (create, copy, bulk; not a move). */
+  private assertOpen(movie: MovieRow): void {
+    if (!movie.schedule_open) throw movieLocked();
   }
 
   /** MC-20: not ENDED, and the cinema day of the start within [release_date, end_date]. */

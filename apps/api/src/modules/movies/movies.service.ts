@@ -10,11 +10,13 @@ import {
   type Movie as MovieView,
   onSaleOnlineAfter,
   type Page,
+  type SchedulableMovie,
   ShowtimeStatus,
 } from '@ticketify/shared';
 import { formatIsoDate, parseIsoDate } from '../../common/calendar-date';
 import { apiException } from '../../common/errors/api-error';
 import { AppConfig } from '../../config/app-config.service';
+import { AuditAction, AuditEntity, writeAuditLog } from '../../infra/audit/audit-log';
 import { ClockService } from '../../infra/clock/clock.service';
 import type { Prisma } from '../../generated/prisma/client';
 import { isPrismaError, PrismaErrorCode } from '../../infra/prisma/prisma-errors';
@@ -120,6 +122,57 @@ export class MoviesService {
 
   // ─── Reads ───
 
+  /** Movies a manager may schedule now: open and not ENDED, by title (the showtime forms). */
+  async listSchedulable(): Promise<SchedulableMovie[]> {
+    const movies = await this.prisma.movie.findMany({
+      where: { scheduleOpen: true, status: { not: MovieStatus.ENDED } },
+      select: {
+        id: true,
+        title: true,
+        duration: true,
+        status: true,
+        releaseDate: true,
+        endDate: true,
+      },
+    });
+    return movies
+      .map((movie) => ({
+        ...movie,
+        releaseDate: formatIsoDate(movie.releaseDate),
+        endDate: movie.endDate ? formatIsoDate(movie.endDate) : null,
+      }))
+      .sort((a, b) => a.title.localeCompare(b.title, 'vi'));
+  }
+
+  /**
+   * ADMIN only: open or lock a movie for new showtimes, audited. Locking never touches existing
+   * showtimes, tickets or what customers see; setting the state it already has changes nothing.
+   */
+  async setScheduleOpen(actorId: string, id: string, open: boolean): Promise<AdminMovie> {
+    const now = this.clock.now();
+    await this.prisma.$transaction(async (tx) => {
+      const [movie] = await tx.$queryRaw<{ schedule_open: boolean }[]>`
+        SELECT schedule_open FROM movies WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
+      if (!movie) throw movieNotFound();
+      if (movie.schedule_open === open) return;
+      await tx.movie.update({ where: { id }, data: { scheduleOpen: open } });
+      await writeAuditLog(
+        tx,
+        {
+          action: open ? AuditAction.MOVIE_SCHEDULE_OPENED : AuditAction.MOVIE_SCHEDULE_LOCKED,
+          entityType: AuditEntity.MOVIE,
+          entityId: id,
+          actorId,
+          note: open ? 'movie opened for scheduling' : 'movie locked for scheduling',
+          before: { scheduleOpen: movie.schedule_open },
+          after: { scheduleOpen: open },
+        },
+        now,
+      );
+    });
+    return this.getById(id);
+  }
+
   listPublic(query: ListMoviesQueryDto): Promise<Page<MovieView>> {
     return this.list(query, {
       defaultPageSize: CATALOG_LIMITS.publicPageSizeDefault,
@@ -173,6 +226,10 @@ export class MoviesService {
       };
     }
     if (query.q) where.id = { in: await this.searchIds(query.q) };
+    // The lock is admin data: the public list ignores the filter.
+    if (options.includeEnded && query.scheduleOpen !== undefined) {
+      where.scheduleOpen = query.scheduleOpen;
+    }
 
     const [total, movies] = await this.prisma.$transaction([
       this.prisma.movie.count({ where }),
