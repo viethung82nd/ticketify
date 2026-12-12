@@ -9,9 +9,11 @@ import {
   type CheckInProgress,
   type CheckInResponse,
   type ConcessionOrder,
+  type DoorTicketHit,
   DayType,
   SeatType,
   type SeatIncident,
+  type ShowtimeTicket,
   type PosCheckoutResult,
   type TicketPrint,
   Role,
@@ -56,6 +58,8 @@ describe('Staff area scope (real Postgres + Redis)', () => {
     await app?.close();
     await Promise.all([db?.drop(), redis?.close()]);
   });
+
+  beforeEach(() => clock.set(NOW));
 
   const newUser = (role: Role, roomIds: string[] = []) =>
     db.prisma.user.create({
@@ -443,6 +447,7 @@ describe('Staff area scope (real Postgres + Redis)', () => {
         await call(seller, 'post', '/staff/pos/bookings', {
           showtimeId: showtime.id,
           seatIds: seats.map((seat) => seat.id),
+          customerPhone: '0901234567',
         }),
       );
       await call(seller, 'post', `/staff/pos/bookings/${booking.id}/checkout`, {
@@ -455,6 +460,39 @@ describe('Staff area scope (real Postgres + Redis)', () => {
       });
       const checker = await newUser(Role.TICKET_CHECKER, [room.id]);
       const progress = `/staff/showtimes/${showtime.id}/check-in`;
+      const list = `/staff/showtimes/${showtime.id}/tickets`;
+      const listed = bodyOf<ShowtimeTicket[]>(await get(checker, list));
+      expect(listed).toEqual(
+        seats.map((seat): unknown =>
+          expect.objectContaining({
+            seatLabel: `${seat.row}${seat.number}`,
+            seatType: seat.type,
+            status: 'ISSUED',
+            checkedInAt: null,
+            bookingCode: booking.code,
+          }),
+        ),
+      );
+      // The whole room comes down at once: no name, no phone in it.
+      expect(listed[0]).not.toHaveProperty('customerPhone');
+      expect(listed[0]).not.toHaveProperty('customerName');
+
+      // Without the QR: only matches come back, masked. A counter sale has a phone, no name.
+      const search = (q: string, who: Actor = checker) =>
+        get(who, `${list}/search?q=${encodeURIComponent(q)}`);
+      const byPhone = bodyOf<DoorTicketHit[]>(await search('567'));
+      expect(byPhone).toHaveLength(2);
+      expect(byPhone[0]).toMatchObject({
+        seatLabel: 'A1',
+        customerName: null,
+        customerPhone: '09•••••567',
+      });
+      expect(bodyOf<DoorTicketHit[]>(await search('a02')).map((hit) => hit.seatLabel)).toEqual([
+        'A2',
+      ]);
+      expect(bodyOf<DoorTicketHit[]>(await search(booking.code.toLowerCase()))).toHaveLength(2);
+      expect(bodyOf<DoorTicketHit[]>(await search('999'))).toEqual([]);
+      expect((await search('%')).status).toBe(400);
       expect(bodyOf<CheckInProgress>(await get(checker, progress))).toEqual({
         tickets: 2,
         checkedIn: 0,
@@ -462,6 +500,20 @@ describe('Staff area scope (real Postgres + Redis)', () => {
 
       const scan = (code: string) =>
         call(checker, 'post', '/tickets/check-in', { code, showtimeId: showtime.id });
+      // Doors open 25 minutes before the 16:00 start: earlier, nothing goes in and nothing changes,
+      // whether the booking code is typed (batch) or one ticket code with no showtime picked.
+      clock.set('2026-11-05T15:34:59.999Z');
+      const early = bodyOf<CheckInResponse>(await scan(booking.code));
+      expect(early.batch?.map((one) => one.result)).toEqual(['TOO_EARLY', 'TOO_EARLY']);
+      expect(early.ticket).toMatchObject({ bookingCode: booking.code, checkedInAt: null });
+      const loose = bodyOf<CheckInResponse>(
+        await call(checker, 'post', '/tickets/check-in', { code: listed[0]!.code }),
+      );
+      expect(loose.result).toBe('TOO_EARLY');
+      expect(
+        bodyOf<ShowtimeTicket[]>(await get(checker, list)).map((ticket) => ticket.status),
+      ).toEqual(['ISSUED', 'ISSUED']);
+      clock.set('2026-11-05T15:35:00.000Z');
       const first = bodyOf<CheckInResponse>(await scan(booking.code.toLowerCase()));
       expect(first.result).toBe('OK');
       expect(first.batch?.map((one) => one.result)).toEqual(['OK', 'OK']);
@@ -476,10 +528,17 @@ describe('Staff area scope (real Postgres + Redis)', () => {
       expect(again.batch?.map((one) => one.result)).toEqual(['ALREADY_USED', 'ALREADY_USED']);
       expect(again.ticket).toMatchObject({ checkedInByName: 'Nhân viên' });
       expect(again.ticket?.checkedInAt).toBe(first.ticket?.checkedInAt);
+      expect(
+        bodyOf<ShowtimeTicket[]>(await get(checker, list)).map((ticket) => ticket.status),
+      ).toEqual(['CHECKED_IN', 'CHECKED_IN']);
 
       const elsewhere = await newUser(Role.TICKET_CHECKER, [(await fixtures.room()).id]);
       expect((await get(elsewhere, progress)).status).toBe(403);
       expect((await get(seller, progress)).status).toBe(403);
+      expect((await get(elsewhere, list)).status).toBe(403);
+      expect((await search('567', elsewhere)).status).toBe(403);
+      expect((await search('567', seller)).status).toBe(403);
+      expect((await get(seller, list)).status).toBe(403);
     });
   });
 

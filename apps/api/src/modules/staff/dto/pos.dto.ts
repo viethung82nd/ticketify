@@ -204,3 +204,13 @@ export class ReprintDto extends ManagerApprovalDto {
   @Length(REPRINT_LIMITS.reasonMin, REPRINT_LIMITS.reasonMax)
   reason: string;
 }
+
+/** The door's search (UC-S05): a seat ("E7"), a booking code or digits of a phone. */
+export class DoorSearchQueryDto {
+  @ApiProperty({ description: 'Seat label, booking code, or at least 3 digits of the phone' })
+  @Transform(trimValue)
+  @IsString()
+  @Length(2, 32)
+  @Matches(/^[A-Za-z0-9 +.-]+$/)
+  q: string;
+}
