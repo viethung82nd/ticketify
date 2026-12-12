@@ -498,8 +498,8 @@ model CinemaManager {
   @@map("cinema_managers")
 }
 
-/// MC-3: the cinema a POS_STAFF or TICKET_CHECKER works for. Their room scope is every room of
-/// it (plus any legacy staff_room_scopes rows an admin set). One cinema per employee (PK).
+/// MC-3: the cinema a POS_STAFF or TICKET_CHECKER works for. A POS_STAFF works at every room of it;
+/// a TICKET_CHECKER too, unless staff_room_scopes picks some. One cinema per employee (PK).
 model CinemaStaff {
   userId       String   @id @map("user_id") @db.Uuid
   cinemaId     String   @map("cinema_id") @db.Uuid
@@ -842,6 +842,8 @@ model Booking {
   customerPhone    String?       @map("customer_phone")
   subtotal         Int
   discount         Int           @default(0)
+  /// UC-M06: the part of `discount` a manager approved at the counter (CHECK 0..discount).
+  managerDiscount  Int           @default(0) @map("manager_discount")
   total            Int
   /// createdAt + HOLD_TTL: countdown shown to the user; last moment to start a payment.
   expiresAt        DateTime      @map("expires_at") @db.Timestamptz(3)
@@ -1229,7 +1231,7 @@ model ReconciliationLine {
   @@map("reconciliation_lines")
 }
 
-/// Rooms a POS_STAFF or TICKET_CHECKER may act on (UC-A08). A CINEMA_MANAGER's scope is the rooms of
+/// Rooms a TICKET_CHECKER may act on (UC-A08); a POS_STAFF works at their whole cinema (cinema_staff). A CINEMA_MANAGER's scope is the rooms of
 /// the cinemas they manage (cinema_managers), not this table.
 model StaffRoomScope {
   userId    String   @map("user_id") @db.Uuid
@@ -1510,8 +1512,9 @@ enum PosShiftStatus {
   @@map("pos_shift_status")
 }
 
-/// One person's till at one cinema (MC-15). One OPEN per (staff, cinema): partial unique index.
-/// CHECKs: CLOSED ⇒ closing figures; diff = cash_actual − cash_system; diff ≠ 0 ⇒ explanation.
+/// One person's till at one cinema (MC-15). One OPEN per person: partial unique index
+/// pos_shifts_staff_id_open_key. CHECKs: CLOSED ⇒ closing figures; diff = cash_actual − cash_system;
+/// diff ≠ 0 ⇒ explanation; handover_variance = handover_cash − handover_expected.
 /// Trigger pos_shift_must_be_open on payments, concession_orders and refund_requests.
 model PosShift {
   id               String         @id @default(uuid(7)) @db.Uuid
@@ -1532,6 +1535,11 @@ model PosShift {
   explanation      String?
   /// Counted notes: { "500000": 2, … }.
   denominations    Json?
+  /// The seller's own count when ending the shift (CLOSE_REQUESTED), and the system cash then.
+  handoverCash     Int?           @map("handover_cash")
+  handoverExpected Int?           @map("handover_expected")
+  handoverVariance Int?           @map("handover_variance")
+  handoverNote     String?        @map("handover_note")
 
   cinema           Cinema            @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
   staff            User              @relation("PosShiftStaff", fields: [staffId], references: [id], onDelete: Restrict)

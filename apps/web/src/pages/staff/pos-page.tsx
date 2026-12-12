@@ -1,4 +1,10 @@
-import { type AdminShowtime, formatVnd, type PosCheckoutResult } from '@ticketify/shared';
+import {
+  formatVnd,
+  type PosCheckoutResult,
+  PosShiftStatus,
+  type StaffShowtime,
+} from '@ticketify/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { CircleCheck } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { PosConcessions } from '@/components/staff/pos-concessions';
@@ -7,9 +13,11 @@ import { PosTill } from '@/components/staff/pos-till';
 import { PosShowtimePicker } from '@/components/staff/pos-showtime-picker';
 import { PosTicketSale } from '@/components/staff/pos-ticket-sale';
 import { Button } from '@/components/ui/button';
+import { useMyTills } from '@/features/cinema-ops/ops-api';
 import { cinemaToday } from '@/lib/cinema-time';
 import { useFocusOnMount } from '@/lib/focus';
 import { usePageTitle } from '@/lib/page-title';
+import { cn } from '@/lib/utils';
 
 const vnd = (amount: number) => `${formatVnd(amount)} ₫`;
 
@@ -49,12 +57,13 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'till', label: 'Ca quầy' },
 ];
 
-/** Tickets for one showtime, from picking it to the change handed back (UC-S01, S04). */
+/** Tickets for one showtime, from picking it to the change handed back (UC-S01). */
 function TicketsTab() {
   const today = cinemaToday();
   const [date, setDate] = useState(today);
-  const [showtime, setShowtime] = useState<AdminShowtime | null>(null);
+  const [showtime, setShowtime] = useState<StaffShowtime | null>(null);
   const [sold, setSold] = useState<PosCheckoutResult | null>(null);
+  const client = useQueryClient();
 
   if (sold) {
     return (
@@ -73,19 +82,33 @@ function TicketsTab() {
         key={showtime.id}
         showtime={showtime}
         onBack={() => setShowtime(null)}
-        onSold={setSold}
+        onSold={(result) => {
+          setSold(result);
+          void client.invalidateQueries({ queryKey: ['staff'] });
+        }}
       />
     );
   }
   return (
-    <div className="p-4">
-      <PosShowtimePicker
-        today={today}
-        date={date}
-        onDate={setDate}
-        selectedId={null}
-        onSelect={setShowtime}
-      />
+    <div className="mx-auto max-w-5xl p-4">
+      <PosShowtimePicker today={today} date={date} onDate={setDate} onSelect={setShowtime} />
+    </div>
+  );
+}
+
+/** Nothing is sold outside an open shift (the API refuses it): say so before the cashier tries. */
+function ShiftNotice({ onOpen }: { onOpen: () => void }) {
+  const { data } = useMyTills();
+  if (!data || data.some((till) => till.status === PosShiftStatus.OPEN)) return null;
+  return (
+    <div
+      role="status"
+      className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-destructive/60 bg-destructive/10 p-3 text-sm text-cream"
+    >
+      <p className="flex-1">Chưa mở ca quầy. Mở ca trước khi bán vé hoặc bắp nước.</p>
+      <Button className="h-11 rounded-xl" onClick={onOpen}>
+        Mở ca
+      </Button>
     </div>
   );
 }
@@ -97,6 +120,8 @@ function TicketsTab() {
 export function PosPage() {
   usePageTitle('Bán vé tại quầy');
   const [tab, setTab] = useState<Tab>('tickets');
+  const tills = useMyTills();
+  const noShift = tills.data?.every((till) => till.status !== PosShiftStatus.OPEN) ?? false;
   const panels: Record<Tab, ReactNode> = {
     tickets: <TicketsTab />,
     snacks: <PosConcessions />,
@@ -106,7 +131,7 @@ export function PosPage() {
   return (
     <div>
       <h1 className="sr-only">Bán vé tại quầy</h1>
-      <div role="tablist" aria-label="Quầy" className="flex gap-1 border-b border-line/8 px-4 pt-3">
+      <div role="tablist" aria-label="Quầy" className="flex gap-1 border-b border-line/10 px-4">
         {TABS.map(({ id, label }) => (
           <button
             key={id}
@@ -116,16 +141,25 @@ export function PosPage() {
             aria-selected={tab === id}
             aria-controls={`panel-${id}`}
             onClick={() => setTab(id)}
-            className={
+            className={cn(
+              '-mb-px flex min-h-12 items-center gap-2 border-b-2 px-4 text-base transition-colors',
               tab === id
-                ? '-mb-px rounded-t-lg border border-b-0 border-line/8 bg-background px-4 py-2.5 text-sm font-medium text-brand'
-                : 'px-4 py-2.5 text-sm text-muted-foreground hover:text-cream'
-            }
+                ? 'border-brand bg-brand/10 font-semibold text-brand'
+                : 'border-transparent text-muted-foreground hover:bg-line/5 hover:text-cream',
+            )}
           >
             {label}
+            {id === 'till' && noShift && (
+              <span
+                className="size-2 rounded-full bg-amber-300"
+                role="img"
+                aria-label="chưa mở ca"
+              />
+            )}
           </button>
         ))}
       </div>
+      {tab !== 'till' && tab !== 'lookup' && <ShiftNotice onOpen={() => setTab('till')} />}
       {TABS.map(({ id }) => (
         <div
           key={id}

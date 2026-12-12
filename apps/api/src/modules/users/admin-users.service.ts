@@ -188,8 +188,8 @@ export class AdminUsersService {
         );
       }
       await tx.user.update({ where: { id }, data: { role } });
-      // A role without a scope keeps none: the rooms only mean something to scoped roles.
-      if (!SCOPED_ROLES.includes(role))
+      // Room picks only mean something to a TICKET_CHECKER (a POS_STAFF: whole cinema, S14).
+      if (role !== Role.TICKET_CHECKER)
         await tx.staffRoomScope.deleteMany({ where: { userId: id } });
       await writeAuditLog(
         tx,

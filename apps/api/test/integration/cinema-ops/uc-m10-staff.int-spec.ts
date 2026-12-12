@@ -235,6 +235,11 @@ describe('UC-M10 employees and shifts (real Postgres + Redis)', () => {
 
     expect((await pick(a.manager.id, a.cinema.id, checker.id, [])).status).toBe(200);
     expect(await scope()).toEqual([a.room.id, second.id].sort());
+    // A counter seller works at the whole cinema (S14): no room to pick.
+    const cashier = await h.staffOf(a.cinema.id, Role.POS_STAFF);
+    const notScoped = await pick(a.manager.id, a.cinema.id, cashier.id, [a.room.id]);
+    expect(notScoped.status).toBe(422);
+    expect(errorOf(notScoped).code).toBe('NOT_SCOPED_ROLE');
     const audit = await h.ctx.db.prisma.auditLog.findMany({
       where: { action: 'user.rooms_set', entityId: checker.id },
       select: { actorId: true, cinemaId: true },

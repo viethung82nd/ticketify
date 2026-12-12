@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   type AdminShowtime,
+  type AgeRating,
   BookingStatus,
   CatalogErrorCode,
   type CopyScheduleRequest,
@@ -162,11 +163,13 @@ interface AdminShowtimeRow {
   movie_title: string;
   movie_slug: string;
   movie_duration: number;
+  movie_age_rating: AgeRating;
   cinema_id: string;
   cinema_code: string;
   cinema_name: string;
   room_id: string;
   room_name: string;
+  room_format: RoomFormat;
   seat_count: number;
   sold_count: number;
   held_count: number;
@@ -179,9 +182,10 @@ const toAdminShowtime = (row: AdminShowtimeRow): AdminShowtime => ({
     title: row.movie_title,
     slug: row.movie_slug,
     duration: row.movie_duration,
+    ageRating: row.movie_age_rating,
   },
   cinema: { id: row.cinema_id, code: row.cinema_code, name: row.cinema_name },
-  room: { id: row.room_id, name: row.room_name },
+  room: { id: row.room_id, name: row.room_name, format: row.room_format },
   startsAt: row.starts_at.toISOString(),
   endsAt: row.ends_at.toISOString(),
   status: row.status,
@@ -953,7 +957,8 @@ export class ShowtimesService {
       SELECT s.id, s.starts_at, s.ends_at, s.status::text AS status, s.is_special,
              s.audio::text AS audio, s.created_at,
              m.id AS movie_id, m.title AS movie_title, m.slug AS movie_slug,
-             m.duration AS movie_duration, r.id AS room_id, r.name AS room_name,
+             m.duration AS movie_duration, m.age_rating::text AS movie_age_rating,
+             r.id AS room_id, r.name AS room_name, r.format::text AS room_format,
              c.id AS cinema_id, c.code AS cinema_code, c.name AS cinema_name,
              count(ss.seat_id)::int AS seat_count,
              (count(ss.seat_id) FILTER (WHERE ss.status = 'SOLD'))::int AS sold_count,

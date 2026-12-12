@@ -84,6 +84,8 @@ Both are empty. Adding unrelated indexes to `tickets`, `payments` and `showtimes
 `, stored upper-case (`*_multi_cinema` migration, docs/MULTI_CINEMA.md) |
 | `cinema_managers_one_active` | `cinema_managers` | `UNIQUE (cinema_id) WHERE unassigned_at IS NULL`: at most one active manager per cinema. "At least one while ACTIVE" is checked by the service under `cinemas … FOR UPDATE` |
 | `cinema_managers_period_check` | `cinema_managers` | `unassigned_at IS NULL OR unassigned_at >= assigned_at` |
+| `pos_shifts_handover_check` | `pos_shifts` | The seller's end-of-shift count: all four `handover_*` null, or `handover_cash >= 0` and `handover_variance = handover_cash - handover_expected` (`*_pos_counter_by_cinema`) |
+| `bookings_manager_discount_check` | `bookings` | `0 <= manager_discount <= discount`: the part of the discount a manager approved at the counter (UC-M06, `*_pos_manager_discount`) |
 | `rooms_cinema_fixed` (trigger) | `rooms` | BEFORE UPDATE OF `cinema_id`: a room with any showtime cannot change cinema (a booking's cinema is read through its room). Exercised in `cinemas/multi-cinema.int-spec.ts` |
 
 Also relevant, but declared in `schema.prisma` (so Prisma manages them):

@@ -43,21 +43,41 @@ async function seedUsers(prisma: PrismaClient, env: SeedEnv): Promise<void> {
   }
 }
 
-/** Seed users of a room-scoped role (UC-A08) work in every seeded room. */
-async function seedStaffScopes(prisma: PrismaClient): Promise<void> {
-  const scoped = USERS.filter(
-    (user) => user.role === 'POS_STAFF' || user.role === 'TICKET_CHECKER',
-  );
+/** Where the seed counter and door staff work (an existing assignment is never replaced). */
+const STAFF_CINEMA_CODE = 'MAIN';
+
+/**
+ * The seed POS_STAFF and TICKET_CHECKER work at STAFF_CINEMA_CODE (cinema_staff): the counter at
+ * every room of it (S14), the door at the seeded rooms of it, picked (UC-A08).
+ */
+async function seedStaffScopes(
+  prisma: PrismaClient,
+  cinemaIds: Map<string, string>,
+): Promise<void> {
+  const cinemaId = cinemaIds.get(STAFF_CINEMA_CODE)!;
   const users = await prisma.user.findMany({
-    where: { email: { in: scoped.map((user) => user.email) } },
-    select: { id: true },
+    where: {
+      email: { in: USERS.map((user) => user.email) },
+      role: { in: ['POS_STAFF', 'TICKET_CHECKER'] },
+    },
+    select: { id: true, role: true },
+  });
+  await prisma.cinemaStaff.createMany({
+    data: users.map((user) => ({ userId: user.id, cinemaId })),
+    skipDuplicates: true,
   });
   const rooms = await prisma.room.findMany({
-    where: { name: { in: ROOMS.map((room) => room.name) } },
+    where: {
+      cinemaId,
+      name: {
+        in: ROOMS.filter((room) => room.cinemaCode === STAFF_CINEMA_CODE).map((r) => r.name),
+      },
+    },
     select: { id: true },
   });
+  const checkers = users.filter((user) => user.role === 'TICKET_CHECKER');
   await prisma.staffRoomScope.createMany({
-    data: users.flatMap((user) => rooms.map((room) => ({ userId: user.id, roomId: room.id }))),
+    data: checkers.flatMap((user) => rooms.map((room) => ({ userId: user.id, roomId: room.id }))),
     skipDuplicates: true,
   });
 }
@@ -218,7 +238,7 @@ async function main(): Promise<void> {
     const cinemaIds = await seedCinemas(prisma);
     await seedRooms(prisma, cinemaIds);
     await seedConcessions(prisma, cinemaIds);
-    await seedStaffScopes(prisma);
+    await seedStaffScopes(prisma, cinemaIds);
     await seedGenres(prisma);
     const imported = await importTmdbMovies();
     const showtimes = await seedShowtimes(prisma, {

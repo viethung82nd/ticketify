@@ -49,10 +49,19 @@ const shift = {
     cashRefunds: 0,
     cashSystem: 800_000,
     transactions: 2,
+    ticketOrders: 2,
+    ticketRevenue: 300_000,
+    concessionOrders: 0,
+    concessionRevenue: 0,
+    managerDiscount: 0,
+    managerDiscountOrders: 0,
   },
   cashActual: null,
   diff: null,
   explanation: null,
+  cinemaName: 'Rạp Test',
+  handover: null,
+  recent: [],
 };
 
 const feedback = {

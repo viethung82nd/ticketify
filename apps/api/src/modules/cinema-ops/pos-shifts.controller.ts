@@ -21,7 +21,12 @@ import { Permission, type PosShiftView, Role, rolesWith } from '@ticketify/share
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CinemaAccessGuard } from '../cinemas/cinema-access.guard';
-import { ClosePosShiftDto, OpenPosShiftDto, PosShiftListQueryDto } from './dto/pos-shift.dto';
+import {
+  ClosePosShiftDto,
+  HandOverPosShiftDto,
+  OpenPosShiftDto,
+  PosShiftListQueryDto,
+} from './dto/pos-shift.dto';
 import { PosShiftsService } from './pos-shifts.service';
 
 /** UC-M08: the manager's side: shifts of the cinema and closing one. */
@@ -89,7 +94,8 @@ export class StaffPosShiftsController {
   requestClose(
     @CurrentUser() user: AuthUser,
     @Param('shiftId', ParseUUIDPipe) shiftId: string,
+    @Body() dto: HandOverPosShiftDto,
   ): Promise<PosShiftView> {
-    return this.shifts.requestClose(user, shiftId);
+    return this.shifts.requestClose(user, shiftId, dto);
   }
 }

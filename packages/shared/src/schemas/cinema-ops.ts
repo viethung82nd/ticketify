@@ -577,7 +577,7 @@ export const POS_SHIFT_LIMITS = {
   explanationMax: 500,
 } as const;
 
-/** `POST /staff/pos-shifts`: open a till with its float (otherwise opened at the first sale, 0). */
+/** `POST /staff/pos-shifts`: open a till with its float. Nothing is sold before one is open. */
 export const openPosShiftSchema = z.object({
   cinemaId: z.uuid(),
   openingFloat: z.number().int().min(0).max(POS_SHIFT_LIMITS.floatMax),
@@ -603,6 +603,20 @@ export const closePosShiftSchema = managerApprovalSchema.extend({
 });
 export type ClosePosShift = z.infer<typeof closePosShiftSchema>;
 
+/**
+ * `POST /staff/pos-shifts/:id/close-request`: the seller ends their shift with the cash they
+ * counted. Nothing more goes into it; the manager then closes it (`closePosShiftSchema`).
+ */
+export const handOverPosShiftSchema = z.object({
+  countedCash: z
+    .number()
+    .int()
+    .min(0)
+    .max(POS_SHIFT_LIMITS.floatMax * 10),
+  note: z.string().trim().max(POS_SHIFT_LIMITS.explanationMax).optional(),
+});
+export type HandOverPosShift = z.infer<typeof handOverPosShiftSchema>;
+
 export const posShiftSummarySchema = z.object({
   /** Tickets and snacks paid in cash. */
   cashSales: z.number().int(),
@@ -612,8 +626,35 @@ export const posShiftSummarySchema = z.object({
   /** openingFloat + cashSales − cashRefunds: what the till should hold. */
   cashSystem: z.number().int(),
   transactions: z.number().int(),
+  /** Counter payments of bookings (tickets, with the snacks sold with them, and exchange top-ups). */
+  ticketOrders: z.number().int(),
+  ticketRevenue: z.number().int(),
+  /** Snack orders sold on their own (UC-S02). */
+  concessionOrders: z.number().int(),
+  concessionRevenue: z.number().int(),
+  /** UC-M06: what managers took off the counter bookings paid in this shift, and how many. */
+  managerDiscount: z.number().int(),
+  managerDiscountOrders: z.number().int(),
 });
 export type PosShiftSummary = z.infer<typeof posShiftSummarySchema>;
+
+/** One sale recorded into a shift, newest first in `PosShiftView.recent`. */
+export const posShiftSaleSchema = z.object({
+  kind: z.enum(['TICKET', 'CONCESSION']),
+  /** Booking code, or snack order code. */
+  code: z.string(),
+  at: z.string(),
+  /** Tickets only. */
+  roomName: z.string().nullable(),
+  amount: z.number().int(),
+  method: z.enum(PaymentProvider),
+  /** UC-M06 discount approved by a manager on this booking; 0 for none and for snacks. */
+  managerDiscount: z.number().int(),
+});
+export type PosShiftSale = z.infer<typeof posShiftSaleSchema>;
+
+/** POS_SHIFT_RECENT_LIMIT newest sales of a shift come with the seller's own view. */
+export const POS_SHIFT_RECENT_LIMIT = 20;
 
 export const posShiftSchema = z.object({
   id: z.uuid(),
@@ -630,13 +671,27 @@ export const posShiftSchema = z.object({
   cashActual: z.number().int().nullable(),
   diff: z.number().int().nullable(),
   explanation: z.string().nullable(),
+  cinemaName: z.string(),
+  /** What the seller counted when ending the shift; null before. Variance = counted − expected. */
+  handover: z
+    .object({
+      countedCash: z.number().int(),
+      expectedCash: z.number().int(),
+      variance: z.number().int(),
+      note: z.string().nullable(),
+    })
+    .nullable(),
+  /** Newest sales (POS_SHIFT_RECENT_LIMIT) on the seller's own view; empty on the manager's. */
+  recent: z.array(posShiftSaleSchema),
 });
 export type PosShiftView = z.infer<typeof posShiftSchema>;
 
 export const PosShiftErrorCode = {
   POS_SHIFT_NOT_FOUND: 'POS_SHIFT_NOT_FOUND',
-  /** 409: this person already has an OPEN shift at this cinema. */
+  /** 409: this person already has an OPEN shift (one at a time, at any cinema). */
   POS_SHIFT_ALREADY_OPEN: 'POS_SHIFT_ALREADY_OPEN',
+  /** 409: a counter sale needs the seller's OPEN shift at this cinema; open one first. */
+  POS_SHIFT_REQUIRED: 'POS_SHIFT_REQUIRED',
   /** 409: the shift is CLOSED already (or, for a close request, not OPEN). */
   POS_SHIFT_NOT_OPEN: 'POS_SHIFT_NOT_OPEN',
   /** 422 (6a): the counted cash differs (details.diff, details.cashSystem): explain it. */

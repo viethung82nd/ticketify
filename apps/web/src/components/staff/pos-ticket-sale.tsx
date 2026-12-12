@@ -1,13 +1,12 @@
 import {
   type AdminShowtime,
-  Audience,
-  audienceDiscount,
   BookingErrorCode,
   formatVnd,
   orphanSeats,
   POS_LIMITS,
   type PosCheckoutResult,
   PosPaymentMethod,
+  PosShiftErrorCode,
   PublicSeatStatus,
   type ShowtimeSeat,
   StaffErrorCode,
@@ -18,7 +17,6 @@ import { Button } from '@/components/ui/button';
 import { cashOf } from '@/features/staff/cash';
 import { CashTender } from './cash-tender';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
 import { holdErrorMessage } from '@/features/bookings/booking-errors';
 import { pendingBookingOf, type TimedBooking } from '@/features/bookings/bookings-api';
 import { formatCountdown, useCountdown } from '@/features/bookings/use-countdown';
@@ -26,7 +24,6 @@ import { useCombos } from '@/features/combos/combos-api';
 import { SeatLegend, SeatMap } from '@/features/seats/seat-map';
 import { dropTaken, takenMessage, toggleSeat } from '@/features/seats/seat-selection';
 import { useSeatMap } from '@/features/seats/use-seat-map';
-import { AUDIENCE_LABELS } from '@/features/staff/audience-labels';
 import { posCancel, posCheckout, posHold } from '@/features/staff/pos-api';
 import { apiErrorOf, isNetworkError } from '@/lib/api-error';
 import { cinemaTime } from '@/lib/cinema-time';
@@ -37,11 +34,6 @@ import { cn } from '@/lib/utils';
 
 const vnd = (amount: number) => `${formatVnd(amount)} ₫`;
 
-interface SeatChoice {
-  audience: Audience;
-  verified: boolean;
-}
-
 /** Vietnamese message for a refused counter request. */
 function posErrorMessage(error: unknown): string {
   if (isNetworkError(error)) return 'Mất kết nối máy chủ. Bấm lại: đơn sẽ không bị ghi hai lần.';
@@ -49,8 +41,8 @@ function posErrorMessage(error: unknown): string {
   switch (apiError?.code) {
     case StaffErrorCode.CASH_NOT_ENOUGH:
       return 'Tiền khách đưa chưa đủ.';
-    case StaffErrorCode.AUDIENCE_NOT_VERIFIED:
-      return 'Hãy xác nhận đã kiểm tra giấy tờ cho mọi vé giảm giá.';
+    case PosShiftErrorCode.POS_SHIFT_REQUIRED:
+      return 'Chưa mở ca quầy. Mở ca ở tab Ca quầy rồi bán tiếp.';
     case StaffErrorCode.ORPHAN_SEAT:
       return 'Đơn này để lại ghế lẻ. Nhập lý do để vẫn bán.';
     case StaffErrorCode.POS_BOOKING_NOT_PAYABLE:
@@ -93,13 +85,12 @@ interface Props {
 }
 
 /**
- * Selling tickets for one showtime at the counter (UC-S01, S04): live seat map on the left, the
- * cart on the right. Two steps, as at any till: hold the seats (they are the customer's while
+ * Selling tickets for one showtime at the counter (UC-S01): live seat map on the left, the cart
+ * on the right. Every seat at its price; once held, the total is the API's. Two steps, as at any till: hold the seats (they are the customer's while
  * they pay; an online customer gets them only if the counter did not), then take the money.
  */
 export function PosTicketSale({ showtime, onBack, onSold }: Props) {
   const [selected, setSelected] = useState<string[]>([]);
-  const [choices, setChoices] = useState<Record<string, SeatChoice>>({});
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [held, setHeld] = useState<TimedBooking | null>(null);
   const [method, setMethod] = useState<PosPaymentMethod>(PosPaymentMethod.CASH);
@@ -139,23 +130,15 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
         const seat = byId.get(id);
         return seat ? [{ id, label: seat.label, price: seat.price ?? 0 }] : [];
       });
-  const choiceOf = (id: string): SeatChoice =>
-    choices[id] ?? { audience: Audience.ADULT, verified: false };
-  const seatsTotal = lines.reduce((sum, line) => sum + line.price, 0);
-  const discount = lines.reduce(
-    (sum, line) => sum + audienceDiscount(line.price, choiceOf(line.id).audience),
-    0,
-  );
-  const combosTotal = held
-    ? held.booking.combos.reduce((sum, line) => sum + line.amount, 0)
-    : (combos.data ?? []).reduce((sum, c) => sum + c.price * (quantities[c.id] ?? 0), 0);
+  // Before the hold: the seat map's and the menu's prices; once held: the booking's, from the API.
+  const subtotal = held
+    ? held.booking.subtotal
+    : lines.reduce((sum, line) => sum + line.price, 0) +
+      (combos.data ?? []).reduce((sum, c) => sum + c.price * (quantities[c.id] ?? 0), 0);
+  const heldDiscount = held?.booking.discount ?? 0;
   const specialAmount = Number(special.amount) || 0;
-  const total = seatsTotal + combosTotal - discount - specialAmount;
+  const total = subtotal - heldDiscount - specialAmount;
   const cashValue = cashOf(cash);
-  const unchecked = lines.some((line) => {
-    const choice = choiceOf(line.id);
-    return choice.audience !== Audience.ADULT && !choice.verified;
-  });
 
   // S8: warn before the sale; the server refuses without a reason.
   const orphans = orphanSeats(
@@ -236,7 +219,6 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
     run(async () => {
       if (!held) return;
       const result = await posCheckout(held.booking.id, {
-        seats: lines.map((line) => ({ seatId: line.id, ...choiceOf(line.id) })),
         method,
         ...(method === PosPaymentMethod.CASH ? { cashReceived: cashValue } : {}),
         ...(override.trim() ? { orphanOverrideReason: override.trim() } : {}),
@@ -257,7 +239,6 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
 
   const canPay =
     held !== null &&
-    !unchecked &&
     (orphans.length === 0 || override.trim() !== '') &&
     (method === PosPaymentMethod.CARD_POS || cashValue >= total);
 
@@ -314,47 +295,15 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
             <p className="text-sm text-muted-foreground">Bấm ghế trên sơ đồ để thêm vé.</p>
           )}
           <ul className="space-y-2">
-            {lines.map((line) => {
-              const choice = choiceOf(line.id);
-              const off = audienceDiscount(line.price, choice.audience);
-              const set = (patch: Partial<SeatChoice>) =>
-                setChoices((current) => ({ ...current, [line.id]: { ...choice, ...patch } }));
-              return (
-                <li key={line.id} className="space-y-1.5 rounded-lg bg-line/4 p-2">
-                  <div className="flex items-center gap-2">
-                    <span className="w-10 font-semibold text-cream">{line.label}</span>
-                    <Select
-                      aria-label={`Đối tượng ghế ${line.label}`}
-                      value={choice.audience}
-                      onChange={(event) =>
-                        set({ audience: event.target.value as Audience, verified: false })
-                      }
-                      className="h-9 flex-1"
-                    >
-                      {Object.values(Audience).map((audience) => (
-                        <option key={audience} value={audience}>
-                          {AUDIENCE_LABELS[audience]}
-                        </option>
-                      ))}
-                    </Select>
-                    <span className="w-24 text-right text-sm tabular-nums">
-                      {vnd(line.price - off)}
-                    </span>
-                  </div>
-                  {choice.audience !== Audience.ADULT && (
-                    <label className="flex items-center gap-2 pl-12 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={choice.verified}
-                        onChange={(event) => set({ verified: event.target.checked })}
-                        className="size-4 accent-brand"
-                      />
-                      Đã kiểm tra thẻ HSSV / giấy tờ
-                    </label>
-                  )}
-                </li>
-              );
-            })}
+            {lines.map((line) => (
+              <li
+                key={line.id}
+                className="flex items-center justify-between rounded-lg bg-line/4 px-2 py-1.5"
+              >
+                <span className="font-semibold text-cream">{line.label}</span>
+                <span className="text-sm tabular-nums">{vnd(line.price)}</span>
+              </li>
+            ))}
           </ul>
         </Section>
 
@@ -441,12 +390,12 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
         <dl className="space-y-1 text-sm">
           <div className="flex justify-between">
             <dt className="text-muted-foreground">Tạm tính</dt>
-            <dd className="tabular-nums">{vnd(seatsTotal + combosTotal)}</dd>
+            <dd className="tabular-nums">{vnd(subtotal)}</dd>
           </div>
-          {discount > 0 && (
+          {heldDiscount > 0 && (
             <div className="flex justify-between">
-              <dt className="text-muted-foreground">Giảm theo đối tượng</dt>
-              <dd className="tabular-nums">−{vnd(discount)}</dd>
+              <dt className="text-muted-foreground">Giảm</dt>
+              <dd className="tabular-nums">−{vnd(heldDiscount)}</dd>
             </div>
           )}
           {specialAmount > 0 && (

@@ -1,12 +1,12 @@
 import {
-  type AdminShowtime,
   type DoorTicketHit,
   doorTicketHitSchema,
-  adminShowtimeSchema,
   type ShowtimeTicket,
   showtimeTicketSchema,
   type StaffScope,
   staffScopeSchema,
+  type StaffShowtime,
+  staffShowtimeSchema,
 } from '@ticketify/shared';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
@@ -25,12 +25,15 @@ export const useStaffScope = () =>
     staleTime: 5 * 60_000,
   });
 
-/** `GET /staff/showtimes?date=`: scheduled showtimes of that cinema day in the staff's rooms. */
+/**
+ * `GET /staff/showtimes?date=`: scheduled showtimes of that cinema day in the staff's rooms, with
+ * their good seats left (counted by the API).
+ */
 export const useStaffShowtimes = (date: string) =>
   useQuery({
     queryKey: staffKeys.showtimes(date),
-    queryFn: async (): Promise<AdminShowtime[]> =>
-      adminShowtimeSchema
+    queryFn: async (): Promise<StaffShowtime[]> =>
+      staffShowtimeSchema
         .array()
         .parse((await apiClient.get<unknown>('/staff/showtimes', { params: { date } })).data),
     // Seat counts move with every sale: refresh while the screen is open.

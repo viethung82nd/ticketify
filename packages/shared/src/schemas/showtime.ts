@@ -1,6 +1,14 @@
 import { z } from 'zod';
 import { seatTypePriceSchema } from './price-rule.js';
-import { AgeRating, DayType, SeatType, ShowtimeAudio, ShowtimeStatus, TimeSlot } from '../enums.js';
+import {
+  AgeRating,
+  DayType,
+  RoomFormat,
+  SeatType,
+  ShowtimeAudio,
+  ShowtimeStatus,
+  TimeSlot,
+} from '../enums.js';
 import { cinemaRefSchema } from './cinema.js';
 import { isIsoDate } from './movie.js';
 
@@ -90,9 +98,9 @@ const roomRefSchema = z.object({ id: z.uuid(), name: z.string() });
 /** One row of `GET /admin/showtimes?date=`. */
 export const adminShowtimeSchema = z.object({
   id: z.uuid(),
-  movie: movieRefSchema,
+  movie: movieRefSchema.extend({ ageRating: z.enum(AgeRating) }),
   cinema: cinemaRefSchema,
-  room: roomRefSchema,
+  room: roomRefSchema.extend({ format: z.enum(RoomFormat) }),
   startsAt: z.string(),
   /** startsAt + movie duration + cleaning time. */
   endsAt: z.string(),

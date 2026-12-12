@@ -1,7 +1,8 @@
+import { PosShiftStatus } from '@ticketify/shared';
 import { DropdownMenu } from 'radix-ui';
-import { LogOut, MapPin, Moon, Sun, Wifi, WifiOff } from 'lucide-react';
+import { Clock3, LogOut, MapPin, Moon, Sun, Wifi, WifiOff } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { topbarIconButton, useAdminTheme } from '@/components/admin/admin-theme';
 import {
   AlertDialog,
@@ -18,6 +19,7 @@ import { SkipLink } from '@/components/layout/app-layout';
 import { MAIN_ID, useRouteFocus } from '@/components/layout/route-effects';
 import { Toaster } from '@/components/ui/toast';
 import { ROLE_LABELS } from '@/features/admin-users/role-labels';
+import { useMyTills } from '@/features/cinema-ops/ops-api';
 import { logout } from '@/features/auth/auth-api';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { Select } from '@/components/ui/select';
@@ -30,7 +32,8 @@ import { staffModesFor } from './staff-modes';
 
 /**
  * "Đang trực: Phòng 1, Phòng 2": the rooms this member of staff may work in. With more than one,
- * it is a picker that narrows the showtime lists to the room this device is on duty at.
+ * it is a picker that narrows the showtime lists to the room this device is on duty at. Door only:
+ * the counter works for the whole cinema.
  */
 function ScopeChip() {
   const { data, isError } = useStaffScope();
@@ -78,6 +81,44 @@ function ScopeChip() {
       <MapPin className="size-4 shrink-0 text-brand" aria-hidden />
       <span className="text-muted-foreground">Đang trực:</span>
       <span className="truncate font-medium">{label}</span>
+    </p>
+  );
+}
+
+/** The counter's title: the cinema it sells for (from `cinema_staff`), then who is selling. */
+function CounterTitle() {
+  const { data } = useStaffScope();
+  const name = useAuthStore((state) => state.user?.fullName);
+  return (
+    <Link
+      to="/staff"
+      className="min-w-0 leading-tight outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+    >
+      <span className="block truncate text-lg font-semibold text-cream">
+        {data ? data.cinemas.map((cinema) => cinema.name).join(', ') || 'Chưa được giao rạp' : '…'}
+      </span>
+      <span className="block truncate text-xs text-muted-foreground">Quầy bán vé · {name}</span>
+    </Link>
+  );
+}
+
+/** Nothing sells outside an open shift: the header says whether one is open, and since when. */
+function ShiftStatus() {
+  const { data } = useMyTills();
+  if (!data) return null;
+  const open = data.find((till) => till.status === PosShiftStatus.OPEN);
+  return (
+    <p
+      role="status"
+      className={cn(
+        'flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium whitespace-nowrap',
+        open
+          ? 'border-success/40 text-success'
+          : 'border-amber-300/60 bg-amber-300/10 text-amber-300',
+      )}
+    >
+      <Clock3 className="size-4" aria-hidden />
+      {open ? `Trong ca từ ${cinemaTime(open.openedAt)}` : 'Chưa mở ca'}
     </p>
   );
 }
@@ -228,15 +269,21 @@ export function StaffLayout() {
   const modes = staffModesFor(role);
   // The layout owns the theme (light by default); the switch sits in the account menu.
   const [theme, toggleTheme] = useAdminTheme();
+  // The counter serves every room of its cinema (S14): no room on duty to show there.
+  const atCounter = useLocation().pathname.startsWith('/staff/pos');
 
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
       <SkipLink />
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-(--overlay) px-3 backdrop-blur-md sm:px-6">
-        <Link to="/staff" aria-label="Ticketify – nhân viên" className="flex items-center gap-2">
-          <Logo />
-          <span className="hidden text-xs text-muted-foreground sm:inline">Nhân viên</span>
-        </Link>
+        {atCounter ? (
+          <CounterTitle />
+        ) : (
+          <Link to="/staff" aria-label="Ticketify – nhân viên" className="flex items-center gap-2">
+            <Logo />
+            <span className="hidden text-xs text-muted-foreground sm:inline">Nhân viên</span>
+          </Link>
+        )}
         {modes.length > 1 && (
           <nav
             aria-label="Chế độ làm việc"
@@ -264,7 +311,7 @@ export function StaffLayout() {
         <div className="ml-auto flex items-center gap-3">
           <Clock />
           <Connection />
-          <ScopeChip />
+          {atCounter ? <ShiftStatus /> : <ScopeChip />}
           <Account dark={theme === 'dark'} onTheme={toggleTheme} />
         </div>
       </header>

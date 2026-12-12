@@ -130,6 +130,18 @@ describe('UC-M05 exchange (real Postgres + Redis)', () => {
       where: { bookingId: result.newBooking!.id },
     });
     expect(payment).toMatchObject({ provider: 'CASH', status: 'SUCCESS', amount: 30_000 });
+    // UC-M08: collected by the manager who made the exchange, into their own till (opened with
+    // no float), never into the seller's.
+    const managerShift = await prisma().posShift.findFirstOrThrow({
+      where: { staffId: a.manager.id, status: 'OPEN' },
+    });
+    expect(payment.posShiftId).toBe(managerShift.id);
+    expect(managerShift.openingFloat).toBe(0);
+    expect(
+      await prisma().payment.count({
+        where: { posShift: { staffId: a.cashier.id }, bookingId: result.newBooking!.id },
+      }),
+    ).toBe(0);
 
     // MC-14: revenue = the old payment + the difference, never twice the seats.
     const report = await h.as(

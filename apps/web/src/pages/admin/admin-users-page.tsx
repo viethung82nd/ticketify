@@ -200,13 +200,16 @@ function StatusBadge({ user }: { user: AdminUser }) {
   );
 }
 
-/** Read-only: the cinema's manager picks an employee's rooms (owner, 12/12). */
+/**
+ * Read-only: the cinema's manager picks a ticket checker's rooms (owner, 12/12); a manager and a
+ * counter seller (S14) work at the whole cinema.
+ */
 function Scope({ user, cinemaId }: { user: AdminUser; cinemaId: string | null }) {
   const rooms = user.rooms.map((room) => room.name).join(', ');
   const text =
     user.role === Role.ADMIN
       ? 'Toàn hệ thống'
-      : user.role === Role.CINEMA_MANAGER
+      : user.role === Role.CINEMA_MANAGER || user.role === Role.POS_STAFF
         ? cinemaId
           ? 'Toàn bộ rạp'
           : '—'

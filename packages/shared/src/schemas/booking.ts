@@ -98,9 +98,9 @@ export const bookingSeatSchema = z.object({
   type: z.enum(SeatType),
   /** VND, the showtime's locked price for this seat at hold time. */
   price: z.number().int(),
-  /** UC-S04: who a counter ticket was sold to; ADULT online. */
+  /** UC-S04 (dropped 12/2026): who a counter ticket was sold to before; ADULT since, and online. */
   audience: z.enum(Audience),
-  /** VND off this seat for its audience (part of the booking's `discount`). */
+  /** VND off this seat for its audience (part of the booking's `discount`); 0 for new sales. */
   audienceDiscount: z.number().int(),
 });
 export type BookingSeat = z.infer<typeof bookingSeatSchema>;
@@ -157,8 +157,8 @@ export const bookingSchema = z.object({
   /** Seats + combos. */
   subtotal: z.number().int(),
   /**
-   * VND off the subtotal, computed by the API: the voucher at hold time, plus the counter's
-   * audience discounts (UC-S04) at checkout; 0 without either.
+   * VND off the subtotal, computed by the API: the voucher at hold time, a manager-approved counter
+   * discount (UC-M06), and on counter sales before 12/2026 the audience discounts (UC-S04).
    */
   discount: z.number().int(),
   /** subtotal − discount: what the customer pays. */

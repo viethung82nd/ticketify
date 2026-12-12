@@ -42,7 +42,7 @@ erDiagram
     pos_shifts ||--o{ refund_requests : "UC-M08 cash out"
     bookings ||--o| cinema_feedback : "UC-M12"
     rooms ||--o{ seats : "contains"
-    users ||--o{ staff_room_scopes : "may act in"
+    users ||--o{ staff_room_scopes : "TICKET_CHECKER may act in"
     rooms ||--o{ staff_room_scopes : ""
     rooms ||--o{ showtimes : "hosts"
     rooms ||--o{ seat_incidents : "broken seats"
@@ -442,7 +442,7 @@ erDiagram
     pos_shifts {
         uuid id PK
         uuid cinema_id FK
-        uuid staff_id FK "UK(staff_id, cinema_id) WHERE status = OPEN"
+        uuid staff_id FK "UK(staff_id) WHERE status = OPEN"
         pos_shift_status status "OPEN | CLOSE_REQUESTED | CLOSED"
         int opening_float "CHECK >= 0"
         timestamptz opened_at
@@ -457,6 +457,10 @@ erDiagram
         int diff "nullable; = cash_actual - cash_system"
         text explanation "required when diff <> 0 (CHECK)"
         jsonb denominations "nullable, counted notes"
+        int handover_cash "nullable; the seller's count when ending the shift"
+        int handover_expected "nullable; cash_system at that moment"
+        int handover_variance "nullable; = handover_cash - handover_expected (CHECK)"
+        text handover_note "nullable"
     }
 
     inventory_transactions {
@@ -511,6 +515,7 @@ erDiagram
         text customer_phone "nullable; walk-in customer at the counter"
         int subtotal
         int discount
+        int manager_discount "UC-M06 part of discount, CHECK 0..discount"
         int total
         timestamptz expires_at "created + HOLD_TTL"
         timestamptz hold_until "expires_at + PAYMENT_GRACE"

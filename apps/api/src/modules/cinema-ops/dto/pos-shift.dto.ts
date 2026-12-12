@@ -10,6 +10,7 @@ import {
   IsUUID,
   Length,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { trimNfcValue } from '../../../common/dto/transforms';
@@ -47,6 +48,22 @@ export class ClosePosShiftDto extends ManagerApprovalDto {
   @IsOptional()
   @IsObject()
   denominations?: Record<string, number>;
+}
+
+/** Mirrors `handOverPosShiftSchema`. */
+export class HandOverPosShiftDto {
+  @ApiProperty({ example: 3_240_000, description: 'Cash counted in the till (VND)' })
+  @IsInt()
+  @Min(0)
+  @Max(POS_SHIFT_LIMITS.floatMax * 10)
+  countedCash: number;
+
+  @ApiPropertyOptional({ maxLength: POS_SHIFT_LIMITS.explanationMax })
+  @IsOptional()
+  @Transform(trimNfcValue)
+  @IsString()
+  @MaxLength(POS_SHIFT_LIMITS.explanationMax)
+  note?: string;
 }
 
 export class PosShiftListQueryDto {

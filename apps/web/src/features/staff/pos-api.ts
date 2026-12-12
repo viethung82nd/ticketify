@@ -1,5 +1,4 @@
 import {
-  type Booking,
   bookingSchema,
   type ConcessionOrder,
   concessionOrderSchema,
@@ -10,6 +9,8 @@ import {
   type PosCheckoutResult,
   posCheckoutResultSchema,
   type PosHoldRequest,
+  type StaffLookupHit,
+  staffLookupHitSchema,
 } from '@ticketify/shared';
 import type { TimedBooking } from '@/features/bookings/bookings-api';
 import { apiClient } from '@/lib/api-client';
@@ -51,10 +52,10 @@ export async function sellConcessions(
   return concessionOrderSchema.parse(res.data);
 }
 
-/** `GET /staff/lookup?q=`: bookings by code or customer phone. */
-export async function lookupBookings(q: string): Promise<Booking[]> {
+/** `GET /staff/lookup?q=`: bookings by code or customer phone (masked by the API). */
+export async function lookupBookings(q: string): Promise<StaffLookupHit[]> {
   const res = await apiClient.get<unknown>('/staff/lookup', { params: { q } });
-  return bookingSchema.array().parse(res.data);
+  return staffLookupHitSchema.array().parse(res.data);
 }
 
 /** `GET /staff/bookings/:id/print`: paper tickets with QR (each call is logged). */

@@ -1,4 +1,9 @@
-import { type Booking, BookingStatus, ReprintErrorCode, type TicketPrint } from '@ticketify/shared';
+import {
+  BookingStatus,
+  ReprintErrorCode,
+  type StaffLookupHit,
+  type TicketPrint,
+} from '@ticketify/shared';
 import { Printer, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -80,7 +85,7 @@ export function PrintTicketsButton({
 /** Find a booking by its code or the customer's phone, and print its tickets again (UC-S03). */
 export function PosLookup() {
   const [q, setQ] = useState('');
-  const [results, setResults] = useState<Booking[] | null>(null);
+  const [results, setResults] = useState<StaffLookupHit[] | null>(null);
   const [error, setError] = useState(false);
 
   const search = async (event: React.FormEvent) => {
@@ -113,7 +118,7 @@ export function PosLookup() {
       </form>
       {error && <p className="text-sm text-destructive">Không tra cứu được.</p>}
       {results?.length === 0 && (
-        <p className="text-sm text-muted-foreground">Không có đơn nào trong các phòng bạn trực.</p>
+        <p className="text-sm text-muted-foreground">Không có đơn nào ở rạp bạn làm việc.</p>
       )}
       <ul className="space-y-2">
         {results?.map((booking) => (
@@ -130,6 +135,7 @@ export function PosLookup() {
                 {cinemaDate(booking.showtime.startsAt).split('-').reverse().join('/')} ·{' '}
                 {booking.room.name} · {booking.seats.map((seat) => seat.label).join(', ')} ·{' '}
                 {STATUS[booking.status]}
+                {booking.customerPhone && ` · SĐT ${booking.customerPhone}`}
               </p>
             </div>
             {booking.status === BookingStatus.CONFIRMED && (

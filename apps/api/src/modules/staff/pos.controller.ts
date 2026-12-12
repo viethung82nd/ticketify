@@ -33,7 +33,7 @@ export const BOOKING_ID = new ParseUUIDPipe({
   exceptionFactory: () => validationFailed([{ field: 'id', messages: ['id must be a UUID'] }]),
 });
 
-/** The counter (UC-S01, S04): hold seats for a walk-in customer, take the money, print. */
+/** The counter (UC-S01): hold seats for a walk-in customer, take the money, print. */
 @ApiTags('staff')
 @ApiBearerAuth()
 @ApiForbiddenResponse({ description: 'FORBIDDEN, or ROOM_OUT_OF_SCOPE for a room not on duty' })
@@ -47,7 +47,8 @@ export class PosController {
   @ApiOkResponse({
     description:
       'Same as POST /bookings (201 new, 200 replay; same 409/422 errors) with channel POS, up ' +
-      'to 10 seats, no voucher and no rate limit',
+      'to 10 seats, no voucher and no rate limit. 409 POS_SHIFT_REQUIRED without an open shift ' +
+      "at the showtime's cinema",
   })
   async hold(
     @CurrentUser() user: AuthUser,
@@ -73,9 +74,12 @@ export class PosController {
       'Booking CONFIRMED, tickets ISSUED, payment CASH/CARD_POS SUCCESS. Pressed again: the ' +
       'same result',
   })
-  @ApiConflictResponse({ description: 'POS_BOOKING_NOT_PAYABLE: hold over or seats lost' })
+  @ApiConflictResponse({
+    description:
+      'POS_BOOKING_NOT_PAYABLE: hold over or seats lost; POS_SHIFT_REQUIRED: no open shift',
+  })
   @ApiUnprocessableEntityResponse({
-    description: 'AUDIENCE_NOT_VERIFIED, CASH_NOT_ENOUGH (details.total), ORPHAN_SEAT',
+    description: 'CASH_NOT_ENOUGH (details.total), ORPHAN_SEAT, DISCOUNT_TOO_LARGE',
   })
   checkout(
     @CurrentUser() user: AuthUser,

@@ -348,6 +348,8 @@ describe('Price rules (UC-A06, real Postgres + Redis)', () => {
       .send({ showtimeId: wednesday.id, seatIds: [first] });
     expect(online.status).toBe(201);
     expect(bodyOf<Booking>(online).total).toBe(45_000);
+    // The counter sells inside an open shift (UC-M08), an admin's too.
+    await admin('post', '/staff/pos-shifts', { cinemaId: wednesday.cinema.id, openingFloat: 0 });
     const counter = await admin('post', '/staff/pos/bookings', {
       showtimeId: wednesday.id,
       seatIds: [second],

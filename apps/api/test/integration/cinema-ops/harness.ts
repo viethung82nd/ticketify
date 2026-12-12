@@ -150,10 +150,18 @@ export function cinemaOpsHarness(options: { env?: () => Promise<Record<string, s
     return bodyOf<AdminRoom>(res);
   }
 
-  /** A member of staff working for `cinemaId` (cinema_staff, MC-3). */
-  async function staffOf(cinemaId: string, role: Role = Role.POS_STAFF) {
+  /**
+   * A member of staff working for `cinemaId` (cinema_staff, MC-3). A POS_STAFF has their counter
+   * shift open there (nothing sells without one, UC-M08) unless `shift` is false.
+   */
+  async function staffOf(cinemaId: string, role: Role = Role.POS_STAFF, { shift = true } = {}) {
     const user = await newUser(role);
     await ctx.db.prisma.cinemaStaff.create({ data: { userId: user.id, cinemaId } });
+    if (role === Role.POS_STAFF && shift) {
+      await ctx.db.prisma.posShift.create({
+        data: { cinemaId, staffId: user.id, openedAt: new Date('2026-12-01T00:00:00.000Z') },
+      });
+    }
     return user;
   }
 
@@ -195,7 +203,6 @@ export function cinemaOpsHarness(options: { env?: () => Promise<Record<string, s
     if (hold.status !== 201) throw new Error(`pos hold: ${JSON.stringify(hold.body)}`);
     const bookingId = bodyOf<{ id: string }>(hold).id;
     const checkout = await as(staffId, 'post', `/staff/pos/bookings/${bookingId}/checkout`, {
-      seats: seatIds.map((seatId) => ({ seatId, audience: 'ADULT', verified: false })),
       method: 'CASH',
       cashReceived: 10_000_000,
     });

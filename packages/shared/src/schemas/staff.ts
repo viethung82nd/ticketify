@@ -3,6 +3,7 @@ import { managerDiscountSchema } from './cinema-ops.js';
 import { Audience, PaymentProvider, type Role } from '../enums.js';
 import { Permission, rolesWith } from './admin-users.js';
 import { bookingSchema } from './booking.js';
+import { adminShowtimeSchema } from './showtime.js';
 import { myTicketSchema } from './ticket.js';
 
 /** Counter staff area (`/staff/*`, UC-S01–S06, docs/STAFF_PLAN.md). */
@@ -14,16 +15,21 @@ export const STAFF_AREA_ROLES: readonly Role[] = [
   ),
 ];
 
-/** `GET /staff/scope`: the rooms the member of staff works in (D1: scope by room). */
+/**
+ * `GET /staff/scope`: where the member of staff works. A POS_STAFF works in every room of the
+ * cinema they are assigned to (`cinema_staff`); a TICKET_CHECKER in the rooms picked for them.
+ */
 export const staffScopeSchema = z.object({
   /** `true` for roles without a room scope (ADMIN, the legacy STAFF): every room. */
   allRooms: z.boolean(),
   /** `cinemaId`: the cinema the room belongs to (the counter sells snacks from its stock). */
   rooms: z.array(z.object({ id: z.uuid(), name: z.string(), cinemaId: z.uuid() })),
+  /** The cinemas of those rooms. */
+  cinemas: z.array(z.object({ id: z.uuid(), name: z.string() })),
 });
 export type StaffScope = z.infer<typeof staffScopeSchema>;
 
-// ─── Point of sale (UC-S01, S04) ───
+// ─── Point of sale (UC-S01) ───
 
 export const POS_LIMITS = {
   /** Seats per counter booking (online: BOOKING_LIMITS.seatsMax). */
@@ -33,7 +39,10 @@ export const POS_LIMITS = {
   phoneMax: 20,
 } as const;
 
-/** UC-S04: percent off the seat price for each audience; staff check their papers at the counter. */
+/**
+ * UC-S04 (dropped 12/2026): percent off the seat price by audience. The counter no longer sells
+ * at these prices; kept only so exchanging a ticket sold before keeps its discount (UC-M05).
+ */
 export const AUDIENCE_DISCOUNT_PERCENT: Readonly<Record<Audience, number>> = {
   [Audience.ADULT]: 0,
   [Audience.STUDENT]: 20,
@@ -89,16 +98,8 @@ export const PosPaymentMethod = {
 } as const;
 export type PosPaymentMethod = (typeof PosPaymentMethod)[keyof typeof PosPaymentMethod];
 
-/** `POST /staff/pos/bookings/:id/checkout`: who each seat is for, and how the customer paid. */
+/** `POST /staff/pos/bookings/:id/checkout`: how the customer paid. Every seat at its price. */
 export const posCheckoutRequestSchema = z.object({
-  seats: z.array(
-    z.object({
-      seatId: z.uuid(),
-      audience: z.enum(Audience),
-      /** Required `true` for a discounted audience: staff saw a valid card or ID. */
-      verified: z.boolean(),
-    }),
-  ),
   method: z.enum(PosPaymentMethod),
   /** CASH only: what the customer handed over, at least the total. */
   cashReceived: z.number().int().optional(),
@@ -120,8 +121,6 @@ export type PosCheckoutResult = z.infer<typeof posCheckoutResultSchema>;
 
 /** Machine-readable `code` values of staff API errors. */
 export const StaffErrorCode = {
-  /** 422: a discounted seat without `verified: true`, or seats that are not the booking's. */
-  AUDIENCE_NOT_VERIFIED: 'AUDIENCE_NOT_VERIFIED',
   /** 422: CASH without `cashReceived`, or less than the total (`details.total`). */
   CASH_NOT_ENOUGH: 'CASH_NOT_ENOUGH',
   /** 422: the sale leaves single empty seats (`details.seatLabels`) and no override reason. */
@@ -140,6 +139,46 @@ export const StaffErrorCode = {
   DISCOUNT_TOO_LARGE: 'DISCOUNT_TOO_LARGE',
 } as const;
 export type StaffErrorCode = (typeof StaffErrorCode)[keyof typeof StaffErrorCode];
+
+// ─── Showtimes at the counter (UC-S01) ───
+
+/**
+ * The good seats of a room: the middle half of its rows and the middle half of its columns, by
+ * 0-based grid position (`rowIndex(row)`, `number − 1`). `StaffService.showtimes` counts the free
+ * ones in SQL from `goodSeatBounds`, so both read this one definition.
+ */
+export const GOOD_SEAT_ZONE = { from: 0.25, to: 0.75 } as const;
+
+/** First and last-plus-one grid index of the zone along a side of `size` cells. */
+export const goodSeatBounds = (size: number): { from: number; to: number } => ({
+  from: Math.floor(size * GOOD_SEAT_ZONE.from),
+  to: Math.ceil(size * GOOD_SEAT_ZONE.to),
+});
+
+export const isGoodSeat = (
+  rowIndex: number,
+  colIndex: number,
+  room: { rows: number; cols: number },
+): boolean => {
+  const rows = goodSeatBounds(room.rows);
+  const cols = goodSeatBounds(room.cols);
+  return rowIndex >= rows.from && rowIndex < rows.to && colIndex >= cols.from && colIndex < cols.to;
+};
+
+/** `MANY`: half the good seats or more are free; `FEW`: under a fifth; `SOME` in between. */
+export type GoodSeatTier = 'MANY' | 'SOME' | 'FEW';
+export const goodSeatTier = (left: number, total: number): GoodSeatTier =>
+  total === 0 || left * 5 < total ? 'FEW' : left * 2 >= total ? 'MANY' : 'SOME';
+
+/** `GET /staff/showtimes`: a showtime with what the counter needs to offer it to a customer. */
+export const staffShowtimeSchema = adminShowtimeSchema.extend({
+  /** Seats on sale now (AVAILABLE): not sold, not held, not BLOCKED by a seat incident. */
+  seatsLeft: z.number().int(),
+  /** Good seats (GOOD_SEAT_ZONE) of the showtime, and how many of them are still on sale. */
+  goodSeatCount: z.number().int(),
+  goodSeatsLeft: z.number().int(),
+});
+export type StaffShowtime = z.infer<typeof staffShowtimeSchema>;
 
 // ─── Snacks without a ticket (UC-S02) ───
 
@@ -183,6 +222,10 @@ export type ConcessionOrder = z.infer<typeof concessionOrderSchema>;
 
 /** `GET /staff/lookup?q=`: a booking code, or a customer phone (account or counter). */
 export const STAFF_LOOKUP_LIMIT = 20;
+
+/** A booking found at the desk. The phone is masked by the API (`maskPhone`), never sent whole. */
+export const staffLookupHitSchema = bookingSchema.extend({ customerPhone: z.string().nullable() });
+export type StaffLookupHit = z.infer<typeof staffLookupHitSchema>;
 
 /** `GET /staff/bookings/:id/print`: everything a paper ticket and its receipt show. */
 export const ticketPrintSchema = z.object({

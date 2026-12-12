@@ -102,12 +102,13 @@ function ShiftCard({ cinemaId, shift }: { cinemaId: string; shift: PosShiftView 
       title={`${shift.staff.fullName ?? 'Nhân viên'} · ${STATUS_LABELS[shift.status]}`}
       actions={<span className="text-xs text-muted-foreground">Mở lúc {when(shift.openedAt)}</span>}
     >
-      <dl className="grid gap-2 text-sm sm:grid-cols-5">
+      <dl className="grid gap-2 text-sm sm:grid-cols-6">
         {[
           ['Tiền đầu ca', shift.openingFloat],
           ['Tiền mặt bán', s.cashSales],
           ['Thẻ / QR', s.cardSales],
           ['Hoàn tiền mặt', s.cashRefunds],
+          [`Giảm giá quản lý · ${s.managerDiscountOrders} đơn`, s.managerDiscount],
           ['Tiền mặt phải có', s.cashSystem],
         ].map(([label, value]) => (
           <div key={label}>
@@ -116,6 +117,11 @@ function ShiftCard({ cinemaId, shift }: { cinemaId: string; shift: PosShiftView 
           </div>
         ))}
       </dl>
+      {s.cashSystem < 0 && (
+        <p className="text-xs text-muted-foreground">
+          Tiền mặt phải có âm do hoàn vé: tiền mặt trả khách nhiều hơn tiền thu trong ca.
+        </p>
+      )}
       {shift.status === PosShiftStatus.CLOSED ? (
         <p className="text-sm text-muted-foreground">
           Chốt bởi {shift.closedByName} lúc {shift.closedAt && when(shift.closedAt)}: thực tế{' '}

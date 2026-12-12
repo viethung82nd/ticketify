@@ -2,6 +2,7 @@ import {
   ApprovalErrorCode,
   type BookingCase,
   type PosCheckoutResult,
+  type PosShiftView,
   ReprintErrorCode,
   Role,
   StaffErrorCode,
@@ -144,7 +145,6 @@ describe('UC-M06 reprint and exception approval (real Postgres + Redis)', () => 
     }
     const checkout = (a: Awaited<ReturnType<typeof setup>>, id: string, extra: object) =>
       h.as(a.cashier.id, 'post', `/staff/pos/bookings/${id}/checkout`, {
-        seats: [{ seatId: a.show.seats[4]!.seatId, audience: 'ADULT', verified: false }],
         method: 'CASH',
         cashReceived: 500_000,
         ...extra,
@@ -190,6 +190,65 @@ describe('UC-M06 reprint and exception approval (real Postgres + Redis)', () => 
       });
       expect(audit.after).toMatchObject({ discount: 20_000, approverId: a.manager.id });
       expect(audit.note).toBe('Khiếu nại suất trước');
+    });
+
+    it('up to 100% with a reason and the PIN of this cinema’s manager; the shift shows it', async () => {
+      const a = await setup();
+      const id = await hold(a);
+      const approval = { managerEmail: a.managerEmail, managerPin: PIN, amount: PRICE };
+
+      // The reason is checked by the server: missing or blank is a 400, nothing is sold.
+      for (const reason of [undefined, '   ']) {
+        const refused = await checkout(a, id, { managerDiscount: { ...approval, reason } });
+        expect(refused.status).toBe(400);
+        expect(errorOf(refused).code).toBe('VALIDATION_FAILED');
+      }
+      // Another cinema's manager cannot approve it.
+      const b = await h.cinemaWithManager();
+      const otherEmail = (await prisma().user.findUniqueOrThrow({ where: { id: b.manager.id } }))
+        .email;
+      const stranger = await checkout(a, id, {
+        managerDiscount: { ...approval, managerEmail: otherEmail, reason: 'Khách quen' },
+      });
+      expect(stranger.status).toBe(403);
+      expect((await prisma().booking.findUniqueOrThrow({ where: { id } })).status).toBe('PENDING');
+
+      const free = await checkout(a, id, {
+        managerDiscount: { ...approval, reason: 'Bù suất chiếu lỗi hôm qua' },
+      });
+      expect(free.status).toBe(200);
+      const result = bodyOf<PosCheckoutResult>(free);
+      expect(result.booking).toMatchObject({ status: 'CONFIRMED', discount: PRICE, total: 0 });
+      expect(result.change).toBe(500_000);
+      expect(await prisma().payment.findFirstOrThrow({ where: { bookingId: id } })).toMatchObject({
+        amount: 0,
+        status: 'SUCCESS',
+      });
+      const audit = await prisma().auditLog.findFirstOrThrow({
+        where: { action: 'pos.discount_approved', entityId: id },
+      });
+      expect(audit).toMatchObject({
+        note: 'Bù suất chiếu lỗi hôm qua',
+        before: { total: PRICE },
+        after: { total: 0, discount: PRICE, approverId: a.manager.id },
+      });
+
+      // The shift: the earlier full-price sale and this one, PRICE given away on one order.
+      const [shift] = bodyOf<PosShiftView[]>(await h.as(a.cashier.id, 'get', '/staff/pos-shifts'));
+      expect(shift!.summary).toMatchObject({
+        ticketOrders: 2,
+        ticketRevenue: 2 * PRICE,
+        managerDiscount: PRICE,
+        managerDiscountOrders: 1,
+      });
+      const code = (await prisma().booking.findUniqueOrThrow({ where: { id } })).code;
+      expect(shift!.recent.find((sale) => sale.code === code)).toMatchObject({
+        amount: 0,
+        managerDiscount: PRICE,
+      });
+      expect(shift!.recent.find((sale) => sale.code !== code)).toMatchObject({
+        managerDiscount: 0,
+      });
     });
   });
 });

@@ -45,6 +45,7 @@ describe('CreateRoomDto (and the web schema, which must agree)', () => {
     expect(check(CreateRoomDto, { name: '  Phòng VIP ', rows: 1, cols: 1 }).instance.name).toBe(
       'Phòng VIP',
     );
+    expect(check(RenameRoomDto, { name: ' phòng 2' }).instance.name).toBe('Phòng 2');
     for (const name of ['   ', 'x'.repeat(ROOM_LIMITS.nameMax + 1)]) {
       expect(check(RenameRoomDto, { name }).invalid).toEqual(['name']);
     }

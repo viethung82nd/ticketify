@@ -26,6 +26,7 @@ import {
   type ModerateFeedback,
   type OccupancyItem,
   occupancyItemSchema,
+  type HandOverPosShift,
   type OpenPosShift,
   type PaymentIssue,
   paymentIssueSchema,
@@ -377,6 +378,6 @@ export const reprintTickets = async (
 export const listMyTills = async (): Promise<PosShiftView[]> =>
   list(posShiftSchema)((await apiClient.get<unknown>('/staff/pos-shifts')).data);
 export const openTill = (body: OpenPosShift) => apiClient.post('/staff/pos-shifts', body);
-export const handOverTill = (shiftId: string) =>
-  apiClient.post(`/staff/pos-shifts/${shiftId}/request-close`);
+export const handOverTill = (shiftId: string, body: HandOverPosShift) =>
+  apiClient.post(`/staff/pos-shifts/${shiftId}/request-close`, body);
 export const useMyTills = () => useQuery({ queryKey: ['staff', 'tills'], queryFn: listMyTills });

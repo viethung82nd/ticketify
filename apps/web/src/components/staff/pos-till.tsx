@@ -1,4 +1,9 @@
-import { PosShiftStatus, RefundReason } from '@ticketify/shared';
+import {
+  POS_SHIFT_LIMITS,
+  PosShiftStatus,
+  type PosShiftView,
+  RefundReason,
+} from '@ticketify/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -8,18 +13,236 @@ import { FormAlert } from '@/features/auth/auth-card';
 import { handOverTill, openTill, requestRefund, useMyTills } from '@/features/cinema-ops/ops-api';
 import { PinInput, REFUND_REASON_LABELS, useAction, vnd, when } from '@/features/cinema-ops/ops-ui';
 import { useStaffScope } from '@/features/staff/staff-api';
+import { TableScroll } from '@/components/ui/table-scroll';
+import { cinemaTime } from '@/lib/cinema-time';
 
-/** UC-M08 at the counter: open the till with its float, see the running totals, hand it over. */
+const METHOD_LABELS: Record<string, string> = { CASH: 'Tiền mặt', CARD_POS: 'Thẻ / CK' };
+
+function Figure({
+  label,
+  value,
+  strong,
+  note,
+}: {
+  label: string;
+  value: string;
+  strong?: boolean;
+  /** Why the figure looks unusual (a negative till), shown under it. */
+  note?: string;
+}) {
+  return (
+    <div className="rounded-lg bg-line/4 p-3">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd
+        className={
+          strong
+            ? 'text-xl font-semibold text-cream tabular-nums'
+            : 'text-lg text-cream tabular-nums'
+        }
+      >
+        {value}
+      </dd>
+      {note && <dd className="mt-1 text-xs text-muted-foreground">{note}</dd>}
+    </div>
+  );
+}
+
+/** Counted − expected, as the API stored it: shown as it is, never corrected. */
+function Variance({ value }: { value: number }) {
+  return (
+    <p
+      className={
+        value === 0
+          ? 'rounded-lg bg-line/5 p-3 text-cream'
+          : 'rounded-lg border border-destructive/60 bg-destructive/10 p-3 font-semibold text-cream'
+      }
+    >
+      Chênh lệch: {value === 0 ? 'khớp quỹ' : `${value > 0 ? '+' : '−'}${vnd(Math.abs(value))}`}
+    </p>
+  );
+}
+
+/** End the shift with the counted cash; the API works out what was expected and the variance. */
+function HandOver({ till, onDone }: { till: PosShiftView; onDone: () => Promise<unknown> }) {
+  const [counted, setCounted] = useState('');
+  const [note, setNote] = useState('');
+  const action = useAction();
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const ok = await action.run(() =>
+      handOverTill(till.id, {
+        countedCash: Number(counted),
+        ...(note.trim() ? { note: note.trim() } : {}),
+      }),
+    );
+    if (ok) await onDone();
+  };
+  return (
+    <form
+      onSubmit={(e) => void submit(e)}
+      aria-label="Kết ca"
+      className="space-y-3 border-t border-line/8 pt-4"
+    >
+      <h3 className="font-medium text-cream">Kết ca</h3>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="space-y-1 text-sm">
+          <span className="block text-muted-foreground">Tiền mặt đếm được</span>
+          <Input
+            required
+            inputMode="numeric"
+            value={counted}
+            onChange={(e) => setCounted(e.target.value.replace(/\D/g, ''))}
+            className="h-11 w-44"
+          />
+        </label>
+        <label className="min-w-56 flex-1 space-y-1 text-sm">
+          <span className="block text-muted-foreground">Ghi chú (không bắt buộc)</span>
+          <Input
+            value={note}
+            maxLength={POS_SHIFT_LIMITS.explanationMax}
+            onChange={(e) => setNote(e.target.value)}
+            className="h-11"
+          />
+        </label>
+        <Button type="submit" className="h-11" disabled={action.busy || counted === ''}>
+          Kết ca
+        </Button>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Sau khi kết ca không bán tiếp vào ca này. Muốn bán phải mở ca mới.
+      </p>
+      <FormAlert message={action.error} />
+    </form>
+  );
+}
+
+function TillCard({ till, onChange }: { till: PosShiftView; onChange: () => Promise<unknown> }) {
+  const { summary } = till;
+  const open = till.status === PosShiftStatus.OPEN;
+  return (
+    <section
+      aria-label={`Ca ${till.cinemaName}`}
+      className="space-y-4 rounded-xl border border-line/8 bg-surface p-4"
+    >
+      <header className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-medium text-cream">
+          {till.cinemaName} · vào ca {when(till.openedAt)}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {open ? 'Đang mở' : 'Đã kết ca, chờ quản lý chốt'}
+        </p>
+      </header>
+      <dl className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        <Figure label={`Vé · ${summary.ticketOrders} đơn`} value={vnd(summary.ticketRevenue)} />
+        <Figure
+          label={`Bắp nước · ${summary.concessionOrders} đơn`}
+          value={vnd(summary.concessionRevenue)}
+        />
+        <Figure label="Thu tiền mặt" value={vnd(summary.cashSales)} />
+        <Figure label="Thu thẻ / chuyển khoản" value={vnd(summary.cardSales)} />
+        <Figure label="Tiền lẻ đầu ca" value={vnd(till.openingFloat)} />
+        {summary.cashRefunds > 0 && (
+          <Figure label="Hoàn tiền mặt" value={`−${vnd(summary.cashRefunds)}`} />
+        )}
+        <Figure
+          label={`Giảm giá quản lý · ${summary.managerDiscountOrders} đơn`}
+          value={vnd(summary.managerDiscount)}
+        />
+        <Figure
+          label="Tiền mặt phải bàn giao"
+          value={vnd(summary.cashSystem)}
+          strong
+          note={
+            summary.cashSystem < 0
+              ? 'Âm do hoàn vé: tiền mặt trả khách nhiều hơn tiền thu trong ca.'
+              : undefined
+          }
+        />
+      </dl>
+      {till.handover && (
+        <div className="space-y-2">
+          <dl className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            <Figure label="Tiền mặt đếm được" value={vnd(till.handover.countedCash)} />
+            <Figure label="Tiền mặt kỳ vọng" value={vnd(till.handover.expectedCash)} />
+          </dl>
+          <Variance value={till.handover.variance} />
+          {till.handover.note && (
+            <p className="text-sm text-muted-foreground">Ghi chú: {till.handover.note}</p>
+          )}
+        </div>
+      )}
+      <div className="space-y-2">
+        <h3 className="text-sm text-muted-foreground">Giao dịch gần nhất</h3>
+        {till.recent.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Chưa có giao dịch trong ca.</p>
+        ) : (
+          <TableScroll label="Giao dịch gần nhất">
+            <table className="w-full text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  <th scope="col" className="py-1 pr-3 font-normal">
+                    Mã
+                  </th>
+                  <th scope="col" className="py-1 pr-3 font-normal">
+                    Giờ
+                  </th>
+                  <th scope="col" className="py-1 pr-3 font-normal">
+                    Loại
+                  </th>
+                  <th scope="col" className="py-1 pr-3 text-right font-normal">
+                    Số tiền
+                  </th>
+                  <th scope="col" className="py-1 font-normal">
+                    Hình thức
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {till.recent.map((sale) => (
+                  <tr
+                    key={`${sale.kind}-${sale.code}-${sale.at}`}
+                    className="border-t border-line/8"
+                  >
+                    <td className="py-1.5 pr-3 font-mono text-cream">{sale.code}</td>
+                    <td className="py-1.5 pr-3 tabular-nums">{cinemaTime(sale.at)}</td>
+                    <td className="py-1.5 pr-3">
+                      {sale.kind === 'TICKET' ? `Vé · ${sale.roomName ?? ''}` : 'Bắp nước'}
+                    </td>
+                    <td className="py-1.5 pr-3 text-right text-cream tabular-nums">
+                      {vnd(sale.amount)}
+                      {sale.managerDiscount > 0 && (
+                        <span className="block text-xs text-muted-foreground">
+                          Giảm {vnd(sale.managerDiscount)} (quản lý duyệt)
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-1.5">{METHOD_LABELS[sale.method] ?? sale.method}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
+        )}
+      </div>
+      {open && <HandOver till={till} onDone={onChange} />}
+    </section>
+  );
+}
+
+/**
+ * UC-M08 at the counter: open the shift with the float, follow its totals (all from the API), end
+ * it with the counted cash. Nothing is sold without an open shift.
+ */
 export function PosTill() {
   const { data: scope } = useStaffScope();
-  const { data: tills } = useMyTills();
+  const { data: tills, isPending } = useMyTills();
   const client = useQueryClient();
-  const cinemas = [...new Set(scope?.rooms.map((room) => room.cinemaId))];
+  const cinemas = scope?.cinemas ?? [];
   const [cinemaId, setCinemaId] = useState('');
   const [float, setFloat] = useState('');
   const action = useAction();
   const refresh = () => client.invalidateQueries({ queryKey: ['staff', 'tills'] });
-  const target = cinemaId || cinemas[0] || '';
+  const target = cinemaId || cinemas[0]?.id || '';
 
   const open = async (event: FormEvent) => {
     event.preventDefault();
@@ -29,74 +252,57 @@ export function PosTill() {
     }
   };
 
-  const current = tills?.filter((till) => till.status !== PosShiftStatus.CLOSED) ?? [];
+  const current = tills ?? [];
+  const hasOpen = current.some((till) => till.status === PosShiftStatus.OPEN);
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4">
-      {current.length === 0 && (
-        <form onSubmit={(e) => void open(e)} className="flex flex-wrap items-end gap-2">
-          {cinemas.length > 1 && (
-            <Select
-              aria-label="Rạp"
-              value={target}
-              onChange={(e) => setCinemaId(e.target.value)}
-              className="w-56"
-            >
-              {cinemas.map((id) => (
-                <option key={id} value={id}>
-                  {scope?.rooms.find((room) => room.cinemaId === id)?.name ?? id}
-                </option>
-              ))}
-            </Select>
+    <div className="mx-auto max-w-4xl space-y-4 p-4">
+      {!isPending && !hasOpen && (
+        <form
+          onSubmit={(e) => void open(e)}
+          aria-label="Mở ca"
+          className="space-y-3 rounded-xl border border-line/8 bg-surface p-4"
+        >
+          <h2 className="text-lg font-medium text-cream">Mở ca quầy</h2>
+          {cinemas.length === 0 && (
+            <p className="text-sm text-destructive">
+              Tài khoản chưa được gắn rạp. Liên hệ quản trị viên.
+            </p>
           )}
-          <label className="space-y-1 text-sm">
-            <span className="block text-muted-foreground">Tiền đầu ca</span>
-            <Input
-              inputMode="numeric"
-              value={float}
-              onChange={(e) => setFloat(e.target.value.replace(/\D/g, ''))}
-              className="w-40"
-            />
-          </label>
-          <Button type="submit" disabled={action.busy || !target}>
-            Mở ca
-          </Button>
+          <div className="flex flex-wrap items-end gap-2">
+            {cinemas.length > 1 ? (
+              <Select
+                aria-label="Rạp"
+                value={target}
+                onChange={(e) => setCinemaId(e.target.value)}
+                className="h-11 w-56"
+              >
+                {cinemas.map((cinema) => (
+                  <option key={cinema.id} value={cinema.id}>
+                    {cinema.name}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              cinemas[0] && <p className="h-11 content-center text-cream">{cinemas[0].name}</p>
+            )}
+            <label className="space-y-1 text-sm">
+              <span className="block text-muted-foreground">Tiền lẻ đầu ca</span>
+              <Input
+                inputMode="numeric"
+                value={float}
+                onChange={(e) => setFloat(e.target.value.replace(/\D/g, ''))}
+                className="h-11 w-44"
+              />
+            </label>
+            <Button type="submit" className="h-11" disabled={action.busy || !target}>
+              Mở ca
+            </Button>
+          </div>
+          <FormAlert message={action.error} />
         </form>
       )}
-      <FormAlert message={action.error} />
       {current.map((till) => (
-        <section key={till.id} className="space-y-3 rounded-xl border border-line/8 bg-surface p-4">
-          <p className="font-medium text-cream">
-            Ca mở lúc {when(till.openedAt)} ·{' '}
-            {till.status === PosShiftStatus.OPEN ? 'Đang mở' : 'Đã giao ca, chờ quản lý chốt'}
-          </p>
-          <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-            <div>
-              <dt className="text-muted-foreground">Tiền mặt bán</dt>
-              <dd className="tabular-nums text-cream">{vnd(till.summary.cashSales)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Thẻ / QR</dt>
-              <dd className="tabular-nums text-cream">{vnd(till.summary.cardSales)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Hoàn tiền mặt</dt>
-              <dd className="tabular-nums text-cream">{vnd(till.summary.cashRefunds)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Két phải có</dt>
-              <dd className="tabular-nums text-cream">{vnd(till.summary.cashSystem)}</dd>
-            </div>
-          </dl>
-          {till.status === PosShiftStatus.OPEN && (
-            <Button
-              variant="outline"
-              disabled={action.busy}
-              onClick={() => void action.run(() => handOverTill(till.id)).then(refresh)}
-            >
-              Giao ca (gửi quản lý chốt)
-            </Button>
-          )}
-        </section>
+        <TillCard key={till.id} till={till} onChange={refresh} />
       ))}
     </div>
   );

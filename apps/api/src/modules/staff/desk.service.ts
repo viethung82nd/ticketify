@@ -1,13 +1,15 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
-  type Booking as BookingView,
   BookingStatus,
+  maskPhone,
+  SalesChannel,
   ReprintErrorCode,
   type ReprintRequest,
   STAFF_LOOKUP_LIMIT,
   StaffErrorCode,
   type TicketPrint,
   TicketStatus,
+  type StaffLookupHit,
 } from '@ticketify/shared';
 import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import { apiException } from '../../common/errors/api-error';
@@ -36,8 +38,11 @@ export class DeskService {
     private readonly approvals: ManagerApprovalService,
   ) {}
 
-  /** Newest first, at most STAFF_LOOKUP_LIMIT. A phone matches the account or the counter one. */
-  async lookup(actor: ScopedActor, query: string): Promise<BookingView[]> {
+  /**
+   * Newest first, at most STAFF_LOOKUP_LIMIT, only in the actor's rooms. A phone matches the
+   * account or the counter one; the phone sent back is masked here, never whole.
+   */
+  async lookup(actor: ScopedActor, query: string): Promise<StaffLookupHit[]> {
     const q = query.trim();
     const digits = q.replace(/[\s.-]/g, '');
     const rooms = await roomsInScope(this.prisma, actor);
@@ -50,9 +55,19 @@ export class DeskService {
       },
       orderBy: { createdAt: 'desc' },
       take: STAFF_LOOKUP_LIMIT,
-      select: { id: true },
+      select: { id: true, channel: true, customerPhone: true, user: { select: { phone: true } } },
     });
-    return Promise.all(found.map((booking) => this.views.byId(booking.id)));
+    return Promise.all(
+      found.map(async (booking) => {
+        // A counter booking belongs to the cashier: its customer is only the phone given.
+        const phone =
+          booking.channel === SalesChannel.POS ? booking.customerPhone : booking.user.phone;
+        return {
+          ...(await this.views.byId(booking.id)),
+          customerPhone: phone ? maskPhone(phone) : null,
+        };
+      }),
+    );
   }
 
   /**

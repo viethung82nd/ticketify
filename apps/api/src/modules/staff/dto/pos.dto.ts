@@ -1,12 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Audience, POS_LIMITS, PosPaymentMethod, REPRINT_LIMITS } from '@ticketify/shared';
+import { POS_LIMITS, PosPaymentMethod, REPRINT_LIMITS } from '@ticketify/shared';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsArray,
-  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -56,20 +55,6 @@ export class PosHoldDto {
   customerPhone?: string;
 }
 
-export class PosSeatAudienceDto {
-  @ApiProperty()
-  @IsUUID('all')
-  seatId: string;
-
-  @ApiProperty({ enum: Object.values(Audience) })
-  @IsIn(Object.values(Audience))
-  audience: Audience;
-
-  @ApiProperty({ description: 'Staff checked a valid card or ID (required for a discount)' })
-  @IsBoolean()
-  verified: boolean;
-}
-
 /** Mirrors `managerDiscountSchema` (UC-M06). */
 export class ManagerDiscountDto extends ManagerApprovalDto {
   @ApiProperty({ example: 20000 })
@@ -84,16 +69,8 @@ export class ManagerDiscountDto extends ManagerApprovalDto {
   reason: string;
 }
 
-/** Mirrors `posCheckoutRequestSchema`. */
+/** Mirrors `posCheckoutRequestSchema`. Any other field (the old `seats` audiences) is a 400. */
 export class PosCheckoutDto {
-  @ApiProperty({ type: [PosSeatAudienceDto] })
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(POS_LIMITS.seatsMax)
-  @ValidateNested({ each: true })
-  @Type(() => PosSeatAudienceDto)
-  seats: PosSeatAudienceDto[];
-
   @ApiProperty({ enum: Object.values(PosPaymentMethod) })
   @IsIn(Object.values(PosPaymentMethod))
   method: PosPaymentMethod;
