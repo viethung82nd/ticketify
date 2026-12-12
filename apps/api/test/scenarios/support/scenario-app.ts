@@ -31,7 +31,7 @@ export const SCENARIO_NOW = '2026-11-01T10:00:00.000Z';
  */
 export const SCENARIO_POOL_MAX = 40;
 /** Showtimes are created this far apart in one room (a 100-minute film takes 115 minutes). */
-const SHOWTIME_SPACING_MINUTES = 120;
+const SHOWTIME_SPACING_MINUTES = 130; // 15 ads + 100 film + 15 cleaning
 /** First showtime of a scenario: 08:00 Monday 2026-11-02 in Vietnam (WEEKDAY prices). */
 const FIRST_SHOWTIME = '2026-11-02T08:00:00+07:00';
 const SEAT_PRICE = 90_000;
@@ -136,6 +136,7 @@ export async function bootScenarioApp(
   });
   const movie = await db.prisma.movie.create({
     data: {
+      scheduleOpen: true,
       title: `Scenario ${name}`,
       slug: `scenario-${name}-${randomUUID()}`,
       duration: 100,

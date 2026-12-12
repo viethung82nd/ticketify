@@ -1,5 +1,6 @@
 import { PaymentProvider, Permission, Role, rolesWith, STAFF_AREA_ROLES } from '@ticketify/shared';
 import { createBrowserRouter, Navigate } from 'react-router';
+import { MovedTo } from '@/components/moved-to';
 import { AdminLayout } from '@/components/admin/admin-layout';
 import { AppLayout } from '@/components/layout/app-layout';
 import { StaffHome } from '@/components/staff/staff-home';
@@ -164,8 +165,13 @@ export const router = createBrowserRouter([
           { path: 'manager/cinemas/:cinemaId/rooms', element: <AdminRoomsPage /> },
           { path: 'manager/cinemas/:cinemaId/rooms/new', element: <NewRoomPage /> },
           { path: 'manager/cinemas/:cinemaId/rooms/:id', element: <RoomEditorPage /> },
-          { path: 'manager/cinemas/:cinemaId/showtimes', element: <AdminShowtimesPage /> },
-          { path: 'manager/cinemas/:cinemaId/showtimes/new', element: <NewShowtimePage /> },
+          // The old "Suất chiếu" tab now lives in "Điều phối lịch": old links keep working.
+          { path: 'manager/cinemas/:cinemaId/showtimes', element: <MovedTo path="../schedule" /> },
+          {
+            path: 'manager/cinemas/:cinemaId/showtimes/new',
+            element: <MovedTo path="../../schedule/new" />,
+          },
+          { path: 'manager/cinemas/:cinemaId/schedule/new', element: <NewShowtimePage /> },
           { path: 'manager/cinemas/:cinemaId/bookings', element: <AdminBookingsPage /> },
           { path: 'manager/cinemas/:cinemaId/team', element: <ManagerTeamPage /> },
           { path: 'manager/cinemas/:cinemaId/schedule', element: <ManagerScheduleOpsPage /> },

@@ -220,6 +220,7 @@ describe('Booking cancel — DELETE /bookings/:id (real Postgres + Redis)', () =
     movieId ??= (
       await db.prisma.movie.create({
         data: {
+          scheduleOpen: true,
           title: 'Cancel Movie',
           slug: `cancel-movie-${randomUUID()}`,
           duration: 100,

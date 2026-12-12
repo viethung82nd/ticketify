@@ -1,6 +1,15 @@
 import { type AdminMovie, AgeRating, MovieStatus } from '@ticketify/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CalendarPlus, DownloadCloud, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  CalendarPlus,
+  DownloadCloud,
+  Loader2,
+  Lock,
+  LockOpen,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { AdminShell } from '@/components/admin/admin-shell';
@@ -21,7 +30,7 @@ import { Select } from '@/components/ui/select';
 import { TableScroll } from '@/components/ui/table-scroll';
 import { cn } from '@/lib/utils';
 import { FormAlert } from '@/features/auth/auth-card';
-import { deleteMovie, importTmdbMovies } from '@/features/catalog/catalog-api';
+import { deleteMovie, importTmdbMovies, setMovieSchedule } from '@/features/catalog/catalog-api';
 import { catalogErrorMessage } from '@/features/catalog/catalog-errors';
 import { formatDuration, formatReleaseDate, STATUS_LABELS } from '@/features/catalog/movie-labels';
 import { TmdbImportSummary } from '@/features/catalog/tmdb-import-summary';
@@ -44,6 +53,54 @@ function StatusBadge({ status }: { status: MovieStatus }) {
     >
       {STATUS_LABELS[status]}
     </span>
+  );
+}
+
+/**
+ * Open = managers may create showtimes of the movie; locked = no new showtime anywhere. Locking
+ * never touches showtimes already made or tickets sold. Only the admin switches it.
+ */
+function ScheduleLockCell({ movie }: { movie: AdminMovie }) {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: () => setMovieSchedule(movie.id, !movie.scheduleOpen),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: catalogKeys.all }),
+  });
+  return (
+    <div className="flex items-center gap-2">
+      <span
+        className={cn(
+          'inline-flex h-6 items-center gap-1 rounded-md px-2 text-xs font-medium whitespace-nowrap ring-1',
+          movie.scheduleOpen
+            ? 'bg-emerald-500/12 text-emerald-300 ring-emerald-400/25'
+            : 'bg-line/6 text-muted-foreground ring-line/12',
+        )}
+      >
+        {movie.scheduleOpen ? 'Đã mở' : 'Đang khóa'}
+      </span>
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-7 rounded-lg px-2 text-xs"
+        disabled={mutation.isPending}
+        onClick={() => mutation.mutate()}
+        aria-label={`${movie.scheduleOpen ? 'Khóa' : 'Mở'} xếp lịch phim ${movie.title}`}
+      >
+        {mutation.isPending ? (
+          <Loader2 className="animate-spin" aria-hidden />
+        ) : movie.scheduleOpen ? (
+          <Lock aria-hidden />
+        ) : (
+          <LockOpen aria-hidden />
+        )}
+        {movie.scheduleOpen ? 'Khóa' : 'Mở'}
+      </Button>
+      {mutation.error && (
+        <span role="alert" className="text-xs text-destructive">
+          {catalogErrorMessage(mutation.error)}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -178,6 +235,21 @@ export function AdminMoviesPage() {
           ))}
         </Select>
         <Select
+          aria-label="Lọc theo xếp lịch"
+          className="w-auto"
+          value={query.scheduleOpen ?? ''}
+          onChange={(e) =>
+            update({
+              scheduleOpen: (e.target.value || undefined) as 'true' | 'false' | undefined,
+              page: undefined,
+            })
+          }
+        >
+          <option value="">Xếp lịch: tất cả</option>
+          <option value="true">Đã mở</option>
+          <option value="false">Đang khóa</option>
+        </Select>
+        <Select
           aria-label="Lọc theo độ tuổi"
           className="w-auto"
           value={query.ageRating ?? ''}
@@ -206,7 +278,7 @@ export function AdminMoviesPage() {
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : data.items.length === 0 ? (
-        query.q || query.status || query.ageRating ? (
+        query.q || query.status || query.ageRating || query.scheduleOpen ? (
           <EmptyState title="Không có phim khớp bộ lọc" />
         ) : (
           <EmptyState title="Chưa có phim nào">
@@ -218,7 +290,7 @@ export function AdminMoviesPage() {
       ) : (
         <div className="space-y-6">
           <TableScroll label="Danh sách phim" busy={isFetching}>
-            <table className="w-full min-w-[880px] text-left text-sm">
+            <table className="w-full min-w-[1040px] text-left text-sm">
               <caption className="sr-only">Danh sách phim ({data.total})</caption>
               <thead className="border-b border-line/10 text-xs text-muted-foreground">
                 <tr>
@@ -233,6 +305,9 @@ export function AdminMoviesPage() {
                   </th>
                   <th scope="col" className="px-4 py-3">
                     Trạng thái
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    Xếp lịch
                   </th>
                   <th scope="col" className="px-4 py-3">
                     Độ tuổi
@@ -267,6 +342,9 @@ export function AdminMoviesPage() {
                       <StatusBadge status={movie.status} />
                     </td>
                     <td className="px-4 py-2.5">
+                      <ScheduleLockCell movie={movie} />
+                    </td>
+                    <td className="px-4 py-2.5">
                       <AgeBadge rating={movie.ageRating} />
                     </td>
                     <td className="px-4 py-2.5 text-cream tabular-nums">
@@ -274,7 +352,7 @@ export function AdminMoviesPage() {
                     </td>
                     <td className="px-4 py-2.5">
                       <div className="flex justify-end gap-1">
-                        {movie.status !== MovieStatus.ENDED && (
+                        {movie.status !== MovieStatus.ENDED && movie.scheduleOpen && (
                           <Button
                             asChild
                             variant="ghost"

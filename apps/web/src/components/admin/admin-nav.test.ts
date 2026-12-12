@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ADMIN_NAV, adminSectionOf } from './admin-nav';
+import { ADMIN_NAV, adminSectionOf, managerNav } from './admin-nav';
 
 describe('adminSectionOf', () => {
   it('finds the group and item of a list page and of its sub-pages', () => {
@@ -26,7 +26,9 @@ describe('adminSectionOf', () => {
     const base = '/manager/cinemas/c1';
     expect(adminSectionOf(base)?.item.label).toBe('Tổng quan');
     expect(adminSectionOf(`${base}/rooms/r1`)?.item.to).toBe(`${base}/rooms`);
-    expect(adminSectionOf(`${base}/showtimes/new`)?.item.label).toBe('Suất chiếu');
+    expect(adminSectionOf(`${base}/schedule/new`)?.item.label).toBe('Điều phối lịch');
+    const labels = managerNav('c1').flatMap((g) => g.items.map((i) => i.label));
+    expect(labels).not.toContain('Suất chiếu');
     expect(adminSectionOf('/manager')?.item.label).toBe('Rạp của tôi');
     expect(adminSectionOf('/manager/cinemas/c1/rooms')?.group).toBe('Rạp');
     expect(adminSectionOf(`${base}/booking-ops`)?.group).toBe('Vận hành');

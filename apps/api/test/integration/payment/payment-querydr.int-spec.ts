@@ -209,6 +209,7 @@ describe('querydr in the booking expiry (real Postgres + Redis, VNPay stubbed)',
     movieId ??= (
       await db.prisma.movie.create({
         data: {
+          scheduleOpen: true,
           title: 'Querydr Movie',
           slug: `querydr-movie-${randomUUID()}`,
           duration: 100,

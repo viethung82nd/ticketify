@@ -113,6 +113,7 @@ erDiagram
         text phone "nullable"
         text email "nullable"
         cinema_status status "ACTIVE | INACTIVE (no new bookings)"
+        int closing_minutes "minutes after 00:00 of the cinema day, default 1440, CHECK 600..1800"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -281,6 +282,7 @@ erDiagram
         text trailer_url "nullable, https YouTube or Vimeo"
         int ticket_surcharge "VND per seat, added at showtime creation, CHECK 0..500000"
         movie_status status "COMING_SOON | NOW_SHOWING | ENDED"
+        boolean schedule_open "only ADMIN switches; locked = no new showtime"
         int tmdb_id UK "nullable, TMDB movie id of an imported movie"
         timestamptz created_at
         int review_count "VISIBLE reviews; CHECK movies_rating_check"
@@ -345,6 +347,7 @@ erDiagram
         showtime_status status "SCHEDULED | CANCELLED"
         boolean is_special "no member price, no voucher"
         showtime_audio audio "SUBTITLED | DUBBED | ORIGINAL (UC-M01)"
+        int ads_minutes "nullable (old rows read 15), CHECK 0..60"
         timestamptz created_at
         timestamptz updated_at
     }

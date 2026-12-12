@@ -70,6 +70,10 @@ const MESSAGES: Record<string, string> = {
   [ShowtimeErrorCode.SHOWTIME_HAS_BOOKINGS]:
     'Suất chiếu đã có ghế đang được giữ hoặc đã bán. Hệ thống không hoàn tiền nên không thể hủy suất này.',
   [ShowtimeErrorCode.MOVIE_ENDED]: 'Phim đã kết thúc nên không thể xếp suất chiếu mới.',
+  [ShowtimeErrorCode.MOVIE_LOCKED]:
+    'Phim đang khóa xếp lịch. Quản trị viên cần mở phim trước khi tạo suất chiếu mới.',
+  [ShowtimeErrorCode.BULK_SCHEDULE_CONFLICTS]:
+    'Còn suất bị trùng hoặc không hợp lệ nên chưa tạo suất nào. Sửa các suất được đánh dấu rồi lưu lại.',
   // Combos (admin).
   [ComboErrorCode.COMBO_NOT_FOUND]: 'Không tìm thấy combo. Có thể combo đã bị xóa.',
   [ComboErrorCode.COMBO_NAME_TAKEN]:

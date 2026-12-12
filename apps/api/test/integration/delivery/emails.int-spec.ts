@@ -186,6 +186,7 @@ describe('Ticket emails (real SMTP: Mailpit)', () => {
       }),
       db.prisma.movie.create({
         data: {
+          scheduleOpen: true,
           title: 'Mắt Biếc — Người Đẹp Và Thủy Quái',
           slug: `mat-biec-${randomUUID().slice(0, 8)}`,
           duration: 100,

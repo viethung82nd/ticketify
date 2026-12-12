@@ -212,6 +212,7 @@ describe('Booking expiry — job, sweep, lazy release, reads, rate limit (real P
     movieId ??= (
       await db.prisma.movie.create({
         data: {
+          scheduleOpen: true,
           title: 'Expiry Movie',
           slug: `expiry-movie-${randomUUID()}`,
           duration: 100,

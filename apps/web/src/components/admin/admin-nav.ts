@@ -93,7 +93,6 @@ export function managerNav(cinemaId?: string): Nav {
       items: [
         { to: base, label: 'Tổng quan', icon: LayoutDashboard, end: true },
         { to: `${base}/rooms`, label: 'Phòng chiếu', icon: DoorOpen },
-        { to: `${base}/showtimes`, label: 'Suất chiếu', icon: CalendarClock },
         { to: `${base}/bookings`, label: 'Đơn hàng', icon: Receipt },
         { to: `${base}/team`, label: 'Nhân sự', icon: Users },
       ],

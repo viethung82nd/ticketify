@@ -205,6 +205,7 @@ describe('SePay bank transfer — create, webhook, late transfers (real Postgres
     movieId ??= (
       await db.prisma.movie.create({
         data: {
+          scheduleOpen: true,
           title: 'SePay Movie',
           slug: `sepay-movie-${randomUUID()}`,
           duration: 100,

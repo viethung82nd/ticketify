@@ -154,6 +154,7 @@ describe('Admin bookings and dashboard — GET /admin/bookings, /admin/dashboard
     movieId ??= (
       await db.prisma.movie.create({
         data: {
+          scheduleOpen: true,
           title: 'Report Movie',
           slug: `report-movie-${randomUUID()}`,
           duration: 100,

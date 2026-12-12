@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { AgeRating, CATALOG_LIMITS, MovieStatus, SLUG_PATTERN } from '@ticketify/shared';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -67,4 +68,14 @@ export class ListMoviesQueryDto {
   @IsString()
   @MaxLength(CATALOG_LIMITS.searchMax)
   q?: string;
+
+  @ApiPropertyOptional({
+    description: 'Admin list only: open (true) or locked (false) for scheduling',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  scheduleOpen?: boolean;
 }

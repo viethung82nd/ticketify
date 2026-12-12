@@ -230,6 +230,7 @@ describe('VNPay IPN — GET /payments/vnpay/ipn (real Postgres + Redis)', () => 
       (
         await db.prisma.movie.create({
           data: {
+            scheduleOpen: true,
             title: `IPN Movie ${minutes}`,
             slug: `ipn-movie-${randomUUID()}`,
             duration: minutes,
@@ -638,11 +639,11 @@ describe('VNPay IPN — GET /payments/vnpay/ipn (real Postgres + Redis)', () => 
     });
 
     it('the showtime is over: NEEDS_REVIEW (SHOWTIME_ENDED), no ticket, its seats released', async () => {
-      // A 1-minute movie at 17:05 Vietnam time: with 15 minutes of cleanup it ends at 17:21.
+      // A 1-minute movie at 17:05 Vietnam time: with 15 of ads and 15 of cleanup it ends at 17:36.
       const { showtime, seat } = await scene(1, vn('2026-11-01', '18:00'), 1);
       const paid = await bookAndPay(showtime.id, [seat('A1'), seat('A2')]);
       await moveStart(showtime.id, vn('2026-11-01', '17:05'));
-      clock.set(instant(vn('2026-11-01', '17:30')));
+      clock.set(instant(vn('2026-11-01', '17:40')));
 
       expect((await sendIpn(ipnQuery(paid))).body).toEqual(OK);
       const state = await stateOf(paid);

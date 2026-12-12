@@ -33,12 +33,12 @@ describe('UC-M01 showtime scheduling (real Postgres + Redis)', () => {
     return { ...a, movie, create };
   }
 
-  it('creates a showtime: end = start + film + 15 min cleaning, every seat AVAILABLE at the price', async () => {
+  it('creates a showtime: end = start + 15 min ads + film + 15 min cleaning, every seat AVAILABLE at the price', async () => {
     const { create } = await setup();
     const res = await create(at(DAY, '19:00'), { audio: 'DUBBED' });
     expect(res.status).toBe(201);
     const created = bodyOf<CreatedShowtime>(res);
-    expect(created.endsAt).toBe(iso(DAY, '20:55'));
+    expect(created.endsAt).toBe(iso(DAY, '21:10'));
     expect(created.audio).toBe('DUBBED');
     expect(created.seats).toHaveLength(8);
     expect(created.seats.every((seat) => seat.price === PRICE)).toBe(true);
@@ -50,14 +50,14 @@ describe('UC-M01 showtime scheduling (real Postgres + Redis)', () => {
   it('refuses an overlap that only touches the cleaning time, and suggests the nearest free start', async () => {
     const { create } = await setup();
     expect((await create(at(DAY, '19:00'))).status).toBe(201);
-    const clash = await create(at(DAY, '20:50'));
+    const clash = await create(at(DAY, '21:05'));
     expect(clash.status).toBe(409);
     expect(errorOf(clash).code).toBe(ShowtimeErrorCode.SHOWTIME_OVERLAP);
     const details = errorOf(clash).details as { conflicts: unknown[]; suggestedStartsAt: string };
     expect(details.conflicts).toHaveLength(1);
-    expect(details.suggestedStartsAt).toBe(iso(DAY, '20:55'));
+    expect(details.suggestedStartsAt).toBe(iso(DAY, '21:10'));
     // Back to back with the cleaning time included: allowed.
-    expect((await create(at(DAY, '20:55'))).status).toBe(201);
+    expect((await create(at(DAY, '21:10'))).status).toBe(201);
   });
 
   it('the preview reports the conflict and the suggestion without writing anything', async () => {
@@ -71,7 +71,7 @@ describe('UC-M01 showtime scheduling (real Postgres + Redis)', () => {
     expect(res.status).toBe(200);
     const preview = bodyOf<ShowtimePreview>(res);
     expect(preview.conflicts).toHaveLength(1);
-    expect(preview.suggestedStartsAt).toBe(iso(DAY, '17:05'));
+    expect(preview.suggestedStartsAt).toBe(iso(DAY, '16:50'));
     expect(await h.ctx.db.prisma.showtime.count({ where: { roomId: a.room.id } })).toBe(1);
   });
 
@@ -134,7 +134,7 @@ describe('UC-M01 showtime scheduling (real Postgres + Redis)', () => {
       const moved = bodyOf<AdminShowtime>(res);
       expect(moved).toMatchObject({
         startsAt: iso(DAY, '21:00'),
-        endsAt: iso(DAY, '22:55'),
+        endsAt: iso(DAY, '23:10'),
         audio: 'ORIGINAL',
       });
       const audit = await h.ctx.db.prisma.auditLog.findFirst({
@@ -181,7 +181,7 @@ describe('UC-M01 showtime scheduling (real Postgres + Redis)', () => {
       expect(res.status).toBe(409);
       const details = errorOf(res).details as { suggestedStartsAt: string; conflicts: unknown[] };
       expect(details.conflicts).toHaveLength(1);
-      expect(details.suggestedStartsAt).toBe(iso(DAY, '17:05'));
+      expect(details.suggestedStartsAt).toBe(iso(DAY, '16:50'));
     });
   });
 

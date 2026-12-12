@@ -407,6 +407,9 @@ model Movie {
   /// ROADMAP C.3c: VND added to every seat's price when a showtime is created. CHECK 0..500000.
   ticketSurcharge Int         @default(0) @map("ticket_surcharge")
   status          MovieStatus @default(COMING_SOON)
+  /// Only an open movie gets new showtimes (any path); only ADMIN switches it. Locking never touches
+  /// existing showtimes or tickets. Migration: open iff it already had a showtime.
+  scheduleOpen    Boolean     @default(false) @map("schedule_open")
   /// TMDB movie id when the movie was imported from TMDB; the import upserts by it.
   tmdbId          Int?        @unique @map("tmdb_id")
   createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -447,19 +450,21 @@ model MovieGenre {
 /// A cinema location (docs/MULTI_CINEMA.md). Movies, prices, combos and vouchers are shared by
 /// every cinema; rooms (and through them showtimes and bookings) belong to exactly one.
 model Cinema {
-  id        String       @id @default(uuid(7)) @db.Uuid
+  id             String       @id @default(uuid(7)) @db.Uuid
   /// Short code, upper-case A–Z, 0–9 and '-', 2–20 characters (CHECK cinemas_code_check).
-  code      String       @unique
-  name      String
-  address   String
+  code           String       @unique
+  name           String
+  address        String
   /// ROADMAP C.4: the movie page groups cinemas by city.
-  city      String       @default("TP. Hồ Chí Minh")
-  phone     String?
-  email     String?
+  city           String       @default("TP. Hồ Chí Minh")
+  phone          String?
+  email          String?
   /// INACTIVE: hidden from customers and no new holds; bookings already made are unaffected.
-  status    CinemaStatus @default(INACTIVE)
-  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  status         CinemaStatus @default(INACTIVE)
+  /// Minutes after 00:00 of the cinema day (1440 = midnight, 1500 = 01:00). CHECK 600..1800.
+  closingMinutes Int          @default(1440) @map("closing_minutes")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   rooms                 Room[]
   managers              CinemaManager[]
@@ -598,19 +603,22 @@ model Seat {
 /// No two non-cancelled showtimes may overlap in the same room:
 /// exclusion constraint `showtimes_no_overlap` (raw SQL migration).
 model Showtime {
-  id        String         @id @default(uuid(7)) @db.Uuid
-  movieId   String         @map("movie_id") @db.Uuid
-  roomId    String         @map("room_id") @db.Uuid
-  startsAt  DateTime       @map("starts_at") @db.Timestamptz(3)
+  id         String         @id @default(uuid(7)) @db.Uuid
+  movieId    String         @map("movie_id") @db.Uuid
+  roomId     String         @map("room_id") @db.Uuid
+  startsAt   DateTime       @map("starts_at") @db.Timestamptz(3)
   /// startsAt + movie duration + cleaning time. CHECK endsAt > startsAt (raw SQL).
-  endsAt    DateTime       @map("ends_at") @db.Timestamptz(3)
-  status    ShowtimeStatus @default(SCHEDULED)
+  endsAt     DateTime       @map("ends_at") @db.Timestamptz(3)
+  status     ShowtimeStatus @default(SCHEDULED)
   /// ROADMAP C.3d: no member price, no voucher. Set at creation only.
-  isSpecial Boolean        @default(false) @map("is_special")
+  isSpecial  Boolean        @default(false) @map("is_special")
   /// MC-19: subtitles or dubbing.
-  audio     ShowtimeAudio  @default(SUBTITLED)
-  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  audio      ShowtimeAudio  @default(SUBTITLED)
+  /// Ads/trailers before the film: startsAt (on the ticket) is the ads start, the film starts
+  /// adsMinutes later. NULL = created before it was stored: read as 15, ends_at kept as stored.
+  adsMinutes Int?           @map("ads_minutes")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   movie         Movie          @relation(fields: [movieId], references: [id])
   room          Room           @relation(fields: [roomId], references: [id])

@@ -5,7 +5,6 @@ import {
   DayType,
   formatVnd,
   isIsoDate,
-  MovieStatus,
   RoomErrorCode,
   type SeatType,
   type ShowtimeConflict,
@@ -25,7 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { FormAlert } from '@/features/auth/auth-card';
 import { catalogErrorMessage, errorCodeOf, errorFieldsOf } from '@/features/catalog/catalog-errors';
-import { useAllCurrentMovies } from '@/features/catalog/use-catalog';
+import { useSchedulableMovies } from '@/features/catalog/use-catalog';
 import { useWorkspace } from '@/features/cinemas/workspace';
 import { useRooms } from '@/features/rooms/use-rooms';
 import {
@@ -217,9 +216,11 @@ export function NewShowtimePage() {
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
   const initialDate = params.get('date') ?? '';
-  // Every page: the select must offer all schedulable movies, not just the first 50.
-  const movies = useAllCurrentMovies();
+  // Open and not ENDED only: a locked movie is refused by the API anyway.
+  const movies = useSchedulableMovies();
   const { api, pages, cinemaId } = useWorkspace();
+  // A manager schedules from "Điều phối lịch"; the admin keeps the plain showtime list.
+  const listPage = cinemaId ? `${pages}/schedule` : `${pages}/showtimes`;
   const rooms = useRooms(api);
   const [formError, setFormError] = useState<string | null>(null);
   // The overlap error belongs to the values it was returned for; editing any field hides it.
@@ -272,7 +273,8 @@ export function NewShowtimePage() {
         isSpecial: values.isSpecial,
       });
       await queryClient.invalidateQueries({ queryKey: showtimeKeys.all });
-      await navigate(`${pages}/showtimes?date=${values.date}`);
+      await queryClient.invalidateQueries({ queryKey: ['ops'] });
+      await navigate(`${listPage}?date=${values.date}`);
     } catch (error) {
       const code = errorCodeOf(error);
       if (code === ShowtimeErrorCode.SHOWTIME_OVERLAP) {
@@ -296,14 +298,11 @@ export function NewShowtimePage() {
     }
   };
 
-  // GET /movies already hides ENDED; filtered again in case a status changed meanwhile.
-  const schedulable = movies.data?.filter((movie) => movie.status !== MovieStatus.ENDED);
-
   // `?movieId=` from the movie list: the select has its options only once the list is loaded,
   // so a default given to useForm earlier would not show.
   const presetMovieId = params.get('movieId');
   useEffect(() => {
-    const ok = movies.data?.some((m) => m.id === presetMovieId && m.status !== MovieStatus.ENDED);
+    const ok = movies.data?.some((m) => m.id === presetMovieId);
     if (presetMovieId && ok) setValue('movieId', presetMovieId);
   }, [presetMovieId, movies.data, setValue]);
 
@@ -323,11 +322,11 @@ export function NewShowtimePage() {
           <FormField
             label="Phim"
             error={errors.movieId}
-            hint="Phim đã kết thúc không xếp được suất mới."
+            hint="Chỉ có phim quản trị viên đã mở xếp lịch và chưa kết thúc."
           >
             <Select {...register('movieId')} disabled={movies.isPending}>
               <option value="">{movies.isPending ? 'Đang tải…' : 'Chọn phim…'}</option>
-              {schedulable?.map((movie) => (
+              {movies.data?.map((movie) => (
                 <option key={movie.id} value={movie.id}>
                   {movie.title} ({movie.duration} phút)
                 </option>
@@ -400,9 +399,7 @@ export function NewShowtimePage() {
               Tạo suất chiếu
             </Button>
             <Button asChild variant="outline" className="h-11 rounded-xl px-5">
-              <Link to={`${pages}/showtimes?date=${isIsoDate(date) ? date : cinemaToday()}`}>
-                Hủy
-              </Link>
+              <Link to={`${listPage}?date=${isIsoDate(date) ? date : cinemaToday()}`}>Hủy</Link>
             </Button>
           </div>
 

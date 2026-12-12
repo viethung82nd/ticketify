@@ -277,8 +277,8 @@ describe('Showtimes, schedule and seat map (real Postgres + Redis)', () => {
         movie: { id: film.id, duration: DURATION },
         room: { id: room.id, name: room.name },
         startsAt: iso(startsAt),
-        // 19:30 + 100 min film + 15 min cleaning = 21:25 in Vietnam.
-        endsAt: iso(vn('2026-11-02', '21:25')),
+        // 19:30 + 15 min ads + 100 min film + 15 min cleaning = 21:40 in Vietnam.
+        endsAt: iso(vn('2026-11-02', '21:40')),
         seatCount: 11,
         soldCount: 0,
         heldCount: 0,
@@ -360,14 +360,14 @@ describe('Showtimes, schedule and seat map (real Postgres + Redis)', () => {
       expect(created.seats.map((seat) => seat.price)).toEqual([90_000, 90_000]);
     });
 
-    it('crossing midnight: 23:30 Sunday (Vietnam) → 01:25 Monday is priced WEEKEND', async () => {
+    it('crossing midnight: 23:30 Sunday (Vietnam) → 01:40 Monday is priced WEEKEND', async () => {
       const room = await createRoom(1, 2);
       const startsAt = vn('2026-11-08', '23:30'); // 16:30Z, still Sunday in Vietnam
 
       const created = await createShowtime((await movie()).id, room.id, startsAt);
 
       expect(created.startsAt).toBe('2026-11-08T16:30:00.000Z');
-      expect(created.endsAt).toBe(iso(vn('2026-11-09', '01:25')));
+      expect(created.endsAt).toBe(iso(vn('2026-11-09', '01:40')));
       expect(created.dayType).toBe(DayType.WEEKEND);
       expect((await seatRows(created.id)).map((row) => row.price)).toEqual([90_000, 90_000]);
     });
@@ -477,12 +477,12 @@ describe('Showtimes, schedule and seat map (real Postgres + Redis)', () => {
       const room = await createRoom(1, 2);
       const film = await movie();
       const first = await createShowtime(film.id, room.id, vn('2026-11-02', '19:00'));
-      expect(first.endsAt).toBe(iso(vn('2026-11-02', '20:55')));
+      expect(first.endsAt).toBe(iso(vn('2026-11-02', '21:10')));
 
       // Starts at first.endsAt…
-      const next = await createShowtime(film.id, room.id, vn('2026-11-02', '20:55'));
-      // …and one that ends exactly at first.startsAt (17:05 + 115 min = 19:00).
-      const before = await createShowtime(film.id, room.id, vn('2026-11-02', '17:05'));
+      const next = await createShowtime(film.id, room.id, vn('2026-11-02', '21:10'));
+      // …and one that ends exactly at first.startsAt (16:50 + 130 min = 19:00).
+      const before = await createShowtime(film.id, room.id, vn('2026-11-02', '16:50'));
 
       expect(next.startsAt).toBe(first.endsAt);
       expect(before.endsAt).toBe(first.startsAt);
@@ -519,7 +519,7 @@ describe('Showtimes, schedule and seat map (real Postgres + Redis)', () => {
       expect(clash.status).toBe(200);
       expect(bodyOf<ShowtimePreview>(clash)).toEqual({
         startsAt: iso(vn('2026-11-07', '20:00')),
-        endsAt: iso(vn('2026-11-07', '21:55')),
+        endsAt: iso(vn('2026-11-07', '22:10')),
         cleanupMinutes: CLEANUP_MINUTES,
         dayType: DayType.WEEKEND,
         conflicts: [
@@ -704,7 +704,7 @@ describe('Showtimes, schedule and seat map (real Postgres + Redis)', () => {
       const film = await movie();
       // 23:30 on the 2nd in Vietnam is 16:30Z on the 2nd; 00:30 on the 3rd is 17:30Z on the 2nd.
       const lateOn2nd = await createShowtime(film.id, room.id, vn('2026-11-02', '23:30'));
-      const earlyOn3rd = await createShowtime(film.id, room.id, vn('2026-11-03', '01:30'));
+      const earlyOn3rd = await createShowtime(film.id, room.id, vn('2026-11-03', '01:45'));
       // 06:00 on the 2nd in Vietnam is 23:00Z on the 1st.
       const morningOn2nd = await createShowtime(film.id, room.id, vn('2026-11-02', '06:00'));
 

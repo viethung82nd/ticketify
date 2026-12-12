@@ -182,6 +182,7 @@ describe('Admin review queue — /admin/bookings (real Postgres + Redis)', () =>
     movieId ??= (
       await db.prisma.movie.create({
         data: {
+          scheduleOpen: true,
           title: 'Review Movie',
           slug: `review-movie-${randomUUID()}`,
           duration: 100,

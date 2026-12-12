@@ -162,6 +162,7 @@ describe('Payment creation — POST /payments/vnpay (real Postgres + Redis)', ()
     movieId ??= (
       await db.prisma.movie.create({
         data: {
+          scheduleOpen: true,
           title: 'Pay Movie',
           slug: `pay-movie-${randomUUID()}`,
           duration: 100,

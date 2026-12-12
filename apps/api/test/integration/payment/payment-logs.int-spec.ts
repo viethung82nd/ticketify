@@ -144,6 +144,7 @@ describe('Payment logs never carry signatures or secrets (real Postgres + Redis)
     const room = bodyOf<AdminRoom>(roomRes);
     const movie = await db.prisma.movie.create({
       data: {
+        scheduleOpen: true,
         title: `Logs Movie ${n}`,
         slug: `logs-movie-${randomUUID()}`,
         duration: 100,

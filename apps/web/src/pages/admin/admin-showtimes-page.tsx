@@ -52,7 +52,7 @@ function EndTime({ showtime }: { showtime: AdminShowtime }) {
   );
 }
 
-function CancelDialog({
+export function CancelDialog({
   showtime,
   onClose,
 }: {

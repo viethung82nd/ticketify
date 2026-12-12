@@ -24,6 +24,7 @@ const cinema = (n: number, name: string): AdminCinema => ({
   status: 'ACTIVE',
   manager: null,
   roomCount: 0,
+  closingMinutes: 1440,
   createdAt: '2026-12-01T00:00:00.000Z',
   updatedAt: '2026-12-01T00:00:00.000Z',
 });

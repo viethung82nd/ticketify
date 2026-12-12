@@ -7,6 +7,7 @@ import {
   listAdminGenres,
   listAdminMovies,
   listAllCurrentMovies,
+  listSchedulableMovies,
   listGenres,
   listMovies,
 } from './catalog-api';
@@ -21,6 +22,7 @@ export const catalogKeys = {
   adminMovie: (id: string) => ['catalog', 'admin-movie', id] as const,
   adminGenres: ['catalog', 'admin-genres'] as const,
   currentMovies: ['catalog', 'current-movies'] as const,
+  schedulableMovies: ['catalog', 'schedulable-movies'] as const,
 };
 
 /** Retry once on network/5xx errors; a 4xx (e.g. 404) will not change on retry. */
@@ -64,6 +66,10 @@ export const useAdminMovie = (id: string) =>
 export const useAdminGenres = () =>
   useQuery({ queryKey: catalogKeys.adminGenres, queryFn: listAdminGenres });
 
-/** Every COMING_SOON / NOW_SHOWING movie (all pages), e.g. for the showtime form. */
+/** Movies a showtime may be created for now: opened by the admin, not ENDED. */
+export const useSchedulableMovies = () =>
+  useQuery({ queryKey: catalogKeys.schedulableMovies, queryFn: listSchedulableMovies });
+
+/** Every COMING_SOON / NOW_SHOWING movie (all pages). */
 export const useAllCurrentMovies = () =>
   useQuery({ queryKey: catalogKeys.currentMovies, queryFn: listAllCurrentMovies });

@@ -108,6 +108,7 @@ describe('Payment return — GET /payments/vnpay/return (real Postgres + Redis)'
     );
     const movie = await db.prisma.movie.create({
       data: {
+        scheduleOpen: true,
         title: 'Return Movie',
         slug: `return-movie-${randomUUID()}`,
         duration: 100,
