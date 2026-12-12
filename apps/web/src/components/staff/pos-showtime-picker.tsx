@@ -1,5 +1,6 @@
 import type { AdminShowtime } from '@ticketify/shared';
 import { useState } from 'react';
+import { useDutyRoom } from '@/features/staff/duty-room';
 import { useStaffShowtimes } from '@/features/staff/staff-api';
 import { cinemaTime, dayChipLabel, nextDays } from '@/lib/cinema-time';
 import { cn } from '@/lib/utils';
@@ -34,10 +35,15 @@ export function PosShowtimePicker({
   allowStarted = false,
 }: Props) {
   const { data, isPending, isError } = useStaffShowtimes(date);
+  const dutyRoomId = useDutyRoom((state) => state.roomId);
+  // A room picked in the topbar narrows the list, unless it is no longer among the staff's rooms.
+  const shown = data?.some((showtime) => showtime.room.id === dutyRoomId)
+    ? data.filter((showtime) => showtime.room.id === dutyRoomId)
+    : data;
   // When the list was opened: a start that passes meanwhile is refused by the hold anyway.
   const [now] = useState(Date.now);
   const byMovie = new Map<string, AdminShowtime[]>();
-  for (const showtime of data ?? []) {
+  for (const showtime of shown ?? []) {
     byMovie.set(showtime.movie.title, [...(byMovie.get(showtime.movie.title) ?? []), showtime]);
   }
 
@@ -74,7 +80,7 @@ export function PosShowtimePicker({
         />
       )}
       {isError && <p className="text-sm text-destructive">Không tải được suất chiếu.</p>}
-      {data?.length === 0 && (
+      {shown?.length === 0 && (
         <p className="text-sm text-muted-foreground">
           Không có suất chiếu nào trong các phòng bạn trực.
         </p>
