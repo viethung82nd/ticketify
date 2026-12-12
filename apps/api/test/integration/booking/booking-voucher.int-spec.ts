@@ -186,6 +186,7 @@ describe('Voucher on a booking — POST /bookings voucherCode (real Postgres + R
     movieId ??= (
       await db.prisma.movie.create({
         data: {
+          scheduleOpen: true,
           title: 'Voucher Movie',
           slug: `voucher-movie-${randomUUID()}`,
           duration: 100,

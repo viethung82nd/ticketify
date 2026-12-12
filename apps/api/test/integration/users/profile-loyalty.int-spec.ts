@@ -93,6 +93,7 @@ describe('Profile, password, email OTP and loyalty points (real Postgres + Redis
     movieId = (
       await db.prisma.movie.create({
         data: {
+          scheduleOpen: true,
           title: 'Loyalty Movie',
           slug: `loyalty-movie-${randomUUID()}`,
           duration: 100,

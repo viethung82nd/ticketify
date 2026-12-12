@@ -87,6 +87,7 @@ describe('GET /movies/trending (real Postgres + Redis)', () => {
   const movie = (title: string, options: { status?: MovieStatus; releaseDate?: string } = {}) =>
     db.prisma.movie.create({
       data: {
+        scheduleOpen: true,
         title,
         slug: `${title.toLowerCase().replace(/\s+/g, '-')}-${randomUUID().slice(0, 6)}`,
         duration: 100,

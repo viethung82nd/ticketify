@@ -166,10 +166,16 @@ export function cinemaOpsHarness(options: { env?: () => Promise<Record<string, s
   }
 
   async function movie(
-    overrides: { duration?: number; releaseDate?: string; endDate?: string } = {},
+    overrides: {
+      duration?: number;
+      releaseDate?: string;
+      endDate?: string;
+      scheduleOpen?: boolean;
+    } = {},
   ) {
     return ctx.db.prisma.movie.create({
       data: {
+        scheduleOpen: overrides.scheduleOpen ?? true,
         title: `Phim ${unique()}`,
         slug: `phim-${unique()}`,
         duration: overrides.duration ?? 100,

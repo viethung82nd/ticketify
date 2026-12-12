@@ -204,6 +204,7 @@ describe('Voucher contention — the last use, per-user limits, give-back, tampe
     movieId ??= (
       await db.prisma.movie.create({
         data: {
+          scheduleOpen: true,
           title: 'Voucher Race Movie',
           slug: `voucher-race-movie-${randomUUID()}`,
           duration: 100,

@@ -196,6 +196,7 @@ describe('Seat hold — POST /bookings (real Postgres + Redis)', () => {
     movieId ??= (
       await db.prisma.movie.create({
         data: {
+          scheduleOpen: true,
           title: 'Hold Movie',
           slug: `hold-movie-${randomUUID()}`,
           duration: 100,
@@ -1025,10 +1026,10 @@ describe('Seat hold — POST /bookings (real Postgres + Redis)', () => {
     it('cancel racing a hold, 20 rounds: no deadlock, no 5xx, never a hold on a cancelled showtime', async () => {
       const next = random(20_261_107);
       const { room: r, seat } = await room();
-      // 20 upcoming showtimes in the same room, 2 h apart (115 min each), created up front.
+      // 20 upcoming showtimes in the same room, back to back (15 ads + 100 film + 15 cleaning).
       const showtimes: CreatedShowtime[] = [];
       for (let i = 0; i < 20; i++) {
-        const startsAt = plusMinutes(vn('2026-11-02', '08:00'), 120 * i);
+        const startsAt = plusMinutes(vn('2026-11-02', '08:00'), 130 * i);
         const res = await admin('post', '/admin/showtimes', {
           movieId: await film(),
           roomId: r.id,

@@ -118,6 +118,7 @@ describe('Combo stock — products, holds racing for the last units, give-back (
     movieId = (
       await db.prisma.movie.create({
         data: {
+          scheduleOpen: true,
           title: 'Combo Stock Movie',
           slug: `combo-stock-movie-${randomUUID()}`,
           duration: 100,

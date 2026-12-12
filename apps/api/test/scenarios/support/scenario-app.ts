@@ -136,6 +136,7 @@ export async function bootScenarioApp(
   });
   const movie = await db.prisma.movie.create({
     data: {
+      scheduleOpen: true,
       title: `Scenario ${name}`,
       slug: `scenario-${name}-${randomUUID()}`,
       duration: 100,

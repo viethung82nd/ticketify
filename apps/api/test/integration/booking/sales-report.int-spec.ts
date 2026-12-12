@@ -201,6 +201,7 @@ describe('Sales report and exports (real Postgres + Redis)', () => {
     const movie = (title: string) =>
       db.prisma.movie.create({
         data: {
+          scheduleOpen: true,
           title,
           slug: `m-${randomUUID()}`,
           duration: 100,

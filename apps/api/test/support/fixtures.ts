@@ -24,6 +24,7 @@ export function createFixtures(prisma: PrismaClient) {
           duration: 100,
           ageRating: 'P',
           releaseDate: new Date('2026-10-01'),
+          scheduleOpen: true,
         },
       }),
 

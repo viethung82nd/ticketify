@@ -211,6 +211,7 @@ describe('MoMo payments — create, IPN, return, expiry query (real Postgres + R
     movieId ??= (
       await db.prisma.movie.create({
         data: {
+          scheduleOpen: true,
           title: 'MoMo Movie',
           slug: `momo-movie-${randomUUID()}`,
           duration: 100,

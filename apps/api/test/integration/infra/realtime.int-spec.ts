@@ -292,6 +292,7 @@ describe('Realtime — gateway, rooms, seat events, multi-instance (real Postgre
     movieId ??= (
       await db.prisma.movie.create({
         data: {
+          scheduleOpen: true,
           title: 'Realtime Movie',
           slug: `realtime-movie-${randomUUID()}`,
           duration: 100,

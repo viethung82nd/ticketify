@@ -173,6 +173,7 @@ describe('TMDB import (real Postgres, fake TMDB and object storage)', () => {
   it('a slug taken by another movie gets the TMDB id appended', async () => {
     await db.prisma.movie.create({
       data: {
+        scheduleOpen: true,
         title: 'Phim Thật 101',
         slug: 'phim-that-101',
         duration: 90,
