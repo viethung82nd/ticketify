@@ -7,12 +7,18 @@ import {
   ApiTags,
   ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
-import { type CheckInResponse, Permission, rolesWith } from '@ticketify/shared';
+import {
+  type CheckInResponse,
+  type CheckInUndoResponse,
+  Permission,
+  rolesWith,
+  TICKET_LIMITS,
+} from '@ticketify/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { validationFailed } from '../../common/errors/api-error';
 import { CheckInService } from './check-in.service';
-import { CheckInDto } from './dto/check-in.dto';
+import { CheckInDto, CheckInUndoDto } from './dto/check-in.dto';
 
 /**
  * Check-in at the door (ROADMAP 4.7). Staff only; an admin is staff enough to cover for them.
@@ -35,7 +41,9 @@ export class CheckInController {
     description:
       'result: OK (was ISSUED, now CHECKED_IN) | ALREADY_USED (with checkedInAt) | ' +
       'WRONG_SHOWTIME (a real ticket, another showtime) | VOID | ' +
-      'SHOWTIME_ENDED (still ISSUED, showtime over) | NOT_FOUND. ' +
+      'SHOWTIME_ENDED (still ISSUED, showtime over) | ' +
+      'TOO_EARLY (still ISSUED, doors not open yet) | NOT_FOUND | ' +
+      'UNPAID (a typed booking code still waiting for payment). ' +
       '`ticket` is absent only for NOT_FOUND',
   })
   @ApiBadRequestResponse({
@@ -60,5 +68,19 @@ export class CheckInController {
       staffId: staff.id,
       staffRole: staff.role,
     });
+  }
+
+  @Post('check-in/undo')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    description:
+      'codes: the tickets put back to ISSUED. Only check-ins by this staff member within ' +
+      `${TICKET_LIMITS.undoWindowSeconds} s; any other code is left as it is`,
+  })
+  async undo(
+    @CurrentUser() staff: AuthUser,
+    @Body() dto: CheckInUndoDto,
+  ): Promise<CheckInUndoResponse> {
+    return { codes: await this.checkIn.undo(staff.id, dto.codes) };
   }
 }

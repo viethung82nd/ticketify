@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SeatType } from '../enums.js';
 
 /** Tickets: the PDF of a booking (ROADMAP 4.5) and, from 4.7, check-in. */
 
@@ -7,6 +8,12 @@ export const TICKET_LIMITS = {
   pdfUrlTtlSeconds: 5 * 60,
   /** Characters of a `tickets.code` (`TicketCodes`). */
   codeLength: 12,
+  /** A check-in can be taken back by the staff member who made it for this long (door UI: 10 s). */
+  undoWindowSeconds: 30,
+  /** Tickets per undo request: one booking at most. */
+  undoCodesMax: 10,
+  /** Doors open this long before the start: an earlier scan is TOO_EARLY. shortcut: fixed per app, make it per cinema if asked. */
+  doorsOpenMinutes: 25,
 } as const;
 
 /** Where a booking's PDF lives in object storage. One fixed key, overwritten in place. */
@@ -40,8 +47,12 @@ export const CheckInResult = {
   VOID: 'VOID',
   /** Still ISSUED, but its showtime has ended (`endsAt <= now`): the ticket can no longer be used. */
   SHOWTIME_ENDED: 'SHOWTIME_ENDED',
+  /** Still ISSUED, but its doors are not open yet (before `startsAt - doorsOpenMinutes`). */
+  TOO_EARLY: 'TOO_EARLY',
   /** No ticket has this code, or the QR token's signature does not check out. */
   NOT_FOUND: 'NOT_FOUND',
+  /** A booking code typed by hand whose booking is still waiting for payment: no ticket yet. */
+  UNPAID: 'UNPAID',
 } as const;
 export type CheckInResult = (typeof CheckInResult)[keyof typeof CheckInResult];
 
@@ -65,6 +76,7 @@ export type CheckInRequest = z.infer<typeof checkInRequestSchema>;
 export const checkedTicketSchema = z.object({
   code: z.string(),
   seatLabel: z.string(),
+  seatType: z.enum(SeatType),
   status: z.string(),
   movieTitle: z.string(),
   roomName: z.string(),
@@ -152,3 +164,57 @@ export const checkInProgressSchema = z.object({
   checkedIn: z.number().int(),
 });
 export type CheckInProgress = z.infer<typeof checkInProgressSchema>;
+
+/** `POST /tickets/check-in/undo`: take back check-ins this staff member made a moment ago. */
+export const checkInUndoRequestSchema = z.object({
+  codes: z.array(z.string().min(1)).min(1).max(TICKET_LIMITS.undoCodesMax),
+});
+export type CheckInUndoRequest = z.infer<typeof checkInUndoRequestSchema>;
+
+/** The codes that went back to ISSUED; a code outside the window or not yours is left out. */
+export const checkInUndoResponseSchema = z.object({ codes: z.array(z.string()) });
+export type CheckInUndoResponse = z.infer<typeof checkInUndoResponseSchema>;
+
+/**
+ * One ticket of a showtime as the door counts it (`GET /staff/showtimes/:id/tickets`): no customer
+ * data, since every ticket of the room comes down at once.
+ */
+export const showtimeTicketSchema = z.object({
+  code: z.string(),
+  seatLabel: z.string(),
+  seatType: z.enum(SeatType),
+  /** ISSUED or CHECKED_IN: voided tickets are not listed. */
+  status: z.string(),
+  checkedInAt: z.string().nullable(),
+  bookingCode: z.string(),
+});
+export type ShowtimeTicket = z.infer<typeof showtimeTicketSchema>;
+
+/** Results of one search at the door, at most. */
+export const DOOR_SEARCH_LIMIT = 8;
+
+/**
+ * `GET /staff/showtimes/:id/tickets/search?q=`: a customer without their QR, found by seat,
+ * booking code or at least three digits of the phone. Name and phone come back masked
+ * ("Nguyễn M. An", "09•••••567"): enough to check with the customer, not to copy.
+ */
+export const doorTicketHitSchema = showtimeTicketSchema.extend({
+  /** Null for a counter sale: the booking belongs to the cashier. */
+  customerName: z.string().nullable(),
+  /** The phone given at the counter, else the account's phone. */
+  customerPhone: z.string().nullable(),
+});
+export type DoorTicketHit = z.infer<typeof doorTicketHitSchema>;
+
+/** "0901234567" → "09•••••567". */
+export const maskPhone = (phone: string): string =>
+  phone.length <= 5
+    ? phone
+    : `${phone.slice(0, 2)}${'•'.repeat(phone.length - 5)}${phone.slice(-3)}`;
+
+/** "Nguyễn Minh An" → "Nguyễn M. An": family and given name, middle names as initials. */
+export function maskName(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length <= 2) return parts.join(' ');
+  return [parts[0], ...parts.slice(1, -1).map((part) => `${part[0]}.`), parts.at(-1)].join(' ');
+}

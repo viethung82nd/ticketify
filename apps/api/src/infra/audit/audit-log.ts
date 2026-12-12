@@ -21,6 +21,8 @@ export const AuditAction = {
   USER_UNLOCKED: 'user.unlocked',
   /** UC-S03: staff printed the paper tickets of a booking (each print, first one included). */
   TICKETS_PRINTED: 'tickets.printed',
+  /** UC-S05: staff took back their own check-ins a moment after scanning (wrong ticket, wrong seat). */
+  CHECK_IN_UNDONE: 'tickets.check_in_undone',
   /** UC-S01: staff sold seats leaving a single empty seat between them, with a reason. */
   ORPHAN_SEAT_OVERRIDE: 'booking.orphan_seat_override',
   /** UC-S06: staff took a broken seat out of sale, or put it back. */
