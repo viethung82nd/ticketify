@@ -1,7 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
-  Audience,
-  audienceDiscount,
   BookingStatus,
   orphanSeats,
   PaymentProvider,
@@ -24,7 +22,7 @@ import { settlePayment } from '../payment/confirm-payment';
 import { TicketCodes } from '../payment/seat-settlement';
 import { SeatEvents } from '../realtime/seat-events';
 import { ManagerApprovalService } from '../cinema-ops/manager-approval.service';
-import { openShiftOf } from '../cinema-ops/pos-shift-link';
+import { requireOpenShift } from '../cinema-ops/pos-shift-link';
 
 type Tx = Prisma.TransactionClient;
 
@@ -48,11 +46,6 @@ interface PosBookingRow {
   total: number;
 }
 
-interface SeatLine {
-  seat_id: string;
-  price: number;
-}
-
 /** What the payment row of a counter sale keeps besides the amount (`raw_payload`). */
 interface CounterPayload {
   method: PosPaymentMethod;
@@ -73,10 +66,11 @@ const notPayable = (reason: string) =>
   apiException(HttpStatus.CONFLICT, StaffErrorCode.POS_BOOKING_NOT_PAYABLE, reason);
 
 /**
- * The counter (UC-S01, S04): a counter booking is an ordinary booking (`channel = POS`) owned by
- * the member of staff, so seats go through the very same hold as online (Postgres decides who gets
- * a seat, whoever asks first). Checkout records the audiences and the money in one transaction and
- * confirms through `settlePayment`, the path every gateway takes.
+ * The counter (UC-S01): a counter booking is an ordinary booking (`channel = POS`) owned by the
+ * member of staff, so seats go through the very same hold as online (Postgres decides who gets a
+ * seat, whoever asks first). Every seat sells at its locked price (UC-S04 audience discounts were
+ * dropped in 12/2026). Checkout records the money into the seller's open shift in one transaction
+ * and confirms through `settlePayment`, the path every gateway takes.
  */
 @Injectable()
 export class PosService {
@@ -95,10 +89,16 @@ export class PosService {
   async hold(actor: ScopedActor, input: PosHoldInput): Promise<HoldResult> {
     const showtime = await this.prisma.showtime.findUnique({
       where: { id: input.showtimeId },
-      select: { roomId: true },
+      select: { roomId: true, room: { select: { cinemaId: true } } },
     });
     // Unknown showtime: let the hold answer SHOWTIME_NOT_FOUND as it always does.
-    if (showtime) await assertRoomInScope(this.prisma, actor, showtime.roomId);
+    if (showtime) {
+      await assertRoomInScope(this.prisma, actor, showtime.roomId);
+      // No seat is held for a sale that could not be paid: the shift is checked again at checkout.
+      await this.prisma.$transaction((tx) =>
+        requireOpenShift(tx, actor.id, showtime.room.cinemaId),
+      );
+    }
     return this.bookings.hold({
       userId: actor.id,
       showtimeId: input.showtimeId,
@@ -178,14 +178,9 @@ export class PosService {
       throw notPayable('The hold is over: hold the seats again');
     }
 
-    const lines = await tx.$queryRaw<SeatLine[]>`
-      SELECT seat_id, price FROM booking_seats WHERE booking_id = ${booking.id}::uuid`;
-    const audiences = this.audiencesOf(lines, request);
-    const seatDiscount = lines.reduce(
-      (sum, line) => sum + audienceDiscount(line.price, audiences.get(line.seat_id)!),
-      0,
-    );
-    const beforeSpecial = booking.subtotal - booking.discount - seatDiscount;
+    // UC-M08: the money goes into this seller's open shift at the booking's cinema.
+    const posShiftId = await requireOpenShift(tx, actor.id, booking.cinema_id);
+    const beforeSpecial = booking.subtotal - booking.discount;
     const special = request.managerDiscount?.amount ?? 0;
     if (special > beforeSpecial) {
       throw apiException(
@@ -215,19 +210,13 @@ export class PosService {
 
     await this.checkOrphans(tx, actor, booking, request.orphanOverrideReason, now);
 
-    for (const line of lines) {
-      const audience = audiences.get(line.seat_id)!;
-      if (audience === Audience.ADULT) continue;
+    if (special > 0) {
       await tx.$executeRaw`
-        UPDATE booking_seats
-        SET audience = ${audience}::audience,
-            audience_discount = ${audienceDiscount(line.price, audience)}
-        WHERE booking_id = ${booking.id}::uuid AND seat_id = ${line.seat_id}::uuid`;
+        UPDATE bookings
+        SET discount = discount + ${special}, manager_discount = ${special}, total = ${total},
+            updated_at = ${now}
+        WHERE id = ${booking.id}::uuid`;
     }
-    await tx.$executeRaw`
-      UPDATE bookings
-      SET discount = discount + ${seatDiscount + special}, total = ${total}, updated_at = ${now}
-      WHERE id = ${booking.id}::uuid`;
 
     const txnRef = `POS-${booking.code}`;
     await tx.payment.create({
@@ -237,8 +226,7 @@ export class PosService {
         txnRef,
         amount: total,
         createdAt: now,
-        // UC-M08: the money is in this seller's till.
-        posShiftId: await openShiftOf(tx, actor.id, booking.cinema_id, now),
+        posShiftId,
       },
       select: { id: true },
     });
@@ -264,29 +252,6 @@ export class PosService {
       throw notPayable('The seats of this hold can no longer be sold: hold them again');
     }
     return { payload, sold: { showtimeId: settled.showtimeId, seatIds: settled.seatIds } };
-  }
-
-  /** Every seat of the booking once, each discounted audience checked by the member of staff. */
-  private audiencesOf(lines: SeatLine[], request: PosCheckoutRequest): Map<string, Audience> {
-    const given = new Map(request.seats.map((seat) => [seat.seatId, seat]));
-    const unchecked = request.seats.filter(
-      (seat) => seat.audience !== Audience.ADULT && !seat.verified,
-    );
-    const sameSeats =
-      given.size === request.seats.length &&
-      lines.length === given.size &&
-      lines.every((line) => given.has(line.seat_id));
-    if (!sameSeats || unchecked.length > 0) {
-      throw apiException(
-        HttpStatus.UNPROCESSABLE_ENTITY,
-        StaffErrorCode.AUDIENCE_NOT_VERIFIED,
-        sameSeats
-          ? 'Check the papers of every discounted customer'
-          : 'Give one audience for each seat of the booking',
-        { seatIds: unchecked.map((seat) => seat.seatId) },
-      );
-    }
-    return new Map(lines.map((line) => [line.seat_id, given.get(line.seat_id)!.audience]));
   }
 
   private payloadOf(request: PosCheckoutRequest, total: number, staffId: string): CounterPayload {

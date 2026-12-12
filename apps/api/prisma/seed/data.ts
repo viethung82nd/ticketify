@@ -20,7 +20,7 @@ export const USERS: SeedUser[] = [
     role: 'STAFF',
     passwordEnv: 'SEED_STAFF_PASSWORD',
   },
-  // The staff area (/staff/*): a cashier and a door checker, on duty in every room.
+  // The staff area (/staff/*): a cashier (whole cinema) and a door checker (picked rooms).
   {
     email: 'quay@ticketify.local',
     fullName: 'Thu ngân quầy',

@@ -6,7 +6,7 @@ import {
   type CinemaEmployee,
   CinemaOpsErrorCode,
   MANAGEABLE_STAFF_ROLES,
-  type Role,
+  Role,
   type WeekShifts,
 } from '@ticketify/shared';
 import { apiException, validationFailed } from '../../common/errors/api-error';
@@ -161,6 +161,8 @@ export class EmployeesService {
       };
       if (Object.keys(data).length > 0) {
         await tx.user.update({ where: { id: userId }, data });
+        // A counter seller works at the whole cinema (S14): room picks mean nothing to them.
+        if (dto.role === Role.POS_STAFF) await tx.staffRoomScope.deleteMany({ where: { userId } });
         await writeAuditLog(
           tx,
           {
@@ -188,8 +190,9 @@ export class EmployeesService {
   }
 
   /**
-   * The rooms an employee works in, all of this cinema (MC-58): picked rooms narrow them to those,
-   * none picked = every room of the cinema. Only the cinema's manager decides this (owner, 12/12).
+   * The rooms a TICKET_CHECKER works in, all of this cinema (MC-58): picked rooms narrow them to
+   * those, none picked = every room of the cinema. Only the cinema's manager decides this (owner,
+   * 12/12). A POS_STAFF works at the whole cinema (S14): 422 NOT_SCOPED_ROLE.
    */
   async setRooms(
     actorId: string,
@@ -200,6 +203,13 @@ export class EmployeesService {
     const unique = [...new Set(roomIds)];
     return this.prisma.$transaction(async (tx) => {
       const before = await this.lockMember(tx, cinemaId, userId);
+      if (before.user.role !== Role.TICKET_CHECKER) {
+        throw apiException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          AdminUserErrorCode.NOT_SCOPED_ROLE,
+          'Only a ticket checker works in picked rooms; the counter serves the whole cinema',
+        );
+      }
       const rooms = await tx.room.findMany({
         where: { id: { in: unique }, cinemaId },
         select: { id: true },

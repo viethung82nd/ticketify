@@ -5,6 +5,7 @@ import {
   PosPaymentMethod,
 } from '@ticketify/shared';
 import { CircleCheck, Minus, Plus, Printer } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
@@ -34,6 +35,8 @@ function errorText(error: unknown): string {
       return 'Rạp này đang tạm ngừng bán.';
     case 'ROOM_OUT_OF_SCOPE':
       return 'Bạn không làm việc ở rạp này.';
+    case 'POS_SHIFT_REQUIRED':
+      return 'Chưa mở ca quầy. Mở ca ở tab Ca quầy rồi bán tiếp.';
     default:
       return 'Không bán được. Vui lòng thử lại.';
   }
@@ -59,6 +62,7 @@ export function PosConcessions() {
   const [sold, setSold] = useState<ConcessionOrder | null>(null);
   const [printing, print] = usePrintJob<ConcessionOrder>();
   const key = useRef<string | null>(null);
+  const client = useQueryClient();
 
   const list = combos.data ?? [];
   const lines = list.filter((combo) => (quantities[combo.id] ?? 0) > 0);
@@ -88,6 +92,7 @@ export function PosConcessions() {
       );
       setSold(order);
       void combos.refetch();
+      void client.invalidateQueries({ queryKey: ['staff', 'tills'] });
     } catch (failure) {
       setError(errorText(failure));
       void combos.refetch();

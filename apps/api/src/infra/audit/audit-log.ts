@@ -58,6 +58,8 @@ export const AuditAction = {
   INVENTORY_SETTINGS_CHANGED: 'inventory.settings_changed',
   /** UC-M08: a manager counted a till and closed the shift. */
   POS_SHIFT_CLOSED: 'pos_shift.closed',
+  /** UC-M08: the seller ended their shift with the cash they counted. */
+  POS_SHIFT_HANDED_OVER: 'pos_shift.handed_over',
   /** UC-M12: a manager's or the platform admin's action on a cinema feedback. */
   FEEDBACK_RESPONDED: 'feedback.responded',
   FEEDBACK_RESOLVED: 'feedback.resolved',
