@@ -29,6 +29,15 @@ import { BookingPage } from '@/pages/booking-page';
 import { HomePage } from '@/pages/home-page';
 import { LoginPage } from '@/pages/login-page';
 import { ManagerCinemaPage, ManagerHomePage } from '@/pages/manager/manager-pages';
+import { ManagerTeamPage } from '@/pages/manager/team-page';
+import { ManagerScheduleOpsPage } from '@/pages/manager/schedule-ops-page';
+import { ManagerRoomOpsPage } from '@/pages/manager/room-ops-page';
+import { ManagerBookingOpsPage } from '@/pages/manager/booking-ops-page';
+import { ManagerPaymentIssuesPage } from '@/pages/manager/payment-issues-page';
+import { ManagerInventoryPage } from '@/pages/manager/inventory-page';
+import { ManagerPosShiftsPage } from '@/pages/manager/pos-shifts-page';
+import { ManagerPerformancePage } from '@/pages/manager/performance-page';
+import { AdminFeedbackModerationPage, ManagerFeedbackPage } from '@/pages/manager/feedback-page';
 import { MovieDetailPage } from '@/pages/movie-detail-page';
 import { ShowtimesPage } from '@/pages/showtimes-page';
 import { MoviesPage } from '@/pages/movies-page';
@@ -134,6 +143,8 @@ export const router = createBrowserRouter([
           { path: 'admin/reconciliation', element: <AdminReconciliationPage /> },
           { path: 'admin/users', element: <AdminUsersPage /> },
           { path: 'admin/reviews', element: <AdminReviewsPage /> },
+          { path: 'admin/cinema-feedback', element: <AdminFeedbackModerationPage /> },
+          { path: 'admin/profile', element: <ProfilePage /> },
         ],
       },
     ],
@@ -148,6 +159,7 @@ export const router = createBrowserRouter([
         element: <AdminLayout />,
         children: [
           { path: 'manager', element: <ManagerHomePage /> },
+          { path: 'manager/profile', element: <ProfilePage /> },
           { path: 'manager/cinemas/:cinemaId', element: <ManagerCinemaPage /> },
           { path: 'manager/cinemas/:cinemaId/rooms', element: <AdminRoomsPage /> },
           { path: 'manager/cinemas/:cinemaId/rooms/new', element: <NewRoomPage /> },
@@ -155,6 +167,18 @@ export const router = createBrowserRouter([
           { path: 'manager/cinemas/:cinemaId/showtimes', element: <AdminShowtimesPage /> },
           { path: 'manager/cinemas/:cinemaId/showtimes/new', element: <NewShowtimePage /> },
           { path: 'manager/cinemas/:cinemaId/bookings', element: <AdminBookingsPage /> },
+          { path: 'manager/cinemas/:cinemaId/team', element: <ManagerTeamPage /> },
+          { path: 'manager/cinemas/:cinemaId/schedule', element: <ManagerScheduleOpsPage /> },
+          { path: 'manager/cinemas/:cinemaId/room-ops', element: <ManagerRoomOpsPage /> },
+          { path: 'manager/cinemas/:cinemaId/booking-ops', element: <ManagerBookingOpsPage /> },
+          {
+            path: 'manager/cinemas/:cinemaId/payment-issues',
+            element: <ManagerPaymentIssuesPage />,
+          },
+          { path: 'manager/cinemas/:cinemaId/inventory', element: <ManagerInventoryPage /> },
+          { path: 'manager/cinemas/:cinemaId/pos-shifts', element: <ManagerPosShiftsPage /> },
+          { path: 'manager/cinemas/:cinemaId/performance', element: <ManagerPerformancePage /> },
+          { path: 'manager/cinemas/:cinemaId/feedback', element: <ManagerFeedbackPage /> },
         ],
       },
     ],

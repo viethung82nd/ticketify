@@ -40,6 +40,14 @@ const stockNegative = (stockQuantity: number) =>
 const cinemaNotFound = () =>
   apiException(HttpStatus.NOT_FOUND, CinemaErrorCode.CINEMA_NOT_FOUND, 'Cinema not found');
 
+/** UC-M07: what the history trigger records for this transaction's stock changes (MC-23). */
+async function describeStockChange(tx: Tx, type: string, reason: string, actorId?: string) {
+  await tx.$queryRaw`
+    SELECT set_config('ticketify.inventory_type', ${type}, true),
+           set_config('ticketify.inventory_reason', ${reason}, true),
+           set_config('ticketify.inventory_actor', ${actorId ?? ''}, true)`;
+}
+
 const toView = (product: Product, stock: number, reserved: number): ProductView => ({
   id: product.id,
   name: product.name,
@@ -76,7 +84,7 @@ export class ProductsService {
   }
 
   /** A new product starts with `stockQuantity` at `cinemaId` and none anywhere else. */
-  async create(cinemaId: string, dto: CreateProductDto): Promise<ProductView> {
+  async create(cinemaId: string, dto: CreateProductDto, actorId?: string): Promise<ProductView> {
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.assertCinema(tx, cinemaId);
@@ -84,6 +92,7 @@ export class ProductsService {
           data: { name: dto.name, isActive: dto.isActive ?? true },
         });
         if (dto.stockQuantity > 0) {
+          await describeStockChange(tx, 'RECEIPT', 'Tồn đầu khi tạo sản phẩm', actorId);
           await tx.productStock.create({
             data: { productId: product.id, cinemaId, quantity: dto.stockQuantity },
           });
@@ -96,13 +105,19 @@ export class ProductsService {
     }
   }
 
-  async update(id: string, cinemaId: string, dto: UpdateProductDto): Promise<ProductView> {
+  async update(
+    id: string,
+    cinemaId: string,
+    dto: UpdateProductDto,
+    actorId?: string,
+  ): Promise<ProductView> {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const now = this.clock.now();
         await this.assertCinema(tx, cinemaId);
         if (dto.stockDelta !== undefined && dto.stockDelta !== 0) {
           if ((await tx.product.count({ where: { id } })) === 0) throw productNotFound();
+          await describeStockChange(tx, 'ADJUSTMENT', 'Điều chỉnh bởi quản trị', actorId);
           // A cinema without a row has 0: make that row, then one conditional UPDATE, so the
           // check and the change happen on the locked row and a concurrent hold can never be
           // undone by a restock or push the stock below 0.

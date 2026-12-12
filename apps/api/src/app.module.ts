@@ -14,6 +14,7 @@ import { StorageModule } from './infra/storage/storage.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { CinemasModule } from './modules/cinemas/cinemas.module';
+import { CinemaOpsModule } from './modules/cinema-ops/cinema-ops.module';
 import { CombosModule } from './modules/combos/combos.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { HealthModule } from './modules/health/health.module';
@@ -46,6 +47,7 @@ import { VouchersModule } from './modules/vouchers/vouchers.module';
     ReviewsModule,
     RoomsModule,
     CinemasModule,
+    CinemaOpsModule,
     PricingModule,
     ShowtimesModule,
     StaffModule,

@@ -77,10 +77,12 @@ export class DashboardService {
     const rows = await this.prisma.$queryRaw<RevenueRow[]>`
       SELECT to_char(b.confirmed_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day,
              sum(b.total)::bigint AS revenue,
-             count(*)::int AS bookings,
-             sum((SELECT count(*) FROM booking_seats bs WHERE bs.booking_id = b.id))::int AS tickets
+             (count(*) FILTER (WHERE b.status = 'CONFIRMED'))::int AS bookings,
+             coalesce(sum((SELECT count(*) FROM booking_seats bs WHERE bs.booking_id = b.id))
+               FILTER (WHERE b.status = 'CONFIRMED'), 0)::int AS tickets
       FROM bookings b
-      WHERE b.status = 'CONFIRMED'
+      -- MC-14: an exchanged booking keeps its money; its replacement adds only the difference.
+      WHERE b.status IN ('CONFIRMED', 'EXCHANGED')
         AND b.confirmed_at >= ${start}::timestamptz
         AND b.confirmed_at < ${end}::timestamptz
       GROUP BY 1`;
@@ -112,7 +114,7 @@ export class DashboardService {
       SELECT (SELECT count(*) FROM bk)::int AS total_bookings,
              (SELECT count(*) FROM bk WHERE bk.status = 'CONFIRMED')::int AS confirmed_bookings,
              (SELECT coalesce(sum(p.amount), 0) FROM payments p JOIN bk ON bk.id = p.booking_id
-               WHERE bk.status = 'CONFIRMED' AND p.status = 'SUCCESS')::bigint AS revenue,
+               WHERE bk.status IN ('CONFIRMED', 'EXCHANGED') AND p.status = 'SUCCESS')::bigint AS revenue,
              (SELECT count(*) FROM st WHERE st.status = 'SCHEDULED')::int AS showtime_count,
              (SELECT count(*) FROM showtime_seats ss JOIN st ON st.id = ss.showtime_id
                WHERE st.status = 'SCHEDULED' AND ss.status = 'SOLD')::int AS sold_seats,

@@ -61,6 +61,8 @@ export const DELIVERY_ACTIONS: Readonly<Record<OutboxEventType, readonly Deliver
   [OutboxEventType.SEATS_RELEASED]: [DeliveryAction.BROADCAST_SEATS],
   // Admins only: the user paid twice but owes nothing, so telling them would only alarm them.
   [OutboxEventType.PAYMENT_REFUND_REQUIRED]: [DeliveryAction.NOTIFY],
+  // In-app only (the booking page shows the change); no email template for it yet.
+  [OutboxEventType.BOOKING_CHANGED]: [DeliveryAction.NOTIFY],
 };
 
 /** Event types this build can deliver; the relay claims nothing else. */

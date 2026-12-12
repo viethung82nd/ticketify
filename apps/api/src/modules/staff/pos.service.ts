@@ -23,6 +23,8 @@ import { BookingViews } from '../bookings/booking-views';
 import { settlePayment } from '../payment/confirm-payment';
 import { TicketCodes } from '../payment/seat-settlement';
 import { SeatEvents } from '../realtime/seat-events';
+import { ManagerApprovalService } from '../cinema-ops/manager-approval.service';
+import { openShiftOf } from '../cinema-ops/pos-shift-link';
 
 type Tx = Prisma.TransactionClient;
 
@@ -40,6 +42,7 @@ interface PosBookingRow {
   status: BookingStatus;
   showtime_id: string;
   room_id: string;
+  cinema_id: string;
   subtotal: number;
   discount: number;
   total: number;
@@ -86,6 +89,7 @@ export class PosService {
     private readonly views: BookingViews,
     private readonly seatEvents: SeatEvents,
     private readonly ticketCodes: TicketCodes,
+    private readonly approvals: ManagerApprovalService,
   ) {}
 
   async hold(actor: ScopedActor, input: PosHoldInput): Promise<HoldResult> {
@@ -120,8 +124,22 @@ export class PosService {
     bookingId: string,
     request: PosCheckoutRequest,
   ): Promise<PosCheckoutResult> {
+    // UC-M06: a special discount is approved by the cinema's manager before anything is locked.
+    let approverId: string | null = null;
+    if (request.managerDiscount) {
+      const owned = await this.prisma.booking.findFirst({
+        where: { id: bookingId, userId: actor.id, channel: SalesChannel.POS },
+        select: { showtime: { select: { room: { select: { cinemaId: true } } } } },
+      });
+      if (!owned) throw notFound();
+      approverId = await this.approvals.approve(
+        actor,
+        owned.showtime.room.cinemaId,
+        request.managerDiscount,
+      );
+    }
     const result = await this.prisma.$transaction(
-      (tx) => this.checkoutInTransaction(tx, actor, bookingId, request),
+      (tx) => this.checkoutInTransaction(tx, actor, bookingId, request, approverId),
       CHECKOUT_TX,
     );
     if (result.sold) this.seatEvents.sold(result.sold.showtimeId, result.sold.seatIds);
@@ -138,15 +156,16 @@ export class PosService {
     actor: ScopedActor,
     bookingId: string,
     request: PosCheckoutRequest,
+    approverId: string | null = null,
   ): Promise<{ payload: CounterPayload; sold: { showtimeId: string; seatIds: string[] } | null }> {
     const now = this.clock.now();
 
     // The booking row first, as every payment flow locks it (after its payment, which a counter
     // booking does not have yet: no other flow can be waiting on it).
     const [booking] = await tx.$queryRaw<PosBookingRow[]>`
-      SELECT b.id, b.code, b.status::text AS status, b.showtime_id, s.room_id,
+      SELECT b.id, b.code, b.status::text AS status, b.showtime_id, s.room_id, r.cinema_id,
              b.subtotal, b.discount, b.total
-      FROM bookings b JOIN showtimes s ON s.id = b.showtime_id
+      FROM bookings b JOIN showtimes s ON s.id = b.showtime_id JOIN rooms r ON r.id = s.room_id
       WHERE b.id = ${bookingId}::uuid AND b.user_id = ${actor.id}::uuid AND b.channel = 'POS'
       FOR UPDATE OF b`;
     if (!booking) throw notFound();
@@ -166,8 +185,33 @@ export class PosService {
       (sum, line) => sum + audienceDiscount(line.price, audiences.get(line.seat_id)!),
       0,
     );
-    const total = booking.subtotal - booking.discount - seatDiscount;
+    const beforeSpecial = booking.subtotal - booking.discount - seatDiscount;
+    const special = request.managerDiscount?.amount ?? 0;
+    if (special > beforeSpecial) {
+      throw apiException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        StaffErrorCode.DISCOUNT_TOO_LARGE,
+        'The special discount is larger than the amount to pay',
+        { field: 'managerDiscount.amount', max: beforeSpecial },
+      );
+    }
+    const total = beforeSpecial - special;
     const payload = this.payloadOf(request, total, actor.id);
+    if (special > 0 && request.managerDiscount && approverId) {
+      await writeAuditLog(
+        tx,
+        {
+          action: AuditAction.POS_DISCOUNT_APPROVED,
+          entityType: AuditEntity.BOOKING,
+          entityId: booking.id,
+          actorId: actor.id,
+          note: request.managerDiscount.reason,
+          before: { total: beforeSpecial },
+          after: { total, discount: special, approverId },
+        },
+        now,
+      );
+    }
 
     await this.checkOrphans(tx, actor, booking, request.orphanOverrideReason, now);
 
@@ -182,7 +226,7 @@ export class PosService {
     }
     await tx.$executeRaw`
       UPDATE bookings
-      SET discount = discount + ${seatDiscount}, total = ${total}, updated_at = ${now}
+      SET discount = discount + ${seatDiscount + special}, total = ${total}, updated_at = ${now}
       WHERE id = ${booking.id}::uuid`;
 
     const txnRef = `POS-${booking.code}`;
@@ -193,6 +237,8 @@ export class PosService {
         txnRef,
         amount: total,
         createdAt: now,
+        // UC-M08: the money is in this seller's till.
+        posShiftId: await openShiftOf(tx, actor.id, booking.cinema_id, now),
       },
       select: { id: true },
     });

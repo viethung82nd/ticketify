@@ -28,6 +28,14 @@ const STATUS: Record<BookingStatus, { label: string; className: string }> = {
     label: 'Đã hết hạn',
     className: 'border-line/15 bg-line/5 text-muted-foreground',
   },
+  [BookingStatus.REFUNDED]: {
+    label: 'Đã hoàn tiền',
+    className: 'border-line/15 bg-line/5 text-muted-foreground',
+  },
+  [BookingStatus.EXCHANGED]: {
+    label: 'Đã đổi',
+    className: 'border-line/15 bg-line/5 text-muted-foreground',
+  },
 };
 
 /** The download button of one booking; only a confirmed booking has a PDF to hand out. */

@@ -21,6 +21,11 @@ export const OutboxEventType = {
    * it. The aggregate is the payment (REFUND_REQUIRED), not the booking.
    */
   PAYMENT_REFUND_REQUIRED: 'payment.refund_required',
+  /**
+   * A cinema changed a paid booking (UC-M02 room moved, UC-M04 refunded, UC-M05 exchanged): tell
+   * the customer. Never written for counter bookings (their owner is the seller).
+   */
+  BOOKING_CHANGED: 'booking.changed',
 } as const;
 export type OutboxEventType = (typeof OutboxEventType)[keyof typeof OutboxEventType];
 

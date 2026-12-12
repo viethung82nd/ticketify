@@ -90,3 +90,48 @@ export function cancelDecision(
   }
   return { action: 'cancel' };
 }
+
+/** A time range a room is taken, `[start, end)`. */
+export interface BusyRange {
+  start: Date;
+  end: Date;
+}
+
+const GRID_MS = 5 * MINUTE_MS;
+const floorToGrid = (ms: number) => Math.floor(ms / GRID_MS) * GRID_MS;
+const ceilToGrid = (ms: number) => Math.ceil(ms / GRID_MS) * GRID_MS;
+
+/**
+ * UC-M01 5a: the start nearest to `desired` at which a showtime of `lengthMs` (film + cleaning)
+ * fits between the busy ranges of the room, on a 5-minute grid, with the start within
+ * `[earliest, latest]` (in the future, on the same cinema day). Candidates are `desired` itself,
+ * right after each busy range and right before each one; the closest free one wins, a later one
+ * on a tie. `null` when the day has no room for it.
+ */
+export function nearestFreeSlot(
+  busy: readonly BusyRange[],
+  desired: Date,
+  lengthMs: number,
+  bounds: { earliest: Date; latest: Date },
+): Date | null {
+  const free = (start: number) =>
+    start >= bounds.earliest.getTime() &&
+    start <= bounds.latest.getTime() &&
+    busy.every(
+      (range) => start + lengthMs <= range.start.getTime() || start >= range.end.getTime(),
+    );
+  const candidates = [
+    desired.getTime(),
+    ceilToGrid(bounds.earliest.getTime()),
+    ...busy.map((range) => ceilToGrid(range.end.getTime())),
+    ...busy.map((range) => floorToGrid(range.start.getTime() - lengthMs)),
+  ].filter(free);
+  if (candidates.length === 0) return null;
+  const target = desired.getTime();
+  const best = candidates.reduce((a, b) => {
+    const da = Math.abs(a - target);
+    const db = Math.abs(b - target);
+    return db < da || (db === da && b > a) ? b : a;
+  });
+  return new Date(best);
+}

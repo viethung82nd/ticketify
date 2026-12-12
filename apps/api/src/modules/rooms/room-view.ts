@@ -1,6 +1,6 @@
 import type { AdminRoom, AdminRoomSummary, AdminSeat, RoomLock } from '@ticketify/shared';
 import type { Prisma, Room } from '../../generated/prisma/client';
-import type { RoomFormat } from '@ticketify/shared';
+import type { RoomFormat, RoomStatus } from '@ticketify/shared';
 
 export const SEAT_SELECT = {
   id: true,
@@ -27,6 +27,9 @@ export interface RoomSummaryRow {
   rows: number;
   cols: number;
   format: RoomFormat;
+  status: RoomStatus;
+  status_reason: string | null;
+  status_until: Date | null;
   created_at: Date;
   updated_at: Date;
   seat_count: number;
@@ -40,6 +43,9 @@ export const toRoomSummary = (row: RoomSummaryRow): AdminRoomSummary => ({
   rows: row.rows,
   cols: row.cols,
   format: row.format,
+  status: row.status,
+  statusReason: row.status_reason,
+  statusUntil: row.status_until?.toISOString() ?? null,
   seatCount: row.seat_count,
   activeSeatCount: row.active_seat_count,
   createdAt: row.created_at.toISOString(),
@@ -57,6 +63,9 @@ export const toAdminRoom = (
   rows: room.rows,
   cols: room.cols,
   format: room.format,
+  status: room.status,
+  statusReason: room.statusReason,
+  statusUntil: room.statusUntil?.toISOString() ?? null,
   lock,
   seats,
   createdAt: room.createdAt.toISOString(),

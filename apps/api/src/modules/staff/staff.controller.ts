@@ -3,7 +3,10 @@ import { ApiBearerAuth, ApiForbiddenResponse, ApiOkResponse, ApiTags } from '@ne
 import {
   type AdminShowtime,
   type CheckInProgress,
+  DOOR_SEARCH_LIMIT,
+  type DoorTicketHit,
   Permission,
+  type ShowtimeTicket,
   rolesWith,
   STAFF_AREA_ROLES,
   type StaffScope,
@@ -12,6 +15,7 @@ import { type AuthUser, CurrentUser } from '../../common/decorators/current-user
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AdminShowtimesQueryDto } from '../showtimes/dto/showtime.dto';
 import { BOOKING_ID as UUID_ID } from './pos.controller';
+import { DoorSearchQueryDto } from './dto/pos.dto';
 import { StaffService } from './staff.service';
 
 /** The frame of the staff area (`/staff/*`, docs/STAFF_PLAN.md). */
@@ -50,5 +54,31 @@ export class StaffController {
     @Param('id', UUID_ID) id: string,
   ): Promise<CheckInProgress> {
     return this.staff.checkInProgress(user, id);
+  }
+
+  @Get('showtimes/:id/tickets')
+  @Roles(...rolesWith(Permission.CHECK_IN))
+  @ApiOkResponse({
+    description:
+      'Valid tickets of the showtime by seat, with their booking code (no customer data)',
+  })
+  showtimeTickets(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_ID) id: string,
+  ): Promise<ShowtimeTicket[]> {
+    return this.staff.showtimeTickets(user, id);
+  }
+
+  @Get('showtimes/:id/tickets/search')
+  @Roles(...rolesWith(Permission.CHECK_IN))
+  @ApiOkResponse({
+    description: `Tickets matching a seat, booking code or phone digits, at most ${DOOR_SEARCH_LIMIT}, name and phone masked`,
+  })
+  searchTickets(
+    @CurrentUser() user: AuthUser,
+    @Param('id', UUID_ID) id: string,
+    @Query() query: DoorSearchQueryDto,
+  ): Promise<DoorTicketHit[]> {
+    return this.staff.searchTickets(user, id, query.q);
   }
 }

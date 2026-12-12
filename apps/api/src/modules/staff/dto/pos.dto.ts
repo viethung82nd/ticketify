@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Audience, POS_LIMITS, PosPaymentMethod } from '@ticketify/shared';
+import { Audience, POS_LIMITS, PosPaymentMethod, REPRINT_LIMITS } from '@ticketify/shared';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -20,7 +20,8 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { trimValue } from '../../../common/dto/transforms';
+import { trimNfcValue, trimValue } from '../../../common/dto/transforms';
+import { ManagerApprovalDto } from '../../cinema-ops/dto/refund.dto';
 import { ComboItemDto } from '../../bookings/dto/hold-booking.dto';
 
 /** Mirrors `posHoldRequestSchema`: like `POST /bookings`, up to 10 seats and no voucher. */
@@ -69,6 +70,20 @@ export class PosSeatAudienceDto {
   verified: boolean;
 }
 
+/** Mirrors `managerDiscountSchema` (UC-M06). */
+export class ManagerDiscountDto extends ManagerApprovalDto {
+  @ApiProperty({ example: 20000 })
+  @IsInt()
+  @Min(1)
+  amount: number;
+
+  @ApiProperty({ example: 'Khiếu nại suất trước' })
+  @Transform(trimNfcValue)
+  @IsString()
+  @Length(REPRINT_LIMITS.reasonMin, REPRINT_LIMITS.reasonMax)
+  reason: string;
+}
+
 /** Mirrors `posCheckoutRequestSchema`. */
 export class PosCheckoutDto {
   @ApiProperty({ type: [PosSeatAudienceDto] })
@@ -95,6 +110,12 @@ export class PosCheckoutDto {
   @IsString()
   @MaxLength(POS_LIMITS.overrideReasonMax)
   orphanOverrideReason?: string;
+
+  @ApiPropertyOptional({ type: () => ManagerDiscountDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ManagerDiscountDto)
+  managerDiscount?: ManagerDiscountDto;
 }
 
 export class ConcessionItemDto {
@@ -173,4 +194,23 @@ export class IncidentsQueryDto {
   @IsOptional()
   @IsUUID('all')
   roomId?: string;
+}
+
+/** Mirrors `reprintRequestSchema` (UC-M06). */
+export class ReprintDto extends ManagerApprovalDto {
+  @ApiProperty({ example: 'Máy in kẹt giấy' })
+  @Transform(trimNfcValue)
+  @IsString()
+  @Length(REPRINT_LIMITS.reasonMin, REPRINT_LIMITS.reasonMax)
+  reason: string;
+}
+
+/** The door's search (UC-S05): a seat ("E7"), a booking code or digits of a phone. */
+export class DoorSearchQueryDto {
+  @ApiProperty({ description: 'Seat label, booking code, or at least 3 digits of the phone' })
+  @Transform(trimValue)
+  @IsString()
+  @Length(2, 32)
+  @Matches(/^[A-Za-z0-9 +.-]+$/)
+  q: string;
 }

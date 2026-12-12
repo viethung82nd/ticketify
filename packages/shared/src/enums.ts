@@ -82,6 +82,10 @@ export const BookingStatus = {
   CONFIRMED: 'CONFIRMED',
   NEEDS_REVIEW: 'NEEDS_REVIEW',
   EXPIRED: 'EXPIRED',
+  /** UC-M04: cancelled by the cinema, money going back. */
+  REFUNDED: 'REFUNDED',
+  /** UC-M05: replaced by a new booking. */
+  EXCHANGED: 'EXCHANGED',
 } as const;
 export type BookingStatus = ValueOf<typeof BookingStatus>;
 
@@ -181,6 +185,48 @@ export const StockReservationStatus = {
 } as const;
 export type StockReservationStatus = ValueOf<typeof StockReservationStatus>;
 
+/** UC-M07: one change of a cinema's stock. Manual: RECEIPT, ADJUSTMENT, WRITE_OFF. */
+export const InventoryTxnType = {
+  RECEIPT: 'RECEIPT',
+  ADJUSTMENT: 'ADJUSTMENT',
+  WRITE_OFF: 'WRITE_OFF',
+  SALE: 'SALE',
+  RETURN: 'RETURN',
+} as const;
+export type InventoryTxnType = ValueOf<typeof InventoryTxnType>;
+
+/** UC-M08: a counter shift. OPEN ──► CLOSE_REQUESTED ──► CLOSED (or OPEN ──► CLOSED). */
+export const PosShiftStatus = {
+  OPEN: 'OPEN',
+  CLOSE_REQUESTED: 'CLOSE_REQUESTED',
+  CLOSED: 'CLOSED',
+} as const;
+export type PosShiftStatus = ValueOf<typeof PosShiftStatus>;
+
+/** UC-M12: what a cinema feedback is about. */
+export const FeedbackCategory = {
+  SERVICE: 'SERVICE',
+  FACILITY: 'FACILITY',
+  CLEANLINESS: 'CLEANLINESS',
+  OTHER: 'OTHER',
+} as const;
+export type FeedbackCategory = ValueOf<typeof FeedbackCategory>;
+
+export const FeedbackStatus = {
+  OPEN: 'OPEN',
+  RESPONDED: 'RESPONDED',
+  RESOLVED: 'RESOLVED',
+} as const;
+export type FeedbackStatus = ValueOf<typeof FeedbackStatus>;
+
+/** VISIBLE ──► HIDE_REQUESTED (manager) ──► HIDDEN | VISIBLE (admin). */
+export const FeedbackVisibility = {
+  VISIBLE: 'VISIBLE',
+  HIDE_REQUESTED: 'HIDE_REQUESTED',
+  HIDDEN: 'HIDDEN',
+} as const;
+export type FeedbackVisibility = ValueOf<typeof FeedbackVisibility>;
+
 /** A movie review (UC-C06). PENDING is held for an admin: the text hit the banned-word list. */
 export const ReviewStatus = {
   VISIBLE: 'VISIBLE',
@@ -219,3 +265,49 @@ export const ReconciliationLineStatus = {
   AMOUNT_MISMATCH: 'AMOUNT_MISMATCH',
 } as const;
 export type ReconciliationLineStatus = ValueOf<typeof ReconciliationLineStatus>;
+
+/** Part of the cinema day a member of staff works (UC-M10). */
+export const ShiftSlot = {
+  MORNING: 'MORNING',
+  AFTERNOON: 'AFTERNOON',
+  EVENING: 'EVENING',
+} as const;
+export type ShiftSlot = ValueOf<typeof ShiftSlot>;
+
+/** MC-19: subtitles or dubbing of a showtime (its format is the room's). */
+export const ShowtimeAudio = {
+  SUBTITLED: 'SUBTITLED',
+  DUBBED: 'DUBBED',
+  ORIGINAL: 'ORIGINAL',
+} as const;
+export type ShowtimeAudio = ValueOf<typeof ShowtimeAudio>;
+
+/** UC-M03: whether a room takes new showtimes. */
+export const RoomStatus = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+  MAINTENANCE: 'MAINTENANCE',
+} as const;
+export type RoomStatus = ValueOf<typeof RoomStatus>;
+
+export const RefundStatus = {
+  PENDING: 'PENDING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+} as const;
+export type RefundStatus = ValueOf<typeof RefundStatus>;
+
+export const RefundReason = {
+  CUSTOMER_CANCEL: 'CUSTOMER_CANCEL',
+  TECHNICAL_FAULT: 'TECHNICAL_FAULT',
+  POS_MISTAKE: 'POS_MISTAKE',
+  OTHER: 'OTHER',
+} as const;
+export type RefundReason = ValueOf<typeof RefundReason>;
+
+export const RefundMethod = {
+  COUNTER: 'COUNTER',
+  PROVIDER: 'PROVIDER',
+  NONE: 'NONE',
+} as const;
+export type RefundMethod = ValueOf<typeof RefundMethod>;

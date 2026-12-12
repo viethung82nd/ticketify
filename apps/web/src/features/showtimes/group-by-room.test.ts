@@ -9,6 +9,7 @@ const showtime = (id: string, room: string, cinema = 'Trung tâm'): ShowtimeList
   cinema: { id: `cinema-${cinema}`, code: 'X', name: cinema },
   room: { id: `room-${room}`, name: room },
   isSpecial: false,
+  audio: 'SUBTITLED',
   availableSeats: 10,
   totalSeats: 100,
 });

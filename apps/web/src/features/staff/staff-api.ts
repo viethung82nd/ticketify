@@ -1,8 +1,10 @@
 import {
   type AdminShowtime,
+  type DoorTicketHit,
+  doorTicketHitSchema,
   adminShowtimeSchema,
-  type CheckInProgress,
-  checkInProgressSchema,
+  type ShowtimeTicket,
+  showtimeTicketSchema,
   type StaffScope,
   staffScopeSchema,
 } from '@ticketify/shared';
@@ -35,14 +37,35 @@ export const useStaffShowtimes = (date: string) =>
     refetchInterval: 30_000,
   });
 
-/** `GET /staff/showtimes/:id/check-in`: tickets gone in; polled so every door sees the others. */
-export const useCheckInProgress = (showtimeId: string | null) =>
+/**
+ * `GET /staff/showtimes/:id/tickets`: the showtime's tickets and who went in; polled so every
+ * door sees the others. Under ['staff', 'check-in'], which every scan invalidates.
+ */
+export const useShowtimeTickets = (showtimeId: string | null) =>
   useQuery({
-    queryKey: ['staff', 'check-in', showtimeId] as const,
-    queryFn: async (): Promise<CheckInProgress> =>
-      checkInProgressSchema.parse(
-        (await apiClient.get<unknown>(`/staff/showtimes/${showtimeId}/check-in`)).data,
-      ),
+    queryKey: ['staff', 'check-in', showtimeId, 'tickets'] as const,
+    queryFn: async (): Promise<ShowtimeTicket[]> =>
+      showtimeTicketSchema
+        .array()
+        .parse((await apiClient.get<unknown>(`/staff/showtimes/${showtimeId}/tickets`)).data),
     enabled: showtimeId !== null,
     refetchInterval: 5_000,
+  });
+
+/**
+ * `GET /staff/showtimes/:id/tickets/search?q=`: the door's search for a customer without their
+ * QR. Runs only for a query the API accepts (2 characters or more).
+ */
+export const useDoorTicketSearch = (showtimeId: string, query: string) =>
+  useQuery({
+    queryKey: ['staff', 'check-in', showtimeId, 'search', query] as const,
+    queryFn: async (): Promise<DoorTicketHit[]> =>
+      doorTicketHitSchema.array().parse(
+        (
+          await apiClient.get<unknown>(`/staff/showtimes/${showtimeId}/tickets/search`, {
+            params: { q: query },
+          })
+        ).data,
+      ),
+    enabled: query.length >= 2 && /^[A-Za-z0-9 +.-]+$/.test(query),
   });

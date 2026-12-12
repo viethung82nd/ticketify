@@ -25,11 +25,16 @@ function SessionPending() {
 export function RequireAuth({ roles }: { roles?: Role[] }) {
   const status = useAuthStore((state) => state.status);
   const user = useAuthStore((state) => state.user);
+  const signedOut = useAuthStore((state) => state.signedOut);
   const location = useLocation();
 
   if (status === 'idle' || status === 'loading') return <SessionPending />;
   if (!user) {
-    const state: FromState = { from: `${location.pathname}${location.search}` };
+    // Only an expired session comes back here; after "Đăng xuất" the next account (maybe another
+    // role) starts at its own home.
+    const state: FromState | undefined = signedOut
+      ? undefined
+      : { from: `${location.pathname}${location.search}` };
     return <Navigate to="/login" replace state={state} />;
   }
   if (roles && !roles.includes(user.role)) return <Navigate to="/forbidden" replace />;

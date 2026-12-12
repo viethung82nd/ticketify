@@ -1,18 +1,24 @@
-import { type Booking, BookingStatus, type TicketPrint } from '@ticketify/shared';
+import { type Booking, BookingStatus, ReprintErrorCode, type TicketPrint } from '@ticketify/shared';
 import { Printer, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { reprintTickets } from '@/features/cinema-ops/ops-api';
+import { opsErrorMessage } from '@/features/cinema-ops/ops-ui';
 import { lookupBookings, ticketPrint } from '@/features/staff/pos-api';
+import { errorCodeOf } from '@/features/catalog/catalog-errors';
 import { usePrintJob } from '@/features/staff/use-print';
 import { cinemaDate, cinemaTime } from '@/lib/cinema-time';
 import { TicketPrintSheet } from './print-sheet';
+import { RefundRequestForm, ReprintApproval } from './pos-till';
 
 const STATUS: Record<BookingStatus, string> = {
   [BookingStatus.PENDING]: 'Chờ thanh toán',
   [BookingStatus.CONFIRMED]: 'Đã thanh toán',
   [BookingStatus.NEEDS_REVIEW]: 'Cần xử lý',
   [BookingStatus.EXPIRED]: 'Hết hạn',
+  [BookingStatus.REFUNDED]: 'Đã hoàn',
+  [BookingStatus.EXCHANGED]: 'Đã đổi',
 };
 
 /** A button that fetches a booking's paper tickets and opens the print dialog (UC-S03). */
@@ -25,7 +31,8 @@ export function PrintTicketsButton({
 }) {
   const [printing, print] = usePrintJob<TicketPrint>();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [needsApproval, setNeedsApproval] = useState(false);
   return (
     <>
       <Button
@@ -35,11 +42,14 @@ export function PrintTicketsButton({
         onClick={() =>
           void (async () => {
             setBusy(true);
-            setError(false);
+            setError(null);
             try {
               print(await ticketPrint(bookingId));
-            } catch {
-              setError(true);
+            } catch (e) {
+              // UC-M06: a second print goes through a manager's approval.
+              if (errorCodeOf(e) === ReprintErrorCode.REPRINT_NEEDS_APPROVAL)
+                setNeedsApproval(true);
+              else setError(opsErrorMessage(e));
             } finally {
               setBusy(false);
             }
@@ -51,8 +61,16 @@ export function PrintTicketsButton({
       </Button>
       {error && (
         <span role="alert" className="text-sm text-destructive">
-          Không in được.
+          Không in được: {error}
         </span>
+      )}
+      {needsApproval && (
+        <ReprintApproval
+          onApprove={async (body) => {
+            print(await reprintTickets(bookingId, body));
+            setNeedsApproval(false);
+          }}
+        />
       )}
       {printing && <TicketPrintSheet data={printing} />}
     </>
@@ -115,7 +133,10 @@ export function PosLookup() {
               </p>
             </div>
             {booking.status === BookingStatus.CONFIRMED && (
-              <PrintTicketsButton bookingId={booking.id} />
+              <>
+                <PrintTicketsButton bookingId={booking.id} />
+                <RefundRequestForm bookingCode={booking.code} />
+              </>
             )}
           </li>
         ))}

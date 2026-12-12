@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { seatTypePriceSchema } from './price-rule.js';
-import { AgeRating, DayType, SeatType, ShowtimeStatus, TimeSlot } from '../enums.js';
+import { AgeRating, DayType, SeatType, ShowtimeAudio, ShowtimeStatus, TimeSlot } from '../enums.js';
 import { cinemaRefSchema } from './cinema.js';
 import { isIsoDate } from './movie.js';
 
@@ -42,8 +42,38 @@ export const createShowtimeRequestSchema = z.object({
    * Cannot be changed after creation.
    */
   isSpecial: z.boolean().optional(),
+  /** MC-19: subtitles or dubbing. Left out = SUBTITLED. */
+  audio: z.enum(ShowtimeAudio).optional(),
 });
 export type CreateShowtimeRequest = z.infer<typeof createShowtimeRequestSchema>;
+
+/**
+ * UC-M01 `PATCH …/showtimes/:id`: move the start or change the audio of a showtime that has not
+ * started and has no booking (held, pending, paid). Prices are re-locked for the new start.
+ */
+export const updateShowtimeRequestSchema = z.object({
+  startsAt: z
+    .string()
+    .refine(isIsoInstant, { error: 'Giờ bắt đầu phải là ISO 8601 có múi giờ' })
+    .optional(),
+  audio: z.enum(ShowtimeAudio).optional(),
+});
+export type UpdateShowtimeRequest = z.infer<typeof updateShowtimeRequestSchema>;
+
+export const SCHEDULE_COPY_LIMITS = { toDatesMax: 14 } as const;
+
+/**
+ * UC-M01 3a `POST …/showtimes/copy`: the scheduled showtimes of `fromDate` again, same room, movie,
+ * audio and wall-clock time, on each of `toDates`. Every planned showtime is checked first; with
+ * a problem nothing is created (409) unless `skipConflicts`. `dryRun` only reports.
+ */
+export const copyScheduleRequestSchema = z.object({
+  fromDate: z.string().refine(isIsoDate),
+  toDates: z.array(z.string().refine(isIsoDate)).min(1).max(SCHEDULE_COPY_LIMITS.toDatesMax),
+  skipConflicts: z.boolean().optional(),
+  dryRun: z.boolean().optional(),
+});
+export type CopyScheduleRequest = z.infer<typeof copyScheduleRequestSchema>;
 
 // ─── Responses: admin ───
 
@@ -69,6 +99,7 @@ export const adminShowtimeSchema = z.object({
   status: z.enum(ShowtimeStatus),
   /** ROADMAP C.3d: no member price, no voucher. */
   isSpecial: z.boolean(),
+  audio: z.enum(ShowtimeAudio),
   /** Seats of the showtime (the room's active seats when it was created). */
   seatCount: z.number().int(),
   soldCount: z.number().int(),
@@ -121,6 +152,8 @@ export const showtimePreviewSchema = z.object({
   dayType: z.enum(DayType),
   /** Empty when the slot is free right now (the database still decides at creation time). */
   conflicts: z.array(showtimeConflictSchema),
+  /** UC-M01 5a: with conflicts, the nearest start on that cinema day where the room is free. */
+  suggestedStartsAt: z.string().nullable(),
   /** Time slot of the start (UC-A06). */
   timeSlot: z.enum(TimeSlot),
   /**
@@ -144,6 +177,7 @@ export const showtimeListItemSchema = z.object({
   room: roomRefSchema,
   /** ROADMAP C.3d: no member price, no voucher. */
   isSpecial: z.boolean(),
+  audio: z.enum(ShowtimeAudio),
   /** Seats that can be booked now (AVAILABLE, or HELD with an expired hold). */
   availableSeats: z.number().int(),
   totalSeats: z.number().int(),
@@ -226,5 +260,63 @@ export const ShowtimeErrorCode = {
   SHOWTIME_HAS_BOOKINGS: 'SHOWTIME_HAS_BOOKINGS',
   /** 422: an ENDED movie cannot get new showtimes. */
   MOVIE_ENDED: 'MOVIE_ENDED',
+  /** 422 (UC-M01): the room is INACTIVE or under MAINTENANCE. */
+  ROOM_NOT_ACTIVE: 'ROOM_NOT_ACTIVE',
+  /** 422 (UC-M01, MC-20): the cinema day is before the movie's release date or after its end date. */
+  OUTSIDE_RELEASE_WINDOW: 'OUTSIDE_RELEASE_WINDOW',
+  /** 409 (UC-M01 3a): copying the schedule would break a rule; `details.problems`. */
+  SCHEDULE_COPY_CONFLICTS: 'SCHEDULE_COPY_CONFLICTS',
+  /** UC-M02 5b: the target room lacks a booked seat label, has another type there, or another format. */
+  ROOM_INCOMPATIBLE: 'ROOM_INCOMPATIBLE',
 } as const;
 export type ShowtimeErrorCode = (typeof ShowtimeErrorCode)[keyof typeof ShowtimeErrorCode];
+
+/** One planned copy of a showtime that cannot be created (UC-M01 3a). */
+export const scheduleCopyProblemSchema = z.object({
+  sourceShowtimeId: z.uuid(),
+  date: z.string(),
+  startsAt: z.string(),
+  roomName: z.string(),
+  movieTitle: z.string(),
+  /** A ShowtimeErrorCode (SHOWTIME_OVERLAP, ROOM_NOT_ACTIVE, …) or VALIDATION_FAILED (past). */
+  code: z.string(),
+  conflicts: z.array(showtimeConflictSchema),
+  suggestedStartsAt: z.string().nullable(),
+});
+export type ScheduleCopyProblem = z.infer<typeof scheduleCopyProblemSchema>;
+
+export const scheduleCopyResultSchema = z.object({
+  /** Showtimes created (empty for a dry run). */
+  created: z.array(z.object({ id: z.uuid(), startsAt: z.string(), roomName: z.string() })),
+  /** How many would be created (dry run) or were. */
+  plannedCount: z.number().int(),
+  problems: z.array(scheduleCopyProblemSchema),
+});
+export type ScheduleCopyResult = z.infer<typeof scheduleCopyResultSchema>;
+
+// ─── UC-M02 occupancy, additional showtimes, room reassignment ───
+
+/** Occupancy above which a showtime is high demand (UC-M02: > 80 %). */
+export const HIGH_DEMAND_OCCUPANCY = 0.8;
+
+export const occupancyItemSchema = adminShowtimeSchema.extend({
+  /** soldCount / seatCount, 0–1. */
+  occupancyRate: z.number(),
+  /** Over HIGH_DEMAND_OCCUPANCY and not started. */
+  highDemand: z.boolean(),
+  /** For a high-demand showtime: the nearest free start for the same movie in an ACTIVE room. */
+  additional: z.object({ roomId: z.uuid(), roomName: z.string(), startsAt: z.string() }).nullable(),
+});
+export type OccupancyItem = z.infer<typeof occupancyItemSchema>;
+
+export const reassignShowtimeRequestSchema = z.object({ roomId: z.uuid() });
+export type ReassignShowtimeRequest = z.infer<typeof reassignShowtimeRequestSchema>;
+
+export const reassignShowtimeResultSchema = z.object({
+  showtime: adminShowtimeSchema,
+  /** Seats that kept a booking and were mapped to the same label in the new room. */
+  remappedSeats: z.number().int(),
+  /** Customers told about the change (in-app). */
+  notifiedBookings: z.number().int(),
+});
+export type ReassignShowtimeResult = z.infer<typeof reassignShowtimeResultSchema>;

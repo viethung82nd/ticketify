@@ -16,6 +16,7 @@ import type { Prisma } from '../../generated/prisma/client';
 import { ClockService } from '../../infra/clock/clock.service';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { bookingCode } from '../bookings/booking-rules';
+import { openShiftOf } from '../cinema-ops/pos-shift-link';
 import { stockNeedsOf, takeStock } from '../combos/combo-stock';
 
 type Tx = Prisma.TransactionClient;
@@ -192,6 +193,8 @@ export class ConcessionsService {
         total,
         cashReceived: cash ?? null,
         createdAt: now,
+        // UC-M08: the money is in this seller's till.
+        posShiftId: await openShiftOf(tx, staffId, request.cinemaId, now),
         items: {
           create: request.items.map((item) => ({
             comboId: item.comboId,

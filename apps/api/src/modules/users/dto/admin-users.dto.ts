@@ -1,9 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ADMIN_USER_LIMITS, Role } from '@ticketify/shared';
+import { ADMIN_USER_LIMITS, AdminUserStatus, AdminUserType, Role } from '@ticketify/shared';
 import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMaxSize,
-  IsArray,
   IsIn,
   IsInt,
   IsOptional,
@@ -17,6 +15,8 @@ import {
 import { trimNfcValue } from '../../../common/dto/transforms';
 
 const ROLES = Object.values(Role);
+const TYPES = Object.values(AdminUserType);
+const STATUSES = Object.values(AdminUserStatus);
 
 export class AdminUsersQueryDto {
   @ApiPropertyOptional({ description: 'Part of the email, name or phone, case-insensitive' })
@@ -30,6 +30,21 @@ export class AdminUsersQueryDto {
   @IsOptional()
   @IsIn(ROLES)
   role?: Role;
+
+  @ApiPropertyOptional({ enum: TYPES, description: 'staff: internal roles; customer: USER' })
+  @IsOptional()
+  @IsIn(TYPES)
+  type?: AdminUserType;
+
+  @ApiPropertyOptional({ description: 'Employees and managers of this cinema' })
+  @IsOptional()
+  @IsUUID('all')
+  cinemaId?: string;
+
+  @ApiPropertyOptional({ enum: STATUSES })
+  @IsOptional()
+  @IsIn(STATUSES)
+  status?: AdminUserStatus;
 
   @ApiPropertyOptional({ minimum: 1, default: 1 })
   @IsOptional()
@@ -53,12 +68,10 @@ export class UpdateUserRoleDto {
   role: Role;
 }
 
-export class SetRoomScopeDto {
-  @ApiProperty({ type: [String], description: 'The whole scope; [] removes every room' })
-  @IsArray()
-  @ArrayMaxSize(100)
-  @IsUUID('all', { each: true })
-  roomIds: string[];
+export class SetUserCinemaDto {
+  @ApiProperty()
+  @IsUUID('all')
+  cinemaId: string;
 }
 
 export class LockUserDto {

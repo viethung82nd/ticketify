@@ -29,8 +29,11 @@ import {
   type AdminShowtime,
   type CinemaReport,
   type CreatedShowtime,
+  type OccupancyItem,
   type Page,
+  type ReassignShowtimeResult,
   Role,
+  type ScheduleCopyResult,
   type ShowtimePreview,
 } from '@ticketify/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -42,8 +45,11 @@ import { CreateRoomDto, RenameRoomDto, UpdateSeatsDto } from '../rooms/dto/room.
 import { RoomsService } from '../rooms/rooms.service';
 import {
   AdminShowtimesQueryDto,
+  CopyScheduleDto,
   CreateShowtimeDto,
   PreviewShowtimeQueryDto,
+  ReassignShowtimeDto,
+  UpdateShowtimeDto,
 } from '../showtimes/dto/showtime.dto';
 import { ShowtimesService } from '../showtimes/showtimes.service';
 import { CinemaAccessGuard } from './cinema-access.guard';
@@ -166,6 +172,32 @@ export class ManagerCinemaController {
     return this.showtimes.listByDate(query.date, cinemaId);
   }
 
+  /** UC-M02: occupancy of the day's showtimes, with an additional-showtime proposal when > 80 %. */
+  @Get('showtimes/occupancy')
+  occupancy(
+    @Param('cinemaId') cinemaId: string,
+    @Query() query: AdminShowtimesQueryDto,
+  ): Promise<OccupancyItem[]> {
+    return this.showtimes.occupancy(cinemaId, query.date);
+  }
+
+  /** UC-M02: move a showtime to another room of the cinema (booked seats mapped by label). */
+  @Post('showtimes/:showtimeId/reassign')
+  @HttpCode(HttpStatus.OK)
+  @ApiConflictResponse({
+    description:
+      'ROOM_INCOMPATIBLE (format, missing label or seat type), SHOWTIME_OVERLAP, SHOWTIME_STARTED',
+  })
+  @ApiUnprocessableEntityResponse({ description: 'ROOM_NOT_ACTIVE, ROOM_INCOMPATIBLE (same room)' })
+  reassign(
+    @CurrentUser() actor: AuthUser,
+    @Param('cinemaId') cinemaId: string,
+    @Param('showtimeId', uuid) showtimeId: string,
+    @Body() dto: ReassignShowtimeDto,
+  ): Promise<ReassignShowtimeResult> {
+    return this.showtimes.reassign(showtimeId, cinemaId, dto.roomId, actor.id);
+  }
+
   @Get('showtimes/preview')
   @ApiNotFoundResponse({ description: 'MOVIE_NOT_FOUND, ROOM_NOT_FOUND (also another cinema)' })
   previewShowtime(
@@ -177,8 +209,10 @@ export class ManagerCinemaController {
 
   @Post('showtimes')
   @ApiNotFoundResponse({ description: 'MOVIE_NOT_FOUND, ROOM_NOT_FOUND (also another cinema)' })
-  @ApiConflictResponse({ description: 'SHOWTIME_OVERLAP' })
-  @ApiUnprocessableEntityResponse({ description: 'MOVIE_ENDED' })
+  @ApiConflictResponse({ description: 'SHOWTIME_OVERLAP (details.suggestedStartsAt)' })
+  @ApiUnprocessableEntityResponse({
+    description: 'MOVIE_ENDED, ROOM_NOT_ACTIVE, OUTSIDE_RELEASE_WINDOW',
+  })
   createShowtime(
     @Param('cinemaId') cinemaId: string,
     @Body() dto: CreateShowtimeDto,
@@ -186,16 +220,41 @@ export class ManagerCinemaController {
     return this.showtimes.create(dto, cinemaId);
   }
 
-  /** Showtimes are not edited in place: prices are locked at creation. Cancel, then create. */
+  /** UC-M01 3a: copy one day's schedule to other days, checked as a batch first. */
+  @Post('showtimes/copy')
+  @HttpCode(HttpStatus.OK)
+  @ApiConflictResponse({ description: 'SCHEDULE_COPY_CONFLICTS (nothing created)' })
+  copySchedule(
+    @CurrentUser() actor: AuthUser,
+    @Param('cinemaId') cinemaId: string,
+    @Body() dto: CopyScheduleDto,
+  ): Promise<ScheduleCopyResult> {
+    return this.showtimes.copy(cinemaId, dto, actor.id);
+  }
+
+  /** UC-M01 5b: move or change the audio of a showtime with no booking (prices locked again). */
+  @Patch('showtimes/:showtimeId')
+  @ApiNotFoundResponse({ description: 'SHOWTIME_NOT_FOUND (also a showtime of another cinema)' })
+  @ApiConflictResponse({ description: 'SHOWTIME_HAS_BOOKINGS, SHOWTIME_STARTED, SHOWTIME_OVERLAP' })
+  updateShowtime(
+    @CurrentUser() actor: AuthUser,
+    @Param('cinemaId') cinemaId: string,
+    @Param('showtimeId', uuid) showtimeId: string,
+    @Body() dto: UpdateShowtimeDto,
+  ): Promise<AdminShowtime> {
+    return this.showtimes.update(showtimeId, dto, cinemaId, actor.id);
+  }
+
   @Post('showtimes/:showtimeId/cancel')
   @HttpCode(HttpStatus.OK)
   @ApiNotFoundResponse({ description: 'SHOWTIME_NOT_FOUND (also a showtime of another cinema)' })
   @ApiConflictResponse({ description: 'SHOWTIME_STARTED, SHOWTIME_HAS_BOOKINGS' })
   cancelShowtime(
+    @CurrentUser() actor: AuthUser,
     @Param('cinemaId') cinemaId: string,
     @Param('showtimeId', uuid) showtimeId: string,
   ): Promise<AdminShowtime> {
-    return this.showtimes.cancel(showtimeId, cinemaId);
+    return this.showtimes.cancel(showtimeId, cinemaId, actor.id);
   }
 
   // ─── Bookings and report ───

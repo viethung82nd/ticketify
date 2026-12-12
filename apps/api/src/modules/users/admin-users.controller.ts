@@ -18,14 +18,14 @@ import {
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import { type AdminUser, type Page, Permission, rolesWith } from '@ticketify/shared';
+import { type AdminUser, type Page, Role } from '@ticketify/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AdminUsersService } from './admin-users.service';
 import {
   AdminUsersQueryDto,
   LockUserDto,
-  SetRoomScopeDto,
+  SetUserCinemaDto,
   UpdateUserRoleDto,
 } from './dto/admin-users.dto';
 
@@ -33,16 +33,27 @@ const uuid = new ParseUUIDPipe();
 
 @ApiTags('admin: users')
 @ApiBearerAuth()
-@ApiForbiddenResponse({ description: 'FORBIDDEN: users.manage (ADMIN)' })
-@Roles(...rolesWith(Permission.USERS_MANAGE))
+@ApiForbiddenResponse({
+  description:
+    'FORBIDDEN (ADMIN or CINEMA_MANAGER); USER_OUT_OF_SCOPE, ROLE_NOT_ALLOWED: a manager acts ' +
+    'only on POS_STAFF and TICKET_CHECKER of the cinemas they run',
+})
+@Roles(Role.ADMIN, Role.CINEMA_MANAGER)
 @Controller('admin/users')
 export class AdminUsersController {
   constructor(private readonly users: AdminUsersService) {}
 
   @Get()
-  @ApiOkResponse({ description: 'Users, newest first; q searches email, name and phone' })
-  list(@Query() query: AdminUsersQueryDto): Promise<Page<AdminUser>> {
-    return this.users.list(query);
+  @ApiOkResponse({
+    description:
+      'Users, newest first; q searches email, name and phone. A manager gets only the employees ' +
+      'of their cinemas',
+  })
+  list(
+    @CurrentUser() actor: AuthUser,
+    @Query() query: AdminUsersQueryDto,
+  ): Promise<Page<AdminUser>> {
+    return this.users.list(actor, query);
   }
 
   @Patch(':id/role')
@@ -55,18 +66,21 @@ export class AdminUsersController {
     @Param('id', uuid) id: string,
     @Body() dto: UpdateUserRoleDto,
   ): Promise<AdminUser> {
-    return this.users.setRole(actor.id, id, dto.role);
+    return this.users.setRole(actor, id, dto.role);
   }
 
-  @Put(':id/rooms')
-  @ApiOkResponse({ description: 'Room scope replaced (audited)' })
-  @ApiUnprocessableEntityResponse({ description: 'NOT_SCOPED_ROLE or INVALID_ROOMS' })
-  setRooms(
+  @Put(':id/cinema')
+  @Roles(Role.ADMIN)
+  @ApiOkResponse({ description: 'Employee without a cinema assigned to one (audited)' })
+  @ApiNotFoundResponse({ description: 'USER_NOT_FOUND, CINEMA_NOT_FOUND' })
+  @ApiUnprocessableEntityResponse({ description: 'NOT_SCOPED_ROLE' })
+  @ApiConflictResponse({ description: 'STAFF_HAS_CINEMA' })
+  setCinema(
     @CurrentUser() actor: AuthUser,
     @Param('id', uuid) id: string,
-    @Body() dto: SetRoomScopeDto,
+    @Body() dto: SetUserCinemaDto,
   ): Promise<AdminUser> {
-    return this.users.setRooms(actor.id, id, dto.roomIds);
+    return this.users.setCinema(actor, id, dto.cinemaId);
   }
 
   @Post(':id/lock')
@@ -78,12 +92,12 @@ export class AdminUsersController {
     @Param('id', uuid) id: string,
     @Body() dto: LockUserDto,
   ): Promise<AdminUser> {
-    return this.users.lock(actor.id, id, dto.reason);
+    return this.users.lock(actor, id, dto.reason);
   }
 
   @Post(':id/unlock')
   @ApiOkResponse({ description: 'Unlocked (audited). Idempotent' })
   unlock(@CurrentUser() actor: AuthUser, @Param('id', uuid) id: string): Promise<AdminUser> {
-    return this.users.unlock(actor.id, id);
+    return this.users.unlock(actor, id);
   }
 }

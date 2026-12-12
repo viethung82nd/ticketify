@@ -81,14 +81,8 @@ describe('Admin users, room scopes and locks (real Postgres + Redis)', () => {
       select: { action: true, actorId: true, before: true, after: true },
     });
 
-  it('only ADMIN reaches /admin/users; search by email, name or phone', async () => {
-    for (const role of [
-      Role.USER,
-      Role.STAFF,
-      Role.CINEMA_MANAGER,
-      Role.POS_STAFF,
-      Role.TICKET_CHECKER,
-    ]) {
+  it('only ADMIN and CINEMA_MANAGER reach /admin/users; search by email, name or phone', async () => {
+    for (const role of [Role.USER, Role.STAFF, Role.POS_STAFF, Role.TICKET_CHECKER]) {
       const user = await newUser(role);
       expect((await as(user.id, 'get', '/admin/users')).status).toBe(403);
     }
@@ -104,6 +98,135 @@ describe('Admin users, room scopes and locks (real Postgres + Redis)', () => {
       const res = await as(adminId, 'get', `/admin/users?q=${encodeURIComponent(q)}`);
       expect(bodyOf<Page<AdminUser>>(res).items.map((u) => u.id)).toContain(target.id);
     }
+  });
+
+  it('type, status and cinema filters; cinemas, tier, points and tickets in the view', async () => {
+    const cinema = await fixtures.cinema();
+    const manager = await newUser(Role.CINEMA_MANAGER);
+    await db.prisma.cinemaManager.create({ data: { cinemaId: cinema.id, userId: manager.id } });
+    const pos = await newUser(Role.POS_STAFF);
+    await db.prisma.cinemaStaff.create({ data: { userId: pos.id, cinemaId: cinema.id } });
+    const loose = await newUser(Role.TICKET_CHECKER);
+    const customer = await newUser();
+    await db.prisma.user.update({
+      where: { id: customer.id },
+      data: { lockedAt: clock.now(), lockedReason: 'x', tier: 'VIP', pointsBalance: 120 },
+    });
+    const room = await fixtures.room(cinema.id);
+    const [movie, seat] = await Promise.all([fixtures.movie(), fixtures.seat(room.id, 1)]);
+    const showtime = await fixtures.showtime({
+      movieId: movie.id,
+      roomId: room.id,
+      startsAt: '2026-11-06T12:00:00.000Z',
+      endsAt: '2026-11-06T14:00:00.000Z',
+    });
+    const booking = await fixtures.booking(customer.id, showtime.id);
+    await db.prisma.booking.update({ where: { id: booking.id }, data: { status: 'CONFIRMED' } });
+    await db.prisma.showtimeSeat.create({
+      data: {
+        showtimeId: showtime.id,
+        seatId: seat.id,
+        status: 'SOLD',
+        bookingId: booking.id,
+        price: 90_000,
+      },
+    });
+    await db.prisma.ticket.create({
+      data: {
+        bookingId: booking.id,
+        showtimeId: showtime.id,
+        seatId: seat.id,
+        code: 'TCOUNT000001',
+      },
+    });
+    const ids = async (query: string) =>
+      bodyOf<Page<AdminUser>>(await as(adminId, 'get', `/admin/users?pageSize=100&${query}`)).items;
+
+    const byCinema = await ids(`type=staff&cinemaId=${cinema.id}`);
+    expect(byCinema.map((u) => u.id).sort()).toEqual([manager.id, pos.id].sort());
+    for (const user of byCinema)
+      expect(user.cinemas).toEqual([{ id: cinema.id, name: cinema.name }]);
+    const staff = (await ids('type=staff')).map((u) => u.id);
+    expect(staff).toEqual(expect.arrayContaining([adminId, loose.id]));
+    expect(staff).not.toContain(customer.id);
+    const locked = await ids('type=customer&status=locked');
+    expect(locked.find((u) => u.id === customer.id)).toMatchObject({
+      tier: 'VIP',
+      pointsBalance: 120,
+      ticketCount: 1,
+      cinemas: [],
+    });
+    expect((await ids('type=customer&status=active')).map((u) => u.id)).not.toContain(customer.id);
+  });
+
+  it('a manager sees and changes only POS_STAFF / TICKET_CHECKER of their cinema (403 otherwise)', async () => {
+    const [mine, other] = [await fixtures.cinema(), await fixtures.cinema()];
+    const manager = await newUser(Role.CINEMA_MANAGER);
+    await db.prisma.cinemaManager.create({ data: { cinemaId: mine.id, userId: manager.id } });
+    const employee = async (role: Role, cinemaId: string | null) => {
+      const user = await newUser(role);
+      if (cinemaId) await db.prisma.cinemaStaff.create({ data: { userId: user.id, cinemaId } });
+      return user;
+    };
+    const own = await employee(Role.POS_STAFF, mine.id);
+    const foreign = await employee(Role.TICKET_CHECKER, other.id);
+    const loose = await employee(Role.TICKET_CHECKER, null);
+
+    const listed = async (query: string) =>
+      bodyOf<Page<AdminUser>>(
+        await as(manager.id, 'get', `/admin/users?pageSize=100${query}`),
+      ).items.map((u) => u.id);
+    expect(await listed('')).toEqual([own.id]);
+    expect(await listed('&type=customer')).toEqual([]);
+    expect(await listed(`&cinemaId=${other.id}`)).toEqual([]);
+
+    const role = (id: string, next: Role) =>
+      as(manager.id, 'patch', `/admin/users/${id}/role`, { role: next });
+    expect(bodyOf<AdminUser>(await role(own.id, Role.TICKET_CHECKER)).role).toBe(
+      Role.TICKET_CHECKER,
+    );
+    const promote = await role(own.id, Role.CINEMA_MANAGER);
+    expect([promote.status, errorOf(promote).code]).toEqual([403, 'ROLE_NOT_ALLOWED']);
+    for (const id of [foreign.id, loose.id, adminId, manager.id, randomUUID()]) {
+      const res = await role(id, Role.POS_STAFF);
+      expect([res.status, errorOf(res).code]).toEqual([403, 'USER_OUT_OF_SCOPE']);
+      const lock = await as(manager.id, 'post', `/admin/users/${id}/lock`, { reason: 'x' });
+      expect(lock.status).toBe(403);
+    }
+    expect(
+      (await as(manager.id, 'post', `/admin/users/${own.id}/lock`, { reason: 'x' })).status,
+    ).toBe(201);
+    const assign = await as(manager.id, 'put', `/admin/users/${loose.id}/cinema`, {
+      cinemaId: mine.id,
+    });
+    expect(assign.status).toBe(403);
+  });
+
+  it('cinema assignment: once, and it drops room picks of other cinemas', async () => {
+    const [cinema, other] = [await fixtures.cinema(), await fixtures.cinema()];
+    const [inside, outside] = [await fixtures.room(cinema.id), await fixtures.room(other.id)];
+    const checker = await newUser(Role.TICKET_CHECKER);
+    // Picks an admin made before cinemas existed (the admin no longer picks rooms).
+    await db.prisma.staffRoomScope.createMany({
+      data: [inside.id, outside.id].map((roomId) => ({ userId: checker.id, roomId })),
+    });
+    const set = (id: string, cinemaId: string) =>
+      as(adminId, 'put', `/admin/users/${id}/cinema`, { cinemaId });
+
+    expect(bodyOf<AdminUser>(await set(checker.id, cinema.id))).toMatchObject({
+      cinemas: [{ id: cinema.id, name: cinema.name }],
+      rooms: [{ id: inside.id, name: inside.name }],
+    });
+    expect((await set(checker.id, cinema.id)).status).toBe(200);
+    expect(errorOf(await set(checker.id, other.id)).code).toBe('STAFF_HAS_CINEMA');
+    expect(errorOf(await set(adminId, cinema.id)).code).toBe('NOT_SCOPED_ROLE');
+    expect(errorOf(await set((await newUser(Role.POS_STAFF)).id, randomUUID())).code).toBe(
+      'CINEMA_NOT_FOUND',
+    );
+    expect((await auditOf(checker.id)).map((row) => row.action)).toEqual(['staff.updated']);
+    // Rooms are the cinema manager's call (PUT /manager/cinemas/:id/staff/:userId/rooms).
+    const rooms = await as(adminId, 'put', `/admin/users/${checker.id}/rooms`, { roomIds: [] });
+    expect(rooms.status).toBe(404);
   });
 
   it('role changes are audited; an admin cannot change their own role', async () => {
@@ -128,27 +251,12 @@ describe('Admin users, room scopes and locks (real Postgres + Redis)', () => {
     ).toBe('USER_NOT_FOUND');
   });
 
-  it('room scopes: scoped roles only, known rooms only; dropping the role drops the rooms', async () => {
+  it('a role without a room scope drops the rooms', async () => {
     const [room1, room2] = [await fixtures.room(), await fixtures.room()];
-    const plain = await newUser();
-    expect(
-      errorOf(await as(adminId, 'put', `/admin/users/${plain.id}/rooms`, { roomIds: [room1.id] }))
-        .code,
-    ).toBe('NOT_SCOPED_ROLE');
     const checker = await newUser(Role.TICKET_CHECKER);
-    const unknown = randomUUID();
-    const bad = await as(adminId, 'put', `/admin/users/${checker.id}/rooms`, {
-      roomIds: [room1.id, unknown],
+    await db.prisma.staffRoomScope.createMany({
+      data: [room1.id, room2.id].map((roomId) => ({ userId: checker.id, roomId })),
     });
-    expect(errorOf(bad)).toMatchObject({ code: 'INVALID_ROOMS', details: { roomIds: [unknown] } });
-    const ok = await as(adminId, 'put', `/admin/users/${checker.id}/rooms`, {
-      roomIds: [room1.id, room2.id],
-    });
-    expect(
-      bodyOf<AdminUser>(ok)
-        .rooms.map((r) => r.id)
-        .sort(),
-    ).toEqual([room1.id, room2.id].sort());
     await as(adminId, 'patch', `/admin/users/${checker.id}/role`, { role: Role.USER });
     expect(await db.prisma.staffRoomScope.count({ where: { userId: checker.id } })).toBe(0);
   });
@@ -190,10 +298,12 @@ describe('Admin users, room scopes and locks (real Postgres + Redis)', () => {
           code: randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase(),
         },
       });
+      // Doors open 25 minutes before the start: scan right at it (TOO_EARLY before).
+      clock.set(startsAt);
       return ticket.code;
     };
     const checker = await newUser(Role.TICKET_CHECKER);
-    await as(adminId, 'put', `/admin/users/${checker.id}/rooms`, { roomIds: [mine.id] });
+    await db.prisma.staffRoomScope.create({ data: { userId: checker.id, roomId: mine.id } });
     const scan = async (actorId: string, code: string) =>
       as(actorId, 'post', '/tickets/check-in', { code });
 
@@ -215,7 +325,7 @@ describe('Admin users, room scopes and locks (real Postgres + Redis)', () => {
     );
     // POS staff cannot check in at all.
     const pos = await newUser(Role.POS_STAFF);
-    await as(adminId, 'put', `/admin/users/${pos.id}/rooms`, { roomIds: [mine.id] });
+    await db.prisma.staffRoomScope.create({ data: { userId: pos.id, roomId: mine.id } });
     expect((await scan(pos.id, await ticketIn(mine.id))).status).toBe(403);
   });
 
@@ -268,8 +378,12 @@ describe('Admin users, room scopes and locks (real Postgres + Redis)', () => {
       as(a.id, 'patch', `/admin/users/${b.id}/role`, { role: Role.USER }),
       as(b.id, 'patch', `/admin/users/${a.id}/role`, { role: Role.USER }),
     ]);
-    expect([ra.status, rb.status].sort()).toEqual([200, 409]);
-    expect(errorOf(ra.status === 409 ? ra : rb).code).toBe('LAST_ADMIN');
+    // The loser is refused either way: 409 LAST_ADMIN when both got past the session check, or 403
+    // when the winner's demotion committed first and the session check saw the loser's new role.
+    const loser = ra.status === 200 ? rb : ra;
+    expect([ra.status, rb.status]).toContain(200);
+    expect([403, 409]).toContain(loser.status);
+    if (loser.status === 409) expect(errorOf(loser).code).toBe('LAST_ADMIN');
     expect(await db.prisma.user.count({ where: { role: Role.ADMIN, lockedAt: null } })).toBe(1);
   });
 });

@@ -1,7 +1,9 @@
 import { cinemaDateOf, cinemaTimeOf, NotificationType } from '@ticketify/shared';
-import type {
-  BookingNeedsReviewPayload,
-  PaymentRefundRequiredPayload,
+import {
+  BookingChange,
+  type BookingChangedPayload,
+  type BookingNeedsReviewPayload,
+  type PaymentRefundRequiredPayload,
 } from '../../infra/outbox/outbox-payloads';
 import { PROVIDER_LABELS } from '../payment/payment-report';
 import { ReviewReason } from '../payment/seat-settlement';
@@ -145,4 +147,51 @@ export function refundRequiredAdminText(payload: PaymentRefundRequiredPayload): 
       amount: payload.amount,
     },
   };
+}
+
+const money2 = (amount: number): string => `${amount.toLocaleString('vi-VN')} đ`;
+
+/** To the customer: the cinema changed their paid booking (UC-M02, UC-M04, UC-M05). */
+export function bookingChangedText(
+  booking: DeliveryBooking,
+  payload: BookingChangedPayload,
+  timeZone: string,
+): NotificationText {
+  const data = {
+    bookingId: booking.id,
+    bookingCode: booking.code,
+    showtimeId: booking.showtime.id,
+    change: payload.change,
+  };
+  switch (payload.change) {
+    case BookingChange.ROOM_CHANGED:
+      return {
+        type: NotificationType.BOOKING_CHANGED,
+        title: `Đổi phòng chiếu: đơn ${booking.code}`,
+        body:
+          `${where(booking, timeZone)}: suất chiếu chuyển từ ${payload.previous ?? 'phòng cũ'} ` +
+          `sang ${booking.room.name}. Giờ chiếu và số ghế giữ nguyên (${seatList(booking)}).`,
+        data,
+      };
+    case BookingChange.REFUNDED:
+      return {
+        type: NotificationType.BOOKING_CHANGED,
+        title: `Đơn ${booking.code} đã được hoàn`,
+        body:
+          `${where(booking, timeZone)}: rạp đã hủy đơn và vé không còn hiệu lực. ` +
+          (payload.amount !== undefined
+            ? `Số tiền hoàn: ${money2(payload.amount)}${payload.method ? ` (${payload.method})` : ''}.`
+            : ''),
+        data,
+      };
+    case BookingChange.EXCHANGED:
+      return {
+        type: NotificationType.BOOKING_CHANGED,
+        title: `Đơn ${booking.code} đã được đổi`,
+        body:
+          `${where(booking, timeZone)}: vé cũ không còn hiệu lực; vé mới thuộc đơn ` +
+          `${payload.previous ?? ''}.`,
+        data,
+      };
+  }
 }

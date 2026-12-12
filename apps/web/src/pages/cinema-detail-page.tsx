@@ -16,6 +16,7 @@ import {
 } from '@/features/showtimes/showtimes-api';
 import { cinemaTime, longDayLabel } from '@/lib/cinema-time';
 import { usePageTitle } from '@/lib/page-title';
+import { CinemaFeedbackList } from '@/features/cinema-ops/customer-feedback';
 import { cn } from '@/lib/utils';
 
 const TABS = [
@@ -249,6 +250,7 @@ export function CinemaDetailPage() {
           <CinemaMovies movies={comingSoon} cinemaId={id} empty="Chưa có phim sắp chiếu" />
         )}
       </section>
+      <CinemaFeedbackList cinemaId={id} />
     </div>
   );
 }

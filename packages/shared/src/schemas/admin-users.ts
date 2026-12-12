@@ -3,7 +3,7 @@
  * for the API's role guards and the web menu.
  */
 import { z } from 'zod';
-import { Role } from '../enums.js';
+import { MemberTier, Role } from '../enums.js';
 
 export const Permission = {
   CATALOG_MANAGE: 'catalog.manage',
@@ -57,6 +57,23 @@ export const can = (role: Role | undefined, permission: Permission): boolean =>
 export const rolesWith = (permission: Permission): Role[] =>
   (Object.keys(ROLE_PERMISSIONS) as Role[]).filter((role) => can(role, permission));
 
+/** Internal accounts: the "Nhân sự" tab of `/admin/users`; USER is the "Khách hàng" tab. */
+export const INTERNAL_ROLES: readonly Role[] = [
+  Role.ADMIN,
+  Role.CINEMA_MANAGER,
+  Role.POS_STAFF,
+  Role.TICKET_CHECKER,
+  Role.STAFF,
+];
+
+/** `GET /admin/users?type=`. */
+export const AdminUserType = { STAFF: 'staff', CUSTOMER: 'customer' } as const;
+export type AdminUserType = (typeof AdminUserType)[keyof typeof AdminUserType];
+
+/** `GET /admin/users?status=`. */
+export const AdminUserStatus = { ACTIVE: 'active', LOCKED: 'locked' } as const;
+export type AdminUserStatus = (typeof AdminUserStatus)[keyof typeof AdminUserStatus];
+
 export const ADMIN_USER_LIMITS = {
   pageSizeDefault: 20,
   pageSizeMax: 100,
@@ -69,9 +86,16 @@ export const ADMIN_USER_LIMITS = {
 export const updateUserRoleSchema = z.object({ role: z.enum(Role) });
 export type UpdateUserRole = z.infer<typeof updateUserRoleSchema>;
 
-/** `PUT /admin/users/:id/rooms`: the whole scope (empty = none). POS_STAFF and TICKET_CHECKER only. */
+/**
+ * `PUT /manager/cinemas/:cinemaId/staff/:userId/rooms` (CINEMA_MANAGER only): the whole pick, rooms
+ * of that cinema; empty = every room of it.
+ */
 export const setRoomScopeSchema = z.object({ roomIds: z.array(z.uuid()).max(100) });
 export type SetRoomScope = z.infer<typeof setRoomScopeSchema>;
+
+/** `PUT /admin/users/:id/cinema` (ADMIN): the cinema of a POS_STAFF or TICKET_CHECKER without one. */
+export const setUserCinemaSchema = z.object({ cinemaId: z.uuid() });
+export type SetUserCinema = z.infer<typeof setUserCinemaSchema>;
 
 export const lockUserSchema = z.object({
   reason: z
@@ -93,6 +117,15 @@ export const adminUserSchema = z.object({
   lockedAt: z.string().nullable(),
   lockedReason: z.string().nullable(),
   rooms: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  /**
+   * Where they work: the cinema of a POS_STAFF / TICKET_CHECKER (`cinema_staff`, at most one),
+   * the cinemas a CINEMA_MANAGER runs now (`cinema_managers`); empty for everyone else.
+   */
+  cinemas: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  tier: z.enum(MemberTier),
+  pointsBalance: z.number().int(),
+  /** Tickets of their CONFIRMED bookings. */
+  ticketCount: z.number().int(),
   createdAt: z.string(),
 });
 export type AdminUser = z.infer<typeof adminUserSchema>;
@@ -107,6 +140,10 @@ export const AdminUserErrorCode = {
   INVALID_ROOMS: 'INVALID_ROOMS',
   /** 422: only POS_STAFF and TICKET_CHECKER have a room scope (managers: by cinema). */
   NOT_SCOPED_ROLE: 'NOT_SCOPED_ROLE',
+  /** 403: a CINEMA_MANAGER acting on someone who is not an employee of a cinema they run. */
+  USER_OUT_OF_SCOPE: 'USER_OUT_OF_SCOPE',
+  /** 409: the employee already works for a cinema (moving would orphan their shifts). */
+  STAFF_HAS_CINEMA: 'STAFF_HAS_CINEMA',
   /** 403: the showtime's room is not in the staff member's scope (or managed cinemas). */
   ROOM_OUT_OF_SCOPE: 'ROOM_OUT_OF_SCOPE',
 } as const;

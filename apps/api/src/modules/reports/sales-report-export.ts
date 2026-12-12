@@ -39,13 +39,19 @@ const MONEY_FORMAT = '#,##0" ₫"';
  * amount is a number cell (VND), so the sheet can be summed and checked; the rows of each sheet add
  * up to the summary.
  */
-export async function salesReportXlsx(report: SalesReport): Promise<Buffer> {
+/** UC-M11: a cinema's own export: its name in the title and the extra performance lines. */
+export interface ReportExtra {
+  title: string;
+  lines: [string, string | number][];
+}
+
+export async function salesReportXlsx(report: SalesReport, extra?: ReportExtra): Promise<Buffer> {
   const book = new ExcelJS.Workbook();
   book.creator = 'Ticketify';
 
   const summary = book.addWorksheet('Tổng quan');
   summary.columns = [{ width: 34 }, { width: 22 }];
-  summary.addRow(['Báo cáo doanh thu Ticketify']).font = { bold: true, size: 14 };
+  summary.addRow([extra?.title ?? 'Báo cáo doanh thu Ticketify']).font = { bold: true, size: 14 };
   summary.addRow([filterLine(report)]);
   summary.addRow([]);
   const lines: [string, number, boolean][] = [
@@ -67,6 +73,7 @@ export async function salesReportXlsx(report: SalesReport): Promise<Buffer> {
   }
   const rate = summary.addRow(['Tỷ lệ lấp đầy', report.occupancy.rate ?? '']);
   rate.getCell(2).numFmt = '0.00%';
+  for (const [label, value] of extra?.lines ?? []) summary.addRow([label, value]);
 
   const table = (
     name: string,
@@ -106,7 +113,7 @@ const vnd = (amount: number) => `${formatVnd(amount)} ₫`;
  * 92 rows do not make a useful printout). Drawn with the ticket's Unicode font, so Vietnamese
  * titles print as written.
  */
-export function salesReportPdf(report: SalesReport): Promise<Buffer> {
+export function salesReportPdf(report: SalesReport, extra?: ReportExtra): Promise<Buffer> {
   const fonts = ticketFonts();
   const doc = new PDFDocument({
     size: 'A4',
@@ -122,7 +129,10 @@ export function salesReportPdf(report: SalesReport): Promise<Buffer> {
     doc.on('error', reject);
   });
 
-  doc.font(TicketFont.SEMIBOLD).fontSize(16).text('Báo cáo doanh thu Ticketify');
+  doc
+    .font(TicketFont.SEMIBOLD)
+    .fontSize(16)
+    .text(extra?.title ?? 'Báo cáo doanh thu Ticketify');
   doc.font(TicketFont.REGULAR).fontSize(9).fillColor('#555').text(filterLine(report));
   doc.moveDown().fillColor('#000').fontSize(10);
   const summary: [string, string][] = [
@@ -141,6 +151,7 @@ export function salesReportPdf(report: SalesReport): Promise<Buffer> {
       'Đã hoàn / còn phải hoàn',
       `${vnd(report.totals.refunded)} / ${vnd(report.totals.refundOwed)}`,
     ],
+    ...(extra?.lines ?? []).map(([label, value]): [string, string] => [label, String(value)]),
   ];
   for (const [label, value] of summary) {
     const y = doc.y;

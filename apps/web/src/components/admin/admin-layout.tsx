@@ -1,5 +1,5 @@
 import { ReviewFilter } from '@ticketify/shared';
-import { ExternalLink, LogOut, Menu, X } from 'lucide-react';
+import { LogOut, Menu, UserRound, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Logo } from '@/components/brand/logo';
@@ -143,21 +143,21 @@ function Breadcrumb() {
 
 function TopbarActions() {
   const user = useAuthStore((state) => state.user);
+  const { pathname } = useLocation();
   const [pending, setPending] = useState(false);
   return (
     <div className="flex shrink-0 items-center gap-1">
       <ThemeToggle />
-      <a
-        href="/"
-        target="_blank"
-        rel="noopener"
-        className={cn(iconButton, 'md:w-auto md:gap-2 md:px-3')}
+      <NavLink
+        to={pathname.startsWith('/manager') ? '/manager/profile' : '/admin/profile'}
+        className={({ isActive }) =>
+          cn(iconButton, 'md:w-auto md:gap-2 md:px-3', isActive && 'text-brand')
+        }
       >
-        <ExternalLink className="size-4" aria-hidden />
-        <span className="hidden text-sm md:inline">Về trang khách</span>
-        <span className="sr-only md:hidden">Về trang khách</span>
-        <span className="sr-only"> (mở tab mới)</span>
-      </a>
+        <UserRound className="size-4" aria-hidden />
+        <span className="hidden text-sm md:inline">Tài khoản</span>
+        <span className="sr-only md:hidden">Tài khoản</span>
+      </NavLink>
       {user && (
         <button
           type="button"

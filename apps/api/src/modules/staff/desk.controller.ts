@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiConflictResponse,
@@ -22,7 +22,7 @@ import { IDEMPOTENCY_KEY_HEADER, IdempotencyKey } from '../bookings/idempotency-
 import { ConcessionsService } from './concessions.service';
 import { DeskService } from './desk.service';
 import { BOOKING_ID } from './pos.controller';
-import { ConcessionDto, LookupQueryDto } from './dto/pos.dto';
+import { ConcessionDto, LookupQueryDto, ReprintDto } from './dto/pos.dto';
 
 /** Counter desk work: snacks without a ticket (UC-S02), look-up and paper tickets (UC-S03). */
 @ApiTags('staff')
@@ -59,6 +59,19 @@ export class DeskController {
   })
   lookup(@CurrentUser() user: AuthUser, @Query() query: LookupQueryDto): Promise<Booking[]> {
     return this.desk.lookup(user, query.q);
+  }
+
+  /** UC-M06: another copy, approved by the cinema's manager (email + PIN) with a reason. */
+  @Post('bookings/:id/reprint')
+  @HttpCode(HttpStatus.OK)
+  @ApiConflictResponse({ description: 'TICKET_CHECKED_IN (3a, details.checkedInAt)' })
+  @ApiForbiddenResponse({ description: 'MANAGER_PIN_INVALID' })
+  reprint(
+    @CurrentUser() user: AuthUser,
+    @Param('id', BOOKING_ID) id: string,
+    @Body() dto: ReprintDto,
+  ): Promise<TicketPrint> {
+    return this.desk.reprint(user, id, dto);
   }
 
   @Get('bookings/:id/print')

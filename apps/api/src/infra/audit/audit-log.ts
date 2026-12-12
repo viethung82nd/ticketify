@@ -21,6 +21,8 @@ export const AuditAction = {
   USER_UNLOCKED: 'user.unlocked',
   /** UC-S03: staff printed the paper tickets of a booking (each print, first one included). */
   TICKETS_PRINTED: 'tickets.printed',
+  /** UC-S05: staff took back their own check-ins a moment after scanning (wrong ticket, wrong seat). */
+  CHECK_IN_UNDONE: 'tickets.check_in_undone',
   /** UC-S01: staff sold seats leaving a single empty seat between them, with a reason. */
   ORPHAN_SEAT_OVERRIDE: 'booking.orphan_seat_override',
   /** UC-S06: staff took a broken seat out of sale, or put it back. */
@@ -31,16 +33,58 @@ export const AuditAction = {
   CINEMA_MANAGER_REMOVED: 'cinema.manager_removed',
   /** An admin opened (ACTIVE) or closed (INACTIVE) a cinema. */
   CINEMA_STATUS_CHANGED: 'cinema.status_changed',
+  /** UC-M10: a manager created an employee of their cinema, changed one, or planned shifts. */
+  STAFF_CREATED: 'staff.created',
+  STAFF_UPDATED: 'staff.updated',
+  STAFF_SHIFTS_SET: 'staff.shifts_set',
+  /** UC-M01: a showtime without bookings moved or its audio changed; cancelled; a day copied. */
+  SHOWTIME_UPDATED: 'showtime.updated',
+  SHOWTIME_CANCELLED: 'showtime.cancelled',
+  SHOWTIME_SCHEDULE_COPIED: 'showtime.schedule_copied',
+  /** UC-M02: moved to another room, with the seat mapping. */
+  SHOWTIME_REASSIGNED: 'showtime.reassigned',
+  /** UC-M04: refund asked, approved (booking REFUNDED) or rejected. */
+  REFUND_REQUESTED: 'refund.requested',
+  REFUND_APPROVED: 'refund.approved',
+  REFUND_REJECTED: 'refund.rejected',
+  /** UC-M05: booking replaced by a new one (another showtime and/or seats). */
+  BOOKING_EXCHANGED: 'booking.exchanged',
+  /** UC-M06: a copy of the tickets printed with a manager's approval; a counter discount approved. */
+  TICKETS_REPRINTED: 'tickets.reprinted',
+  POS_DISCOUNT_APPROVED: 'pos.discount_approved',
+  /** UC-M09: a manager asked the gateway about a payment of their cinema. */
+  PAYMENT_QUERIED: 'payment.queried',
+  /** UC-M07: pause switch or warning level of a product at a cinema. */
+  INVENTORY_SETTINGS_CHANGED: 'inventory.settings_changed',
+  /** UC-M08: a manager counted a till and closed the shift. */
+  POS_SHIFT_CLOSED: 'pos_shift.closed',
+  /** UC-M12: a manager's or the platform admin's action on a cinema feedback. */
+  FEEDBACK_RESPONDED: 'feedback.responded',
+  FEEDBACK_RESOLVED: 'feedback.resolved',
+  FEEDBACK_INCIDENT: 'feedback.incident',
+  FEEDBACK_REPORTED: 'feedback.reported',
+  FEEDBACK_HIDE_REQUESTED: 'feedback.hide_requested',
+  FEEDBACK_MODERATED: 'feedback.moderated',
+  /** UC-M03: room status; seats put under / taken out of long-term maintenance. */
+  ROOM_STATUS_CHANGED: 'room.status_changed',
+  SEATS_MAINTENANCE: 'room.seats_maintenance',
+  SEATS_RESTORED: 'room.seats_restored',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 
 /** The kind of row an action was about; `entityId` is that row's id. */
 export const AuditEntity = {
   BOOKING: 'booking',
+  REFUND_REQUEST: 'refund_request',
   PAYMENT: 'payment',
   USER: 'user',
   SEAT_INCIDENT: 'seat_incident',
   CINEMA: 'cinema',
+  SHOWTIME: 'showtime',
+  ROOM: 'room',
+  PRODUCT: 'product',
+  POS_SHIFT: 'pos_shift',
+  CINEMA_FEEDBACK: 'cinema_feedback',
 } as const;
 export type AuditEntity = (typeof AuditEntity)[keyof typeof AuditEntity];
 
@@ -55,6 +99,8 @@ export interface AuditLogInput {
   /** The fields the action changed, as they were and as they became. */
   before: Prisma.InputJsonObject;
   after: Prisma.InputJsonObject;
+  /** MC-7: the cinema the action was about, when it was about one. */
+  cinemaId?: string | null;
 }
 
 /**
@@ -72,6 +118,7 @@ export async function writeAuditLog(tx: Tx, entry: AuditLogInput, now: Date): Pr
       note: entry.note,
       before: entry.before,
       after: entry.after,
+      cinemaId: entry.cinemaId ?? null,
       createdAt: now,
     },
     select: { id: true },

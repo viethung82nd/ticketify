@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { BookingsModule } from '../bookings/bookings.module';
+import { CinemaOpsModule } from '../cinema-ops/cinema-ops.module';
 import { TicketCodes } from '../payment/seat-settlement';
 import { RealtimeModule } from '../realtime/realtime.module';
 import { ShowtimesModule } from '../showtimes/showtimes.module';
@@ -16,7 +17,7 @@ import { StaffService } from './staff.service';
 
 /** Counter staff: point of sale, check-in desk, broken seats (UC-S01–S06). */
 @Module({
-  imports: [ShowtimesModule, BookingsModule, RealtimeModule, TicketsModule],
+  imports: [ShowtimesModule, BookingsModule, RealtimeModule, TicketsModule, CinemaOpsModule],
   controllers: [StaffController, PosController, DeskController, SeatIncidentsController],
   providers: [
     StaffService,

@@ -1,7 +1,16 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TICKET_LIMITS } from '@ticketify/shared';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, IsUUID, Length, ValidateIf } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  ValidateIf,
+} from 'class-validator';
 import { trimValue } from '../../../common/dto/transforms';
 
 /** Trims and upper-cases a hand-typed code, so `k7px…` and ` K7PX… ` both work. */
@@ -38,4 +47,18 @@ export class CheckInDto {
   @IsOptional()
   @IsUUID()
   showtimeId?: string;
+}
+
+/** Body of `POST /tickets/check-in/undo`: ticket codes, upper-cased like a typed code. */
+export class CheckInUndoDto {
+  @ApiProperty({ type: [String], description: 'Ticket codes checked in a moment ago' })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(TICKET_LIMITS.undoCodesMax)
+  @IsString({ each: true })
+  @Length(1, 64, { each: true })
+  @Transform(({ value }: { value: unknown }) =>
+    Array.isArray(value) ? value.map((code) => upperTrim({ value: code })) : value,
+  )
+  codes!: string[];
 }

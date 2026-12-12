@@ -5,6 +5,7 @@ import {
   type Booking,
   type CheckInResponse,
   CheckInResult,
+  type CheckInUndoResponse,
   type MyTickets,
   type Page,
   Role,
@@ -174,6 +175,7 @@ describe('Check-in — POST /tickets/check-in (real Postgres + Redis)', () => {
       ticket: {
         code: ticket.code,
         seatLabel: 'A1',
+        seatType: 'STANDARD',
         status: 'CHECKED_IN',
         movieTitle: scene.movie.title,
         roomName: scene.room.name,
@@ -284,6 +286,22 @@ describe('Check-in — POST /tickets/check-in (real Postgres + Redis)', () => {
     expect(await stored(ticket.code)).toMatchObject({ status: 'ISSUED', checkedInAt: null });
   });
 
+  it('before the doors open (25 min before 12:30) a ticket is TOO_EARLY; from 12:05 it is OK', async () => {
+    const scene = await sold(1);
+    const ticket = scene.tickets[0]!;
+    clock.set('2026-11-05T12:04:59.999Z');
+    const early = app.get(AccessTokenIssuer).issue({ id: staffId, role: Role.STAFF }).token;
+
+    const res = await scan(early, { token: ticketToken(ticket.code, QR_SECRET) });
+
+    expect(bodyOf<CheckInResponse>(res).result).toBe(CheckInResult.TOO_EARLY);
+    expect(await stored(ticket.code)).toMatchObject({ status: 'ISSUED', checkedInAt: null });
+
+    clock.set('2026-11-05T12:05:00.000Z');
+    const open = await scan(early, { token: ticketToken(ticket.code, QR_SECRET) });
+    expect(bodyOf<CheckInResponse>(open).result).toBe(CheckInResult.OK);
+  });
+
   it.each([
     ['an unknown code', { code: 'NOSUCHCODE12' }],
     [
@@ -311,6 +329,89 @@ describe('Check-in — POST /tickets/check-in (real Postgres + Redis)', () => {
 
     expect(bodyOf<CheckInResponse>(res).result).toBe(CheckInResult.NOT_FOUND);
     expect(await stored(ticket.code)).toMatchObject({ status: 'ISSUED' });
+  });
+
+  describe('undo (a ticket scanned by mistake)', () => {
+    const undo = (token: string, codes: string[]) =>
+      request(app.getHttpServer())
+        .post('/tickets/check-in/undo')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ codes });
+
+    it('puts back only your own check-ins of the last 30 s', async () => {
+      const scene = await sold(3);
+      const [mine, old, theirs] = scene.tickets.map((ticket) => ticket.code) as [
+        string,
+        string,
+        string,
+      ];
+      await scan(staffToken, { code: old });
+      clock.advance({ seconds: 31 });
+      await scan(staffToken, { code: mine });
+      await scan(adminToken, { code: theirs });
+      const fresh = app.get(AccessTokenIssuer).issue({ id: staffId, role: Role.STAFF }).token;
+
+      const res = await undo(fresh, [mine.toLowerCase(), old, theirs, 'NOSUCHCODE12']);
+
+      expect(res.status).toBe(200);
+      expect(bodyOf<CheckInUndoResponse>(res)).toEqual({ codes: [mine] });
+      expect(await stored(mine)).toEqual({
+        status: 'ISSUED',
+        checkedInAt: null,
+        checkedInById: null,
+      });
+      expect((await stored(old)).status).toBe('CHECKED_IN');
+      expect((await stored(theirs)).status).toBe('CHECKED_IN');
+      // In again at once.
+      expect(bodyOf<CheckInResponse>(await scan(fresh, { code: mine })).result).toBe(
+        CheckInResult.OK,
+      );
+    });
+
+    it('takes back a group in one entry of the audit log; nothing undone, nothing logged', async () => {
+      const scene = await sold(2);
+      const codes = scene.tickets.map((ticket) => ticket.code);
+      for (const code of codes) await scan(staffToken, { code });
+      const audit = () =>
+        db.prisma.auditLog.findMany({
+          where: { entityId: scene.booking.id, action: 'tickets.check_in_undone' },
+        });
+
+      // Someone else's scans are not theirs to take back.
+      expect(bodyOf<CheckInUndoResponse>(await undo(adminToken, codes)).codes).toEqual([]);
+      expect(await audit()).toEqual([]);
+
+      const res = await undo(staffToken, codes);
+
+      expect(bodyOf<CheckInUndoResponse>(res).codes.sort()).toEqual([...codes].sort());
+      const [entry, ...more] = await audit();
+      expect(more).toEqual([]);
+      expect(entry).toMatchObject({
+        entityType: 'booking',
+        actorId: staffId,
+        cinemaId: scene.room.cinemaId,
+        before: { status: 'CHECKED_IN', seats: expect.arrayContaining(['A1', 'A2']) as unknown },
+        after: { status: 'ISSUED', codes: expect.arrayContaining(codes) as unknown },
+      });
+    });
+
+    it('400 for no codes, 403 for a plain user', async () => {
+      expect((await undo(staffToken, [])).status).toBe(400);
+      expect((await undo(userToken, ['ABC'])).status).toBe(403);
+    });
+  });
+
+  it('a booking code still waiting for payment is UNPAID', async () => {
+    const scene = await sold(1);
+    await db.prisma.booking.update({
+      where: { id: scene.booking.id },
+      data: { status: 'PENDING' },
+    });
+    await db.prisma.ticket.deleteMany({ where: { bookingId: scene.booking.id } });
+
+    const res = await scan(staffToken, { code: scene.booking.code });
+
+    expect(bodyOf<CheckInResponse>(res)).toEqual({ result: CheckInResult.UNPAID });
   });
 
   it('an admin may scan as well', async () => {

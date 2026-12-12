@@ -27,6 +27,20 @@ erDiagram
     cinemas ||--o{ rooms : "has"
     cinemas ||--o{ cinema_managers : "managed by"
     users ||--o{ cinema_managers : "manages"
+    cinemas ||--o{ cinema_staff : "employs"
+    users ||--o| cinema_staff : "works at"
+    cinema_staff ||--o{ staff_shifts : "plans"
+    bookings ||--o{ refund_requests : "UC-M04"
+    cinemas ||--o{ refund_requests : ""
+    payments |o--o{ refund_requests : "the payment refunded"
+    bookings ||--o| booking_exchanges : "old (EXCHANGED)"
+    bookings ||--o| booking_exchanges : "new (CONFIRMED)"
+    tickets ||--o{ ticket_reprints : "UC-M06"
+    product_stocks ||--o{ inventory_transactions : "UC-M07 history"
+    pos_shifts ||--o{ payments : "UC-M08 counter money"
+    pos_shifts ||--o{ concession_orders : "UC-M08"
+    pos_shifts ||--o{ refund_requests : "UC-M08 cash out"
+    bookings ||--o| cinema_feedback : "UC-M12"
     rooms ||--o{ seats : "contains"
     users ||--o{ staff_room_scopes : "may act in"
     rooms ||--o{ staff_room_scopes : ""
@@ -81,6 +95,7 @@ erDiagram
         text locked_reason "nullable, CHECK set with locked_at"
         timestamptz terms_accepted_at "nullable"
         uuid favorite_cinema_id FK "nullable, cinemas ON DELETE SET NULL"
+        text manager_pin_hash "nullable, argon2id of the 6-digit approval PIN (MC-5)"
         date date_of_birth "nullable"
         member_tier tier "MEMBER | VIP | VVIP, never down"
         int lifetime_spend "CHECK >= 0"
@@ -110,6 +125,71 @@ erDiagram
         timestamptz unassigned_at "nullable; set = replaced or removed, row kept"
     }
 
+    cinema_staff {
+        uuid user_id PK,FK "a POS_STAFF or TICKET_CHECKER: one cinema each (MC-3)"
+        uuid cinema_id FK "index"
+        uuid assigned_by_id FK "nullable, users ON DELETE SET NULL"
+        timestamptz assigned_at
+    }
+
+    staff_shifts {
+        uuid id PK
+        uuid cinema_id FK "(user_id, cinema_id) → cinema_staff: always the employee's cinema"
+        uuid user_id FK "UK (user_id, date, slot)"
+        date date "cinema calendar day; index (cinema_id, date)"
+        shift_slot slot "MORNING | AFTERNOON | EVENING"
+        uuid created_by_id FK "nullable, users ON DELETE SET NULL"
+        timestamptz created_at
+    }
+
+    refund_requests {
+        uuid id PK
+        uuid pos_shift_id FK "nullable; UC-M08 till a counter refund came out of"
+        uuid cinema_id FK "the booking's cinema, never the client's"
+        uuid booking_id FK "one PENDING and one APPROVED per booking (partial UK)"
+        refund_status status "PENDING | APPROVED | REJECTED"
+        refund_reason reason "CUSTOMER_CANCEL | TECHNICAL_FAULT | POS_MISTAKE | OTHER"
+        text note
+        uuid requested_by_id FK
+        timestamptz requested_at
+        uuid decided_by_id FK "approver (PIN) or rejecter"
+        timestamptz decided_at
+        text decision_note
+        refund_method method "COUNTER | PROVIDER | NONE"
+        int amount "CHECK >= 0"
+        uuid payment_id FK
+        boolean policy_exception "after the start / check-in without TECHNICAL_FAULT"
+        text exception_reason
+        int points_reversed
+        boolean stock_returned
+    }
+
+    booking_exchanges {
+        uuid id PK
+        uuid cinema_id FK
+        uuid old_booking_id FK "UK; becomes EXCHANGED, tickets VOID"
+        uuid new_booking_id FK "UK; CONFIRMED, total = collected"
+        int old_value "paid for the old seats"
+        int new_value "new seats, same audiences"
+        int delta "CHECK = new_value - old_value"
+        int collected "CHECK = GREATEST(delta, 0)"
+        uuid payment_id FK "CASH / CARD_POS on the new booking; NULL iff collected = 0"
+        uuid approved_by_id FK "manager (PIN)"
+        text orphan_override_reason
+        timestamptz created_at
+    }
+
+    ticket_reprints {
+        uuid id PK
+        uuid ticket_id FK "never CHECKED_IN when reprinted"
+        uuid booking_id FK
+        uuid cinema_id FK
+        uuid requested_by_id FK "POS staff"
+        uuid approved_by_id FK "manager (email + PIN)"
+        text reason
+        timestamptz created_at
+    }
+
     staff_room_scopes {
         uuid user_id PK,FK
         uuid room_id PK,FK
@@ -130,6 +210,7 @@ erDiagram
 
     concession_orders {
         uuid id PK
+        uuid pos_shift_id FK "nullable; UC-M08 counter till (must be OPEN)"
         text code UK
         uuid staff_id FK "UK(staff_id, idempotency_key)"
         uuid cinema_id FK "whose stock the order took"
@@ -236,6 +317,9 @@ erDiagram
         int rows
         int cols
         room_format format "F2D | F3D | IMAX | F4DX, default F2D"
+        room_status status "ACTIVE | INACTIVE | MAINTENANCE (UC-M03)"
+        text status_reason "required unless ACTIVE (CHECK)"
+        timestamptz status_until "expected end of maintenance"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -260,6 +344,7 @@ erDiagram
         timestamptz ends_at "CHECK ends_at > starts_at"
         showtime_status status "SCHEDULED | CANCELLED"
         boolean is_special "no member price, no voucher"
+        showtime_audio audio "SUBTITLED | DUBBED | ORIGINAL (UC-M01)"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -321,7 +406,71 @@ erDiagram
         uuid product_id PK,FK "ON DELETE CASCADE"
         uuid cinema_id PK,FK "ON DELETE RESTRICT"
         int quantity "CHECK >= 0; units left to sell there; no row = 0"
+        boolean sale_paused "UC-M07: hidden from sale at this cinema"
+        int min_quantity "UC-M07: low-stock level; CHECK >= 0"
         timestamptz updated_at
+    }
+
+    cinema_feedback {
+        uuid id PK
+        uuid cinema_id FK "the booking's cinema"
+        uuid user_id FK "author = booking owner"
+        uuid booking_id FK,UK "one per booking"
+        int rating "CHECK 1..5"
+        feedback_category category "SERVICE | FACILITY | CLEANLINESS | OTHER"
+        text content
+        feedback_status status "OPEN | RESPONDED | RESOLVED"
+        feedback_visibility visibility "VISIBLE | HIDE_REQUESTED | HIDDEN"
+        text response "nullable; with responded_by_id and responded_at (CHECK)"
+        uuid responded_by_id FK "nullable"
+        timestamptz responded_at "nullable"
+        uuid resolved_by_id FK "nullable; required when RESOLVED"
+        timestamptz resolved_at "nullable"
+        boolean facility_incident
+        text incident_note "nullable"
+        uuid reported_by_id FK "nullable"
+        timestamptz reported_at "nullable"
+        text report_reason "nullable"
+        text hide_reason "required unless VISIBLE (CHECK)"
+        uuid moderated_by_id FK "nullable, platform admin"
+        timestamptz moderated_at "nullable"
+        text moderation_note "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    pos_shifts {
+        uuid id PK
+        uuid cinema_id FK
+        uuid staff_id FK "UK(staff_id, cinema_id) WHERE status = OPEN"
+        pos_shift_status status "OPEN | CLOSE_REQUESTED | CLOSED"
+        int opening_float "CHECK >= 0"
+        timestamptz opened_at
+        timestamptz close_requested_at "nullable"
+        timestamptz closed_at "nullable"
+        uuid closed_by_id FK "nullable, the approving manager"
+        int cash_sales "nullable, stored at closing"
+        int card_sales "nullable"
+        int cash_refunds "nullable"
+        int cash_system "nullable; float + cash sales - cash refunds"
+        int cash_actual "nullable; counted, CHECK >= 0"
+        int diff "nullable; = cash_actual - cash_system"
+        text explanation "required when diff <> 0 (CHECK)"
+        jsonb denominations "nullable, counted notes"
+    }
+
+    inventory_transactions {
+        uuid id PK
+        bigint seq "order within one instant"
+        uuid cinema_id FK
+        uuid product_id FK "ON DELETE CASCADE"
+        inventory_txn_type type "RECEIPT | ADJUSTMENT | WRITE_OFF | SALE | RETURN"
+        int quantity "signed; CHECK <> 0"
+        int balance_after
+        text reason "nullable"
+        uuid actor_id FK "nullable = system"
+        text reference "nullable"
+        timestamptz created_at "written by trigger product_stocks_history"
     }
 
     combo_items {
@@ -357,7 +506,7 @@ erDiagram
         text code UK
         uuid user_id FK "UK(user_id, idempotency_key)"
         uuid showtime_id FK
-        booking_status status "PENDING | CONFIRMED | NEEDS_REVIEW | EXPIRED"
+        booking_status status "PENDING | CONFIRMED | NEEDS_REVIEW | EXPIRED | REFUNDED | EXCHANGED"
         sales_channel channel "WEB | POS | KIOSK, default WEB"
         text customer_phone "nullable; walk-in customer at the counter"
         int subtotal
@@ -403,6 +552,7 @@ erDiagram
         ticket_status status "ISSUED | CHECKED_IN | VOID"
         timestamptz checked_in_at "nullable"
         uuid checked_in_by_id FK "nullable, staff user"
+        int print_count "UC-M06: paper copies; CHECK >= 0"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -410,6 +560,7 @@ erDiagram
     payments {
         uuid id PK
         uuid booking_id FK "UK(booking_id) WHERE status = SUCCESS"
+        uuid pos_shift_id FK "nullable; UC-M08 counter till (must be OPEN)"
         payment_provider provider "VNPAY | MOMO | SEPAY | CASH | CARD_POS, default VNPAY"
         text txn_ref UK "vnp_TxnRef (VNPay) | orderId (MoMo) | payment code (SePay)"
         int amount
@@ -509,6 +660,7 @@ erDiagram
         text note "nullable, required by the endpoint"
         jsonb before "nullable"
         jsonb after "nullable"
+        uuid cinema_id FK "nullable, the cinema it was about (MC-7); index (cinema_id, created_at)"
         timestamptz created_at "index"
     }
 
@@ -549,4 +701,4 @@ erDiagram
 - `outbox_events` and `notifications` are written by the API and consumed by the worker (phase 4).
 - `audit_logs` is append-only: one row per admin action taken by hand (ROADMAP 3.8). `bookings.review_resolved_at` is the current state, the log is the history; marking a NEEDS_REVIEW booking handled changes neither the booking status nor the payment, because refunds are manual.
 - `vouchers` has no usage counter: uses are counted from `voucher_usages` (`RESERVED` + `CONSUMED`) under `SELECT … FOR UPDATE` on the voucher (PLAN section 6). A voucher that any booking used cannot be deleted (`ON DELETE RESTRICT`); switch it off instead.
-- Counter sales (UC-S01–S06, docs/STAFF_PLAN.md): a counter booking is an ordinary booking with `channel = POS`, owned by the member of staff who sold it and paid by a `CASH` or `CARD_POS` payment. Snacks sold without a ticket are `concession_orders`; they take the stock of the cinema they are sold at directly. Product stock is counted per cinema in `product_stocks` (ROADMAP C.2): a hold takes it from the cinema of the showtime's room. A `BLOCKED` seat belongs to no booking and has an open `seat_incidents` row.
+- Counter sales (UC-S01–S06, docs/STAFF_PLAN.md): a counter booking is an ordinary booking with `channel = POS`, owned by the member of staff who sold it and paid by a `CASH` or `CARD_POS` payment. Snacks sold without a ticket are `concession_orders`; they take the stock of the cinema they are sold at directly. Product stock is counted per cinema in `product_stocks` (ROADMAP C.2): a hold takes it from the cinema of the showtime's room. A `BLOCKED` seat belongs to no booking and has an open `seat_incidents` row; while a room-wide incident (`showtime_id` NULL, UC-M03 long-term maintenance) is open, the trigger `showtime_seats_keep_maintenance` turns any release of that seat back to `BLOCKED`.

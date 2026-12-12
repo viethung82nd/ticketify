@@ -3,6 +3,7 @@ import { CircleCheck } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { PosConcessions } from '@/components/staff/pos-concessions';
 import { PosLookup, PrintTicketsButton } from '@/components/staff/pos-lookup';
+import { PosTill } from '@/components/staff/pos-till';
 import { PosShowtimePicker } from '@/components/staff/pos-showtime-picker';
 import { PosTicketSale } from '@/components/staff/pos-ticket-sale';
 import { Button } from '@/components/ui/button';
@@ -39,12 +40,13 @@ function Sold({ result, onNext }: { result: PosCheckoutResult; onNext: () => voi
   );
 }
 
-type Tab = 'tickets' | 'snacks' | 'lookup';
+type Tab = 'tickets' | 'snacks' | 'lookup' | 'till';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'tickets', label: 'Vé & suất chiếu' },
   { id: 'snacks', label: 'Bắp nước' },
   { id: 'lookup', label: 'Tra cứu / In lại' },
+  { id: 'till', label: 'Ca quầy' },
 ];
 
 /** Tickets for one showtime, from picking it to the change handed back (UC-S01, S04). */
@@ -99,6 +101,7 @@ export function PosPage() {
     tickets: <TicketsTab />,
     snacks: <PosConcessions />,
     lookup: <PosLookup />,
+    till: <PosTill />,
   };
   return (
     <div>

@@ -46,6 +46,14 @@ const STATUS: Record<BookingStatus, { label: string; className: string }> = {
     label: 'Hết hạn',
     className: 'border-line/15 bg-line/5 text-muted-foreground',
   },
+  [BookingStatus.REFUNDED]: {
+    label: 'Đã hoàn',
+    className: 'border-line/15 bg-line/5 text-muted-foreground',
+  },
+  [BookingStatus.EXCHANGED]: {
+    label: 'Đã đổi',
+    className: 'border-line/15 bg-line/5 text-muted-foreground',
+  },
 };
 
 const BOOKING_STATUSES = Object.values(BookingStatus);

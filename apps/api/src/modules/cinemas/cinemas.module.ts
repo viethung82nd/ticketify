@@ -22,5 +22,6 @@ import { ManagerCinemaController, ManagerCinemasController } from './manager-cin
     ManagerCinemaController,
   ],
   providers: [CinemasService, CinemaAccessGuard],
+  exports: [CinemasService, CinemaAccessGuard],
 })
 export class CinemasModule {}
