@@ -33,6 +33,8 @@ const showtime = (id: number, room: typeof ROOM_1, goodSeatsLeft: number) => ({
   room,
   startsAt: STARTS,
   endsAt: '2099-01-01T14:00:00.000Z',
+  adsMinutes: 15,
+  filmStartsAt: '2099-01-01T12:15:00.000Z',
   status: 'SCHEDULED',
   isSpecial: false,
   audio: 'SUBTITLED',

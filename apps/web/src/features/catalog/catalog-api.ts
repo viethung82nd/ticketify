@@ -20,6 +20,8 @@ import {
   type PosterUpload,
   type PosterUploadRequest,
   posterUploadSchema,
+  type SchedulableMovie,
+  schedulableMovieSchema,
   type UpdateMovieRequest,
 } from '@ticketify/shared';
 import axios from 'axios';
@@ -153,4 +155,16 @@ export async function putToStorage(
       if (event.total) onProgress(Math.round((event.loaded / event.total) * 100));
     },
   });
+}
+
+/** Movies open for scheduling and not ENDED: the choices of every showtime form. */
+export async function listSchedulableMovies(): Promise<SchedulableMovie[]> {
+  const res = await apiClient.get<unknown>('/manager/cinemas/schedulable-movies');
+  return z.array(schedulableMovieSchema).parse(res.data);
+}
+
+/** ADMIN: open or lock a movie for new showtimes (`PATCH /admin/movies/:id/schedule`). */
+export async function setMovieSchedule(id: string, open: boolean): Promise<AdminMovie> {
+  const res = await apiClient.patch<unknown>(`/admin/movies/${id}/schedule`, { open });
+  return adminMovieSchema.parse(res.data);
 }

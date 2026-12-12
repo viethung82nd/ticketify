@@ -48,6 +48,20 @@ const blankToUndefined = (value: string) => value || undefined;
  * The unlocked CINEMA_MANAGER accounts, for the manager pickers.
  * shortcut: first 20 by the users list order; add a search box when there are more managers.
  */
+/** 1440 → "00:00", 1500 → "01:00". */
+const minutesToTime = (minutes: number) =>
+  `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+/** "01:00" → 1500: a time before 06:00 is after midnight; an empty value keeps midnight. */
+function timeToClosingMinutes(time: string): number {
+  const [h, m] = time.split(':').map(Number);
+  if (h === undefined || m === undefined || Number.isNaN(h) || Number.isNaN(m)) {
+    return CINEMA_LIMITS.closingMinutesDefault;
+  }
+  const minutes = h * 60 + m;
+  return minutes < 6 * 60 ? minutes + 24 * 60 : Math.max(minutes, CINEMA_LIMITS.closingMinutesMin);
+}
+
 function useManagerOptions() {
   const users = useAdminUsers({ role: Role.CINEMA_MANAGER });
   return { ...users, options: (users.data?.items ?? []).filter((user) => !user.lockedAt) };
@@ -58,6 +72,10 @@ function CinemaForm({ cinema, onDone }: { cinema?: AdminCinema; onDone: () => vo
   const queryClient = useQueryClient();
   const managers = useManagerOptions();
   const [formError, setFormError] = useState<string | null>(null);
+  // As the time input shows it; before 06:00 means after midnight (the bulk schedule warns past it).
+  const [closing, setClosing] = useState(
+    minutesToTime(cinema?.closingMinutes ?? CINEMA_LIMITS.closingMinutesDefault),
+  );
   const {
     register,
     handleSubmit,
@@ -75,8 +93,9 @@ function CinemaForm({ cinema, onDone }: { cinema?: AdminCinema; onDone: () => vo
     },
   });
 
-  const onSubmit = async ({ code, managerId, ...details }: CreateCinemaRequest) => {
+  const onSubmit = async ({ code, managerId, ...rest }: CreateCinemaRequest) => {
     setFormError(null);
+    const details = { ...rest, closingMinutes: timeToClosingMinutes(closing) };
     try {
       if (cinema) await updateCinema(cinema.id, details);
       else await createCinema({ code, managerId, ...details });
@@ -148,6 +167,12 @@ function CinemaForm({ cinema, onDone }: { cinema?: AdminCinema; onDone: () => vo
             maxLength={CINEMA_LIMITS.emailMax}
             {...register('email', { setValueAs: blankToNull })}
           />
+        </FormField>
+        <FormField
+          label="Giờ đóng cửa"
+          hint="Từ 10:00 đến 06:00 sáng hôm sau. Tạo suất hàng loạt cảnh báo phim kết thúc sau giờ này."
+        >
+          <Input type="time" value={closing} onChange={(e) => setClosing(e.target.value)} />
         </FormField>
       </div>
       {!cinema && (
