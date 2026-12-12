@@ -378,8 +378,12 @@ describe('Admin users, room scopes and locks (real Postgres + Redis)', () => {
       as(a.id, 'patch', `/admin/users/${b.id}/role`, { role: Role.USER }),
       as(b.id, 'patch', `/admin/users/${a.id}/role`, { role: Role.USER }),
     ]);
-    expect([ra.status, rb.status].sort()).toEqual([200, 409]);
-    expect(errorOf(ra.status === 409 ? ra : rb).code).toBe('LAST_ADMIN');
+    // The loser is refused either way: 409 LAST_ADMIN when both got past the session check, or 403
+    // when the winner's demotion committed first and the session check saw the loser's new role.
+    const loser = ra.status === 200 ? rb : ra;
+    expect([ra.status, rb.status]).toContain(200);
+    expect([403, 409]).toContain(loser.status);
+    if (loser.status === 409) expect(errorOf(loser).code).toBe('LAST_ADMIN');
     expect(await db.prisma.user.count({ where: { role: Role.ADMIN, lockedAt: null } })).toBe(1);
   });
 });
