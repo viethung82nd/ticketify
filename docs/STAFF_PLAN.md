@@ -18,6 +18,7 @@ Lập ngày 05/12/2026. Chủ dự án giao Claude tự quyết; các quyết đ
 | S10 | Ghế hỏng (UC-S06) | `ShowtimeSeatStatus.BLOCKED` và bảng `seat_incidents`. Theo suất, hoặc cả phòng (mọi suất chưa kết thúc, và suất tạo mới trong lúc sự cố còn mở được tạo sẵn ghế BLOCKED; không đụng `seats.is_active` nên mở lại là trả ghế về nguyên trạng). Khóa tất cả hoặc không ghế nào: có ghế HELD/SOLD thì `409` |
 | S11 | Check-in đã dùng | Trả giờ soát và tên nhân viên đã soát. Không lưu thiết bị |
 | S12 | In vé | Trang in khổ 80 mm bằng CSS `@media print` của trình duyệt. In lại ghi `AuditLog` |
+| S13 | Nâng cấp màn soát vé (12/12/2026, **chờ duyệt**) | Camera giải mã QR bằng `jsqr` (JS thuần, tải khi mở camera) thay `BarcodeDetector`, chạy mọi trình duyệt có camera qua HTTPS/localhost; bíp bằng Web Audio. Hoàn tác: `POST /tickets/check-in/undo` (quyền CHECK_IN), chỉ vé chính nhân viên đó soát trong 30 s (UI hiện nút 10 s), tối đa 10 mã, mỗi đơn bị hoàn tác ghi một dòng AuditLog `tickets.check_in_undone`. Mã đơn đang chờ thanh toán trả `UNPAID`. `CheckedTicket` thêm `seatType`. `GET /staff/showtimes/:id/tickets` (quyền CHECK_IN, kiểm phạm vi phòng) chỉ trả ghế, mã vé, mã đơn, trạng thái, không có tên/SĐT; `GET /staff/showtimes/:id/tickets/search?q=` tìm phía server theo ghế, mã đơn hoặc ≥3 số điện thoại, tối đa 8 kết quả, tên và SĐT che sẵn từ server (đơn quầy chỉ có SĐT khách). Cửa mở soát 25 phút trước giờ chiếu (`TICKET_LIMITS.doorsOpenMinutes`); quét sớm hơn trả `TOO_EARLY`, vé vẫn ISSUED; sau giờ chiếu vẫn soát khách đến muộn tới `endsAt`; cửa giữ suất đang soát tới khi nó kết thúc, suất kế tiếp mở cửa thì chỉ hiện gợi ý kèm nút chuyển, tự chuyển khi suất đang soát kết thúc. Màn soát chỉ hiện suất hôm nay của phòng trực, tự chọn suất khi chỉ có một suất đang mở (nhiều phòng cùng mở thì nhân viên chọn); không chọn suất thì không soát được; suất chưa mở hoặc đã kết thúc chỉ xem. `/staff/lookup` cần quyền POS_SELL nên cửa không dùng. Phòng đang trực lưu theo thiết bị (localStorage), lọc cả danh sách suất ở quầy. "Báo quầy đổi ghế" chép thông tin đơn vào clipboard, chưa có kênh nhắn trực tiếp cho quầy |
 
 ## Milestone
 
@@ -34,3 +35,10 @@ Lập ngày 05/12/2026. Chủ dự án giao Claude tự quyết; các quyết đ
 - Bộ chọn suất ở quầy đếm "còn N" vẫn tính cả ghế BLOCKED là ghế trống.
 - Tiến độ soát vé cập nhật bằng polling 5 giây, chưa qua realtime.
 - Bán bắp nước không gắn với phòng nên không lọc theo phạm vi phòng của nhân viên.
+
+### TODO màn soát vé (S13)
+
+- [ ] Suất chiếu qua nửa đêm: màn soát lấy suất theo `cinemaToday()`, nên sau 0h suất 23:30 đang chiếu biến mất khỏi danh sách và cửa không còn soát được nó. Cần lấy thêm suất của ngày hôm trước chưa tới `endsAt`.
+- [ ] Phân loại độ tuổi: `adminShowtimeSchema` (`GET /staff/showtimes`) không có rating của phim, nên đầu màn soát chưa hiện được (T13, T16...).
+- [ ] Tên khách trong kết quả quét: `CheckedTicket` không có tên khách. Hiện chỉ màn tìm vé có tên (đã che). Nếu cần hiện ở kết quả "CHO VÀO", thêm tên đã che vào phản hồi `POST /tickets/check-in`; vé sai suất cũng sẽ có tên theo cách này.
+- [ ] Lần soát gần đây chỉ lưu trong bộ nhớ trang, tải lại là mất. Muốn đối chiếu lâu hơn thì cần API lịch sử soát theo nhân viên.
