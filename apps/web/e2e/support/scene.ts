@@ -54,6 +54,12 @@ export async function createScene(request: APIRequestContext): Promise<Scene> {
   });
   expect(movieRes.status()).toBe(201);
   const movie = (await movieRes.json()) as Scene['movie'];
+  // A new movie starts locked for scheduling.
+  const openRes = await request.patch(`${API_URL}/admin/movies/${movie.id}/schedule`, {
+    headers,
+    data: { open: true },
+  });
+  expect(openRes.status()).toBe(200);
 
   const roomRes = await request.post(`${API_URL}/admin/rooms`, {
     headers,
