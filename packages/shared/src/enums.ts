@@ -106,8 +106,8 @@ export const PaymentStatus = {
 export type PaymentStatus = ValueOf<typeof PaymentStatus>;
 
 /**
- * The gateway a payment attempt goes through (MoMo added 11/2026, SePay bank transfer 11/2026;
- * older rows are VNPAY).
+ * The gateway a payment attempt goes through. Online payments are SePay bank transfers;
+ * VNPAY and MOMO are kept only because older rows use them (those gateways were removed 12/2026).
  */
 export const PaymentProvider = {
   VNPAY: 'VNPAY',

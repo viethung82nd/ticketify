@@ -17,7 +17,7 @@ export const OutboxEventType = {
    */
   SEATS_RELEASED: 'seats.released',
   /**
-   * A second payment of an already paid booking went through at VNPay: tell an admin to refund
+   * A second payment of an already paid booking went through at the gateway: tell an admin to refund
    * it. The aggregate is the payment (REFUND_REQUIRED), not the booking.
    */
   PAYMENT_REFUND_REQUIRED: 'payment.refund_required',

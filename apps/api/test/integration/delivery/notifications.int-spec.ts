@@ -260,7 +260,8 @@ describe('Notifications — delivery, list and read (real Postgres + Redis)', ()
       showtimeId: scene.showtime.id,
       paymentId: scene.payment.id,
       amount: 90_000,
-      vnpTransactionNo: '14226112',
+      provider: 'SEPAY',
+      providerTransactionId: '14226112',
       reason: 'SEAT_SOLD',
       seatIds: [scene.seat.id],
       releasedSeatIds: [],
@@ -289,7 +290,8 @@ describe('Notifications — delivery, list and read (real Postgres + Redis)', ()
       bookingCode: scene.booking.code,
       userId: user.id,
       amount: 90_000,
-      vnpTransactionNo: '14226112',
+      provider: 'SEPAY',
+      providerTransactionId: '14226112',
       paidPaymentId: scene.payment.id,
     });
 

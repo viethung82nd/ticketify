@@ -126,7 +126,7 @@ const TICKET_CODE_LENGTH = 12;
 
 /**
  * Ticket codes (`tickets.code`, unique), one draw per ticket: 32^12 ≈ 10^18 values. A collision
- * fails the insert and rolls the whole confirmation back (the IPN answers 500 and VNPay calls
+ * fails the insert and rolls the whole confirmation back (the webhook answers 500 and the gateway calls
  * again). A provider so that tests can replace it.
  */
 @Injectable()

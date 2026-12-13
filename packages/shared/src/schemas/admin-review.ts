@@ -64,13 +64,11 @@ export const needsReviewBookingSchema = z.object({
       id: z.uuid(),
       /** The gateway the money went through: the refund is made in its merchant portal. */
       provider: z.enum(PaymentProvider),
-      /** Our order reference at the gateway: `vnp_TxnRef` (VNPay) or `orderId` (MoMo). */
+      /** Our order reference at the gateway (SePay: the payment code in the transfer content). */
       txnRef: z.string(),
       amount: z.number().int(),
       status: z.enum(PaymentStatus),
-      /** Needed to refund through the VNPay merchant portal (VNPay only). */
-      vnpTransactionNo: z.string().nullable(),
-      /** The gateway's transaction id: `vnp_TransactionNo` (VNPay) or `transId` (MoMo). */
+      /** The gateway's transaction id (SePay: the webhook `id`). */
       providerTransactionId: z.string().nullable(),
       bankCode: z.string().nullable(),
       processedAt: z.string().nullable(),

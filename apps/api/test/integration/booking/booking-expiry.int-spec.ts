@@ -85,7 +85,6 @@ const emptyOutcomes = (): Record<ExpireOutcomeKind, number> => ({
   skipped: 0,
   noop: 0,
   early: 0,
-  paid: 0,
 });
 
 describe('Booking expiry — job, sweep, lazy release, reads, rate limit (real Postgres + Redis)', () => {

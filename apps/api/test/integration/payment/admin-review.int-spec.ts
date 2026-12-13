@@ -6,8 +6,8 @@ import { Test } from '@nestjs/testing';
 import {
   type AdminRoom,
   type Booking,
+  type CreatedSepayPayment,
   type CreatedShowtime,
-  type CreatedVnpayPayment,
   DayType,
   type NeedsReviewBooking,
   type Page,
@@ -20,12 +20,18 @@ import type { App } from 'supertest/types';
 import { ClockService } from '../../../src/infra/clock/clock.service';
 import { FakeClock } from '../../../src/infra/clock/testing/fake-clock';
 import { AccessTokenIssuer } from '../../../src/modules/auth/tokens/access-token.issuer';
-import { VnpayService } from '../../../src/modules/payment/vnpay/vnpay.service';
 import { REALTIME_CHANNEL_KEY } from '../../../src/modules/realtime/realtime-redis';
 import { appTestEnv } from '../../support/app-env';
 import { createTestDatabase, type TestDatabase } from '../../support/database';
 import { bodyOf, errorOf } from '../../support/http';
 import { createTestRedis, type TestRedis } from '../../support/redis';
+import {
+  deliverSepayWebhook,
+  SEPAY_TEST,
+  SEPAY_TEST_ENV,
+  sepayTransfer,
+  startSepayPayment,
+} from '../../support/sepay';
 
 /**
  * The admin queue of NEEDS_REVIEW bookings (ROADMAP 3.8, PLAN §5 "Xử lý NEEDS_REVIEW"): listing
@@ -43,12 +49,6 @@ const PAYMENT_GRACE_SECONDS = 300;
 const HOLD_MINUTES = (HOLD_TTL_SECONDS + PAYMENT_GRACE_SECONDS) / 60;
 const SEAT_PRICE = 90_000;
 /** Test-only merchant settings; never real secrets. */
-const VNPAY_ENV = {
-  VNPAY_TMN_CODE: 'TKFTEST1',
-  VNPAY_HASH_SECRET: 'integration-test-vnpay-hash-secret',
-  VNPAY_PAYMENT_URL: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
-  VNPAY_RETURN_URL: 'http://localhost:5173/payment/result',
-} as const;
 
 const QUERIES_FILE = join(__dirname, '../../../../../docs/needs-review-queries.sql');
 
@@ -80,7 +80,6 @@ describe('Admin review queue — /admin/bookings (real Postgres + Redis)', () =>
   let otherAdminId: string;
   let staffId: string;
   const clock = new FakeClock(NOW);
-  const vnpay = new VnpayService();
   const channelKey = `ticketify-test:${randomUUID()}`;
   const queries = documentedQueries();
 
@@ -94,7 +93,7 @@ describe('Admin review queue — /admin/bookings (real Postgres + Redis)', () =>
           HOLD_TTL_SECONDS: String(HOLD_TTL_SECONDS),
           PAYMENT_GRACE_SECONDS: String(PAYMENT_GRACE_SECONDS),
           PAYMENT_RATE_LIMIT_MAX: '100',
-          ...VNPAY_ENV,
+          ...SEPAY_TEST_ENV,
         },
       ),
     );
@@ -105,7 +104,7 @@ describe('Admin review queue — /admin/bookings (real Postgres + Redis)', () =>
       .overrideProvider(REALTIME_CHANNEL_KEY)
       .useValue(channelKey)
       .compile();
-    app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
+    app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false, rawBody: true });
     await app.init();
 
     const staffUser = async (role: Role, name: string) =>
@@ -209,43 +208,31 @@ describe('Admin review queue — /admin/bookings (real Postgres + Redis)', () =>
     return bodyOf<Booking>(res);
   }
 
-  async function paymentFor(user: TestUser, bookingId: string): Promise<CreatedVnpayPayment> {
-    const res = await http()
-      .post('/payments/vnpay')
-      .set('Authorization', `Bearer ${tokenFor(user.id, Role.USER)}`)
-      .send({ bookingId });
-    expect(res.status).toBe(201);
-    return bodyOf<CreatedVnpayPayment>(res);
-  }
-
-  let transactionNo = 16_440_000;
-  /** The IPN VNPay would send for one payment attempt, signed with the test secret. */
-  function ipnQuery(txnRef: string, amount: number): Record<string, string> {
-    transactionNo += 1;
-    return Object.fromEntries(
-      new URLSearchParams(
-        vnpay.buildSignedQuery(
-          {
-            vnp_Amount: String(amount * 100),
-            vnp_BankCode: 'NCB',
-            vnp_PayDate: '20261101170500',
-            vnp_ResponseCode: '00',
-            vnp_TmnCode: VNPAY_ENV.VNPAY_TMN_CODE,
-            vnp_TransactionNo: String(transactionNo),
-            vnp_TransactionStatus: '00',
-            vnp_TxnRef: txnRef,
-          },
-          VNPAY_ENV.VNPAY_HASH_SECRET,
-        ),
-      ),
+  /** The user's open transfer; `txnRef` is its payment code, as stored on the payment. */
+  async function paymentFor(
+    user: TestUser,
+    bookingId: string,
+  ): Promise<CreatedSepayPayment & { txnRef: string }> {
+    const created = await startSepayPayment(
+      app.getHttpServer(),
+      tokenFor(user.id, Role.USER),
+      bookingId,
     );
+    return { ...created, txnRef: created.transferContent };
   }
 
-  const sendIpn = (query: Record<string, string>) => http().get('/payments/vnpay/ipn').query(query);
+  /** The webhook SePay sends for a transfer of `amount` with this payment code, correctly signed. */
+  const sendTransfer = (txnRef: string, amount: number) =>
+    deliverSepayWebhook(
+      app.getHttpServer(),
+      sepayTransfer({ transferContent: txnRef, amount }),
+      clock.now(),
+    );
+  const HANDLED = { success: true };
 
   /**
    * A booking that is paid but lost its seats: the customer holds a seat and starts a payment,
-   * the hold runs out, someone else takes the seat and pays, and only then does the first IPN
+   * the hold runs out, someone else takes the seat and pays, and only then does the first transfer
    * arrive — PLAN §5 step 4, which is exactly how the queue fills up in production.
    */
   async function reviewCase(label = 'A1') {
@@ -259,16 +246,10 @@ describe('Admin review queue — /admin/bookings (real Postgres + Redis)', () =>
     const winner = await newUser();
     const winnerBooking = await held(winner, showtime.id, [seatId]);
     const winnerPayment = await paymentFor(winner, winnerBooking.id);
-    expect((await sendIpn(ipnQuery(winnerPayment.txnRef, winnerBooking.total))).body).toEqual({
-      RspCode: '00',
-      Message: 'Confirm Success',
-    });
+    expect((await sendTransfer(winnerPayment.txnRef, winnerBooking.total)).body).toEqual(HANDLED);
 
-    // The late IPN of the first customer: paid, seat gone → NEEDS_REVIEW.
-    expect((await sendIpn(ipnQuery(payment.txnRef, booking.total))).body).toEqual({
-      RspCode: '00',
-      Message: 'Confirm Success',
-    });
+    // The late transfer of the first customer: paid, seat gone → NEEDS_REVIEW.
+    expect((await sendTransfer(payment.txnRef, booking.total)).body).toEqual(HANDLED);
     const after = await db.prisma.booking.findUniqueOrThrow({
       where: { id: booking.id },
       select: { status: true },
@@ -347,14 +328,13 @@ describe('Admin review queue — /admin/bookings (real Postgres + Redis)', () =>
       expect(item.seatLabels).toEqual([fixture.seatLabel]);
       expect(item.payment).toEqual({
         id: expect.any(String) as string,
-        provider: 'VNPAY',
+        provider: 'SEPAY',
         txnRef: fixture.payment.txnRef,
         amount: fixture.booking.total,
         status: 'SUCCESS',
-        vnpTransactionNo: expect.stringMatching(/^\d+$/) as string,
-        // The generic column holds the same VNPay number (MoMo migration, 11/2026).
-        providerTransactionId: item.payment?.vnpTransactionNo,
-        bankCode: 'NCB',
+        // SePay's transaction id (the webhook `id`).
+        providerTransactionId: expect.stringMatching(/^\d+$/) as string,
+        bankCode: SEPAY_TEST.bankCode,
         processedAt: expect.any(String) as string,
       });
       // Why the seats were lost, from the booking.needs_review outbox event.
@@ -411,7 +391,7 @@ describe('Admin review queue — /admin/bookings (real Postgres + Redis)', () =>
     it('splits the queue into open and resolved', async () => {
       const open = await reviewCase('A6');
       const done = await reviewCase('A7');
-      expect((await resolve(done.booking.id, 'Đã hoàn tiền qua cổng VNPay')).status).toBe(200);
+      expect((await resolve(done.booking.id, 'Đã chuyển khoản hoàn tiền')).status).toBe(200);
 
       const openPage = bodyOf<Page<NeedsReviewBooking>>(await list({ pageSize: 100 }));
       const resolvedPage = bodyOf<Page<NeedsReviewBooking>>(
@@ -438,10 +418,10 @@ describe('Admin review queue — /admin/bookings (real Postgres + Redis)', () =>
       const fixture = await reviewCase('B1');
       const before = await db.prisma.payment.findFirstOrThrow({
         where: { bookingId: fixture.booking.id },
-        select: { status: true, amount: true, vnpTransactionNo: true },
+        select: { status: true, amount: true, providerTransactionId: true },
       });
 
-      const res = await resolve(fixture.booking.id, '  Đã hoàn tiền qua cổng VNPay, mã GD 123  ');
+      const res = await resolve(fixture.booking.id, '  Đã chuyển khoản hoàn tiền, mã GD 123  ');
 
       expect(res.status).toBe(200);
       const item = bodyOf<NeedsReviewBooking>(res);
@@ -451,7 +431,7 @@ describe('Admin review queue — /admin/bookings (real Postgres + Redis)', () =>
         at: expect.any(String) as string,
         byUserId: adminId,
         byName: 'Review Admin',
-        note: 'Đã hoàn tiền qua cổng VNPay, mã GD 123',
+        note: 'Đã chuyển khoản hoàn tiền, mã GD 123',
       });
 
       const booking = await db.prisma.booking.findUniqueOrThrow({
@@ -465,7 +445,7 @@ describe('Admin review queue — /admin/bookings (real Postgres + Redis)', () =>
       await expect(
         db.prisma.payment.findFirstOrThrow({
           where: { bookingId: fixture.booking.id },
-          select: { status: true, amount: true, vnpTransactionNo: true },
+          select: { status: true, amount: true, providerTransactionId: true },
         }),
       ).resolves.toEqual(before);
       // No ticket appears either.
@@ -645,27 +625,29 @@ describe('Admin review queue — /admin/bookings (real Postgres + Redis)', () =>
     });
 
     it('refund-required finds the second payment of a booking paid twice', async () => {
-      // Two payment pages open at once; the customer completes both.
+      // The customer pays the transfer, then a second open attempt of the same booking (as an
+      // older build could leave one) is paid too.
       const { showtime, seat } = await scene();
       const user = await newUser();
       const booking = await held(user, showtime.id, [seat('D3')]);
       const first = await paymentFor(user, booking.id);
-      const second = await paymentFor(user, booking.id);
-
-      expect((await sendIpn(ipnQuery(first.txnRef, booking.total))).body).toEqual({
-        RspCode: '00',
-        Message: 'Confirm Success',
+      expect((await sendTransfer(first.txnRef, booking.total)).body).toEqual(HANDLED);
+      const second = await db.prisma.payment.create({
+        data: {
+          bookingId: booking.id,
+          provider: 'SEPAY',
+          txnRef: `${SEPAY_TEST.prefix}00000633`,
+          amount: booking.total,
+          status: 'PENDING',
+        },
       });
-      expect((await sendIpn(ipnQuery(second.txnRef, booking.total))).body).toEqual({
-        RspCode: '00',
-        Message: 'Confirm Success',
-      });
+      expect((await sendTransfer(second.txnRef, booking.total)).body).toEqual(HANDLED);
 
       const rows = await db.prisma.$queryRawUnsafe<
         {
           payment_id: string;
           txn_ref: string;
-          vnp_transaction_no: string | null;
+          provider_transaction_id: string | null;
           booking_id: string;
         }[]
       >(queries.get('refund-required')!);
@@ -673,8 +655,8 @@ describe('Admin review queue — /admin/bookings (real Postgres + Redis)', () =>
       const row = rows.find((item) => item.txn_ref === second.txnRef);
       expect(row).toBeDefined();
       expect(row?.booking_id).toBe(booking.id);
-      // The number the VNPay portal needs to send the money back.
-      expect(row?.vnp_transaction_no).toMatch(/^\d+$/);
+      // The gateway's id of the money that has to go back.
+      expect(row?.provider_transaction_id).toMatch(/^\d+$/);
       // The first payment stands and the booking keeps its ticket.
       expect(rows.some((item) => item.txn_ref === first.txnRef)).toBe(false);
       const after = await db.prisma.booking.findUniqueOrThrow({

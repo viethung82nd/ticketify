@@ -1,6 +1,6 @@
 # Thanh toán chuyển khoản SePay (VietQR + webhook) — cài đặt, Test mode, kiểm thử
 
-Ticketify nhận thanh toán qua **VNPay**, **ví MoMo** và từ 11/2026 **chuyển khoản ngân hàng qua SePay**. Cả ba cổng ghi kết quả bằng cùng một lõi (`settlePayment`): cùng thứ tự khóa, cùng nhánh A/B/C, cùng outbox. Vì vậy đơn, ghế, vé, PDF, email và thông báo hoạt động như nhau dù tiền vào qua cổng nào. Tài liệu này chỉ nói về SePay.
+Ticketify nhận thanh toán online bằng **chuyển khoản ngân hàng qua SePay** (VNPay và MoMo đã bị gỡ; bảng `payments` vẫn giữ các dòng cũ của hai cổng này). Kết quả được ghi bằng một lõi chung (`settlePayment`): thứ tự khóa, nhánh A/B/C và outbox giống thanh toán tại quầy.
 
 > **Trạng thái kiểm chứng (23/11/2026).** Code đã được kiểm bằng unit test, integration test (Postgres + Redis thật, webhook ký HMAC gửi qua HTTP) và **webhook thật từ SePay Test mode** (3 giao dịch mô phỏng qua ngrok: 2 `SETTLED`, 1 `AMOUNT_MISMATCH`, đơn xác nhận, PDF và email gửi đi) — xem [sepay-sandbox-check.md](sepay-sandbox-check.md). Chưa kiểm: phát lại từ dashboard, giao dịch thật trên Live.
 
@@ -47,7 +47,7 @@ Ba điểm đầu **đã được xác nhận** bằng webhook thật (docs/sepa
 
 ```
 Khách bấm "Chuyển khoản ngân hàng (VietQR)"
-  → POST /payments/sepay {bookingId}             (JWT, rate limit như VNPay/MoMo)
+  → POST /payments/sepay {bookingId}             (JWT, rate limit mỗi user)
       khóa booking FOR NO KEY UPDATE, kiểm tra chung (lockPayableBooking)
       lần thử SePay PENDING đang mở → trả lại; nếu chưa có → Payment(PENDING, SEPAY, txn_ref = TKF########)
   ← { paymentId, provider:"SEPAY", amount, transferContent, qrCodeUrl, bankCode, accountNumber, accountHolder, expiresAt, reused }
@@ -78,14 +78,14 @@ settlePayment: Payment SUCCESS → booking CONFIRMED, vé, outbox booking.confir
 
 ## 3. Đơn hết hạn, chuyển khoản muộn, đối soát và hoàn tiền
 
-Worker hết hạn **bỏ qua** lần thử SePay khi hỏi các cổng (SePay Webhooks không có API tra cứu trong tích hợp này; trước bản sửa, lần thử SePay sẽ bị gửi nhầm sang querydr của VNPay). Đơn hết hạn như bình thường; Payment SePay thành `EXPIRED`, mà `EXPIRED` **không phải** trạng thái cuối. Khi tiền đến muộn, `settlePayment` áp dụng đúng chính sách hiện có:
+Worker hết hạn không hỏi cổng nào (SePay Webhooks không có API tra cứu). Đơn hết hạn như bình thường; Payment SePay thành `EXPIRED`, mà `EXPIRED` **không phải** trạng thái cuối. Khi tiền đến muộn, `settlePayment` áp dụng đúng chính sách hiện có:
 
 | Tình huống khi webhook đến | Kết quả |
 |---|---|
 | Đơn còn `PENDING`, ghế còn giữ (A) | `SUCCESS`, đơn `CONFIRMED`, vé |
 | Đơn `EXPIRED`, mọi ghế còn trống (B) | lấy lại ghế, `SUCCESS`, `CONFIRMED`, vé |
 | Đơn `EXPIRED`, ghế đã có người khác, hoặc suất đã hủy/đã chiếu xong (C) | `SUCCESS`, đơn `NEEDS_REVIEW`, **không** vé, outbox `booking.needs_review` → hàng chờ admin |
-| Đơn đã được trả bằng cổng khác (VNPay/MoMo) | Payment SePay `REFUND_REQUIRED`, outbox `payment.refund_required` (provider `SEPAY`) |
+| Đơn đã được trả bằng lần thử khác | Payment SePay `REFUND_REQUIRED`, outbox `payment.refund_required` (provider `SEPAY`) |
 | Chuyển lần hai cho cùng mã (khác `id`) | sổ `DUPLICATE_TRANSFER`, không đổi gì khác |
 | Sai số tiền / mã không tồn tại / không có mã / tài khoản khác | sổ `AMOUNT_MISMATCH` / `UNKNOWN_REFERENCE` / `NO_REFERENCE` / `WRONG_ACCOUNT` |
 
@@ -150,7 +150,7 @@ ngrok http 3000                            # → https://<tên>.ngrok-free.app
 cloudflared tunnel --url http://localhost:3000   # → https://<ngẫu nhiên>.trycloudflare.com
 ```
 
-Quick tunnel của Cloudflare đổi URL mỗi lần chạy. Mỗi lần URL đổi thì sửa URL webhook trong SePay (khác MoMo, URL webhook không nằm trong request). Muốn URL cố định thì dùng ngrok static domain hoặc named tunnel.
+Quick tunnel của Cloudflare đổi URL mỗi lần chạy. Mỗi lần URL đổi thì sửa URL webhook trong SePay (URL webhook không nằm trong request). Muốn URL cố định thì dùng ngrok static domain hoặc named tunnel.
 
 **Test mode → Webhooks → Tạo webhook:**
 
@@ -172,7 +172,7 @@ Có thể dùng **SePay CLI** (`sepay webhook listen --webhook <xid> --forward l
    ```
    Kết quả mong đợi: `SETTLED`, Payment `SUCCESS`, `provider_transaction_id` = `id` SePay.
 5. Thử thêm các ca: chuyển sai số tiền (→ `AMOUNT_MISMATCH`, đơn vẫn chờ); "Phát lại" chính webhook đó trong lịch sử SePay (→ `200`, không có gì đổi, log "already received"); bấm "Gửi thử" của SePay (payload giả, `id` thường là 0 → `400 Invalid payload`, chuyện bình thường).
-6. Ghi kết quả (ngày, `sepay_id`, ảnh chụp **không** có secret) vào một file `docs/sepay-sandbox-check.md` giống `docs/vnpay-sandbox-check.md`. **Chỉ sau bước này** mới coi tích hợp SePay thật là đã kiểm chứng.
+6. Ghi kết quả (ngày, `sepay_id`, ảnh chụp **không** có secret) vào một file `docs/sepay-sandbox-check.md`. **Chỉ sau bước này** mới coi tích hợp SePay thật là đã kiểm chứng.
 
 Có thể tự giả lập webhook mà không cần SePay, ví dụ để kiểm tunnel:
 

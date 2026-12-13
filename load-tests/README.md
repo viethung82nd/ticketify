@@ -58,12 +58,12 @@ và không phải thứ cần đo ở đây.
 
 Chạy bản build (không phải `pnpm dev`), `NODE_ENV=production`, mỗi thứ một tiến trình như bản
 deploy (PLAN mục 11: 1 API + 1 worker). Đặt **mọi** biến môi trường cần thiết trong shell và chạy từ
-một thư mục không có `.env`, để không lấy nhầm giá trị (VNPay thật, DB dev) từ `.env` của repo:
+một thư mục không có `.env`, để không lấy nhầm giá trị (SePay thật, DB dev) từ `.env` của repo:
 
 - `DATABASE_URL` trỏ DB tạm, `DATABASE_POOL_MAX=10` (mặc định production). **Số đo với pool 40 chỉ
   dành cho kịch bản A (2.14), không dùng làm kết quả.**
 - `REDIS_URL=redis://localhost:6379/14` (một DB Redis riêng; dọn bằng `FLUSHDB` khi xong).
-- `VNPAY_*` giả, `MOMO_*` và `SEPAY_*` để trống: load test không gọi cổng thanh toán nào.
+- `SEPAY_*` để trống: load test không gọi cổng thanh toán nào.
 - `PORT=3100` (để cổng 3000 cho server dev), `JWT_ACCESS_SECRET` trùng với lúc seed.
 
 ## Chạy

@@ -46,7 +46,7 @@ export async function reclaimSeatsForExpiredBooking(
 
   // 3. Conditional update, the same condition as the check: a second line of defence behind the
   //    locks, as in the hold flow. Fewer rows than seats cannot happen while the locks are held;
-  //    if it does, the whole IPN transaction rolls back (500, VNPay calls again).
+  //    if it does, the whole IPN transaction rolls back (500, the gateway calls again).
   const seatIds = seats.map((seat) => seat.seatId);
   const updated = await tx.$executeRaw`
     UPDATE showtime_seats

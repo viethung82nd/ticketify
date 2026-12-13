@@ -25,8 +25,6 @@ import { AccessTokenIssuer } from '../../../src/modules/auth/tokens/access-token
 import { SWEEP_INTERVAL_MS } from '../../../src/modules/bookings/booking-expiry.processor';
 import { BookingExpiryService } from '../../../src/modules/bookings/booking-expiry.service';
 import { signSepayWebhook } from '../../../src/modules/payment/sepay/sepay-webhook.validator';
-import { VnpayQuerydrClient } from '../../../src/modules/payment/vnpay/vnpay-querydr.client';
-import { VnpayService } from '../../../src/modules/payment/vnpay/vnpay.service';
 import { REALTIME_CHANNEL_KEY } from '../../../src/modules/realtime/realtime-redis';
 import { appTestEnv } from '../../support/app-env';
 import { createTestDatabase, type TestDatabase } from '../../support/database';
@@ -50,12 +48,6 @@ const SEPAY = {
   holder: 'CONG TY TICKETIFY TEST',
   prefix: 'TKF',
 } as const;
-const VNPAY_ENV = {
-  VNPAY_TMN_CODE: 'TKFTEST1',
-  VNPAY_HASH_SECRET: 'integration-test-vnpay-hash-secret',
-  VNPAY_PAYMENT_URL: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
-  VNPAY_RETURN_URL: 'http://localhost:5173/payment/result',
-} as const;
 const DUPLICATES = 10;
 
 const vn = (date: string, time: string): string => `${date}T${time}:00+07:00`;
@@ -73,7 +65,6 @@ describe('SePay bank transfer — create, webhook, late transfers (real Postgres
   let expiry: BookingExpiryService;
   let adminId: string;
   const clock = new FakeClock(NOW);
-  const vnpay = new VnpayService();
   const channelKey = `ticketify-test:${randomUUID()}`;
   const lines: string[] = [];
   const capture: DestinationStream = { write: (line: string) => void lines.push(line) };
@@ -95,7 +86,6 @@ describe('SePay bank transfer — create, webhook, late transfers (real Postgres
           SEPAY_BANK_CODE: SEPAY.bankCode,
           SEPAY_ACCOUNT_HOLDER: SEPAY.holder,
           SEPAY_PAYMENT_CODE_PREFIX: SEPAY.prefix,
-          ...VNPAY_ENV,
         },
       ),
     );
@@ -261,7 +251,6 @@ describe('SePay bank transfer — create, webhook, late transfers (real Postgres
         amount: true,
         status: true,
         providerTransactionId: true,
-        vnpTransactionNo: true,
         bankCode: true,
       },
     });
@@ -372,7 +361,6 @@ describe('SePay bank transfer — create, webhook, late transfers (real Postgres
         amount: booking.total,
         status: 'PENDING',
         providerTransactionId: null,
-        vnpTransactionNo: null,
         bankCode: null,
       });
       expect(await bookingStatus(booking.id)).toBe('PENDING');
@@ -464,7 +452,6 @@ describe('SePay bank transfer — create, webhook, late transfers (real Postgres
       expect(await paymentOf(created.paymentId)).toMatchObject({
         status: 'SUCCESS',
         providerTransactionId: String(body.id),
-        vnpTransactionNo: null,
         bankCode: 'MBBank',
       });
       expect(await bookingStatus(booking.id)).toBe('CONFIRMED');
@@ -630,13 +617,11 @@ describe('SePay bank transfer — create, webhook, late transfers (real Postgres
       await expectNoViolations();
     });
 
-    it('a late transfer after the expiry, seats still free: recorded, seats taken back (branch B), CONFIRMED; VNPay was never asked', async () => {
-      const lookUp = jest.spyOn(workerRef.get(VnpayQuerydrClient), 'lookUp');
+    it('a late transfer after the expiry, seats still free: recorded, seats taken back (branch B), CONFIRMED', async () => {
       const { user, booking } = await pendingBooking();
       const created = await sepayPayment(user, booking.id);
       clock.advance({ minutes: HOLD_MINUTES });
       expect((await expiry.expire(booking.id)).outcome).toBe('expired');
-      expect(lookUp).not.toHaveBeenCalled();
       expect((await paymentOf(created.paymentId)).status).toBe('EXPIRED');
 
       expect((await deliver(transfer(created))).status).toBe(200);
@@ -663,27 +648,23 @@ describe('SePay bank transfer — create, webhook, late transfers (real Postgres
       await expectNoViolations();
     });
 
-    it('paid with VNPay first, then the transfer arrives: the SePay payment is REFUND_REQUIRED, named SEPAY in the event', async () => {
+    it('paid by another attempt first, then the transfer arrives: the SePay payment is REFUND_REQUIRED, named SEPAY in the event', async () => {
       const { user, booking } = await pendingBooking();
       const created = await sepayPayment(user, booking.id);
-      const vnpayRes = await http()
-        .post('/payments/vnpay')
-        .set('Authorization', `Bearer ${tokenOf(user)}`)
-        .send({ bookingId: booking.id });
-      expect(vnpayRes.status).toBe(201);
-      const vnpayIpn = vnpay.buildSignedQuery(
-        {
-          vnp_Amount: String(booking.total * 100),
-          vnp_ResponseCode: '00',
-          vnp_TransactionStatus: '00',
-          vnp_TransactionNo: '14226199',
-          vnp_TxnRef: (vnpayRes.body as { txnRef: string }).txnRef,
+      // A second open attempt of the same booking (as an older build could leave one), paid first.
+      const other = await db.prisma.payment.create({
+        data: {
+          bookingId: booking.id,
+          provider: 'SEPAY',
+          txnRef: `${SEPAY.prefix}${String(nextSepayId()).padStart(8, '0')}`,
+          amount: booking.total,
+          status: 'PENDING',
         },
-        VNPAY_ENV.VNPAY_HASH_SECRET,
-      );
-      expect((await http().get(`/payments/vnpay/ipn?${vnpayIpn}`)).body).toMatchObject({
-        RspCode: '00',
       });
+      expect((await deliver(transfer({ ...created, transferContent: other.txnRef }))).status).toBe(
+        200,
+      );
+      expect(await bookingStatus(booking.id)).toBe('CONFIRMED');
       const body = transfer(created);
 
       expect((await deliver(body)).status).toBe(200);
@@ -698,7 +679,6 @@ describe('SePay bank transfer — create, webhook, late transfers (real Postgres
       expect(refund.payload).toMatchObject({
         provider: 'SEPAY',
         providerTransactionId: String(body.id),
-        vnpTransactionNo: null,
       });
       expect(await ledgerOf(body.id as number)).toEqual([
         expect.objectContaining({ outcome: SepayTransactionOutcome.SETTLED }),

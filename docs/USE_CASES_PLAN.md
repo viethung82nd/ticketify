@@ -115,7 +115,7 @@ Chủ dự án giao Claude tự quyết ngày 04/12/2026.
 
 ### UC-A09 Quản lý & đối soát giao dịch
 - **Tìm kiếm:** mở rộng `/admin/bookings`: mã đơn, `txnRef`, `providerTransactionId`, email/SĐT (escape `%`/`_`), trạng thái, khoảng thời gian.
-- **Kiểm tra lại với cổng:** `POST /admin/payments/:id/recheck` đi qua `settlePayment()` sẵn có (VNPay querydr, MoMo query, SePay tra sổ).
+- **Kiểm tra lại với cổng:** `POST /admin/payments/:id/recheck` chỉ hết hạn đơn khi đã quá hạn giữ ghế (SePay không có API tra cứu; tiền về chỉ qua webhook).
 - **Đánh dấu hoàn tiền:** `POST /admin/payments/:id/mark-refunded` (D2).
 - **Đối soát sao kê:**
   - bảng `reconciliation_batches` (hash file unique) và `reconciliation_lines` (`RECONCILED | MISSING_IN_SYSTEM | MISSING_IN_STATEMENT | AMOUNT_MISMATCH`);

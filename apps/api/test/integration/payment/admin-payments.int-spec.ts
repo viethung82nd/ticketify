@@ -6,8 +6,6 @@ import {
   type AdminPayment,
   type AdminRoom,
   type Booking,
-  type CreatedMomoPayment,
-  createdMomoPaymentSchema,
   type CreatedShowtime,
   DayType,
   type Page,
@@ -24,11 +22,11 @@ import { AccessTokenIssuer } from '../../../src/modules/auth/tokens/access-token
 import { REALTIME_CHANNEL_KEY } from '../../../src/modules/realtime/realtime-redis';
 import { appTestEnv } from '../../support/app-env';
 import { createTestDatabase, type TestDatabase } from '../../support/database';
-import { FakeMomo } from '../../support/fake-momo';
 import { createFixtures, type Fixtures } from '../../support/fixtures';
 import { bodyOf, errorOf } from '../../support/http';
 import { NO_PAYMENT_VIOLATIONS, paymentViolations } from '../../support/payment-invariants';
 import { createTestRedis, type TestRedis } from '../../support/redis';
+import { SEPAY_TEST_ENV, startSepayPayment } from '../../support/sepay';
 
 /** 17:00 Sunday 2026-11-01 in Vietnam. */
 const NOW = '2026-11-01T10:00:00.000Z';
@@ -36,28 +34,20 @@ const HOLD_TTL_SECONDS = 600;
 const PAYMENT_GRACE_SECONDS = 300;
 const HOLD_MINUTES = (HOLD_TTL_SECONDS + PAYMENT_GRACE_SECONDS) / 60;
 const SEAT_PRICE = 90_000;
-/** Test-only merchant settings; never real ones. */
-const MOMO = {
-  partnerCode: 'MOMOTKFTEST',
-  accessKey: 'integrationTestAccessKey',
-  secretKey: 'integration-test-momo-secret-key-0123456789',
-} as const;
 const RACERS = 5;
 
 const vn = (date: string, time: string): string => `${date}T${time}:00+07:00`;
 
 /** Transactions for the admin (UC-A09): search, recheck, mark refunded, reconciliation. */
-describe('Admin transactions and reconciliation (real Postgres + Redis, fake MoMo over HTTP)', () => {
+describe('Admin transactions and reconciliation (real Postgres + Redis)', () => {
   let db: TestDatabase;
   let redis: TestRedis;
   let app: INestApplication<App>;
   let fixtures: Fixtures;
   let adminId: string;
   const clock = new FakeClock(NOW);
-  const momo = new FakeMomo(MOMO);
 
   beforeAll(async () => {
-    await momo.start();
     [db, redis] = await Promise.all([createTestDatabase(), createTestRedis()]);
     Object.assign(
       process.env,
@@ -67,14 +57,7 @@ describe('Admin transactions and reconciliation (real Postgres + Redis, fake MoM
           HOLD_TTL_SECONDS: String(HOLD_TTL_SECONDS),
           PAYMENT_GRACE_SECONDS: String(PAYMENT_GRACE_SECONDS),
           PAYMENT_RATE_LIMIT_MAX: '1000',
-          MOMO_PARTNER_CODE: MOMO.partnerCode,
-          MOMO_ACCESS_KEY: MOMO.accessKey,
-          MOMO_SECRET_KEY: MOMO.secretKey,
-          MOMO_ENDPOINT: momo.url,
-          MOMO_REDIRECT_URL: 'http://localhost:5173/payment/result/momo',
-          MOMO_IPN_URL: 'https://api.example.test/payments/momo/ipn',
-          MOMO_REQUEST_TIMEOUT_MS: '1000',
-          MOMO_QUERY_TIMEOUT_MS: '1000',
+          ...SEPAY_TEST_ENV,
         },
       ),
     );
@@ -107,13 +90,11 @@ describe('Admin transactions and reconciliation (real Postgres + Redis, fake MoM
 
   afterAll(async () => {
     await app?.close();
-    await momo.stop();
     await Promise.all([db?.drop(), redis?.close()]);
   });
 
   beforeEach(() => {
     clock.set(NOW);
-    momo.reset();
   });
 
   // ─── Helpers ───
@@ -170,21 +151,15 @@ describe('Admin transactions and reconciliation (real Postgres + Redis, fake MoM
     return { user, booking: bodyOf<Booking>(res) };
   }
 
-  async function momoPayment(userId: string, bookingId: string): Promise<CreatedMomoPayment> {
-    const res = await http()
-      .post('/payments/momo')
-      .set('Authorization', `Bearer ${tokenOf(userId, Role.USER)}`)
-      .send({ bookingId });
-    expect(res.status).toBe(201);
-    return createdMomoPaymentSchema.parse(res.body);
-  }
+  const sepayPayment = (userId: string, bookingId: string) =>
+    startSepayPayment(app.getHttpServer(), tokenOf(userId, Role.USER), bookingId);
 
   const recheck = (paymentId: string) => asAdmin('post', `/admin/payments/${paymentId}/recheck`);
 
   let showtimeId: string | undefined;
   /** A payment row written directly (no flow), on its own booking. */
   async function paymentRow(input: {
-    provider?: 'MOMO' | 'SEPAY' | 'VNPAY';
+    provider?: 'SEPAY' | 'CASH';
     status: 'SUCCESS' | 'FAILED' | 'REFUND_REQUIRED' | 'PENDING';
     providerTransactionId?: string;
     processedAt?: string;
@@ -212,8 +187,6 @@ describe('Admin transactions and reconciliation (real Postgres + Redis, fake MoM
         amount: input.amount ?? 90_000,
         status: input.status,
         providerTransactionId: input.providerTransactionId,
-        // payments_momo_request_id_check: a MoMo attempt always has its requestId.
-        providerRequestId: input.provider === 'MOMO' ? randomUUID() : null,
         processedAt: input.processedAt ? new Date(input.processedAt) : null,
       },
     });
@@ -223,9 +196,9 @@ describe('Admin transactions and reconciliation (real Postgres + Redis, fake MoM
   // ─── Recheck (first: the suites below write rows the payment invariants would flag) ───
 
   describe('POST /admin/payments/:id/recheck', () => {
-    it('does nothing while the hold runs, then confirms exactly once under concurrent rechecks', async () => {
+    it('does nothing while the hold runs, then expires exactly once under concurrent rechecks', async () => {
       const { user, booking } = await pendingBooking();
-      const payment = await momoPayment(user.id, booking.id);
+      const payment = await sepayPayment(user.id, booking.id);
 
       const early = await recheck(payment.paymentId);
       expect(early.status).toBe(200);
@@ -234,13 +207,6 @@ describe('Admin transactions and reconciliation (real Postgres + Redis, fake MoM
         payment: { status: 'PENDING' },
       });
 
-      momo.queryResults.set(payment.orderId, {
-        resultCode: 0,
-        amount: booking.total,
-        transId: 4_088_879_001,
-        payType: 'qr',
-        message: 'Thành công.',
-      });
       clock.advance({ minutes: HOLD_MINUTES });
       const results = await Promise.all(
         Array.from({ length: RACERS }, () => recheck(payment.paymentId)),
@@ -249,32 +215,17 @@ describe('Admin transactions and reconciliation (real Postgres + Redis, fake MoM
       const outcomes = results.map((res) =>
         res.status === 200 ? bodyOf<RecheckResult>(res).outcome : errorOf(res).code,
       );
-      expect(outcomes.filter((outcome) => outcome === 'paid')).toHaveLength(1);
+      expect(outcomes.filter((outcome) => outcome === 'expired')).toHaveLength(1);
       for (const outcome of outcomes) {
-        expect(['paid', 'skipped', 'noop', 'PAYMENT_NOT_PENDING']).toContain(outcome);
+        expect(['expired', 'skipped', 'noop', 'PAYMENT_NOT_PENDING']).toContain(outcome);
       }
       const after = await db.prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
-      expect(after.status).toBe('CONFIRMED');
-      expect(await db.prisma.ticket.count({ where: { bookingId: booking.id } })).toBe(2);
+      expect(after.status).toBe('EXPIRED');
       expect(await paymentViolations(db.prisma)).toEqual(NO_PAYMENT_VIOLATIONS);
 
       const again = await recheck(payment.paymentId);
       expect(again.status).toBe(409);
       expect(errorOf(again).code).toBe('PAYMENT_NOT_PENDING');
-    });
-
-    it('expires the booking when the gateway says not paid and the hold is over', async () => {
-      const { user, booking } = await pendingBooking();
-      const payment = await momoPayment(user.id, booking.id);
-      clock.advance({ minutes: HOLD_MINUTES });
-
-      const res = await recheck(payment.paymentId);
-
-      expect(res.status).toBe(200);
-      expect(bodyOf<RecheckResult>(res).outcome).toBe('expired');
-      const after = await db.prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
-      expect(after.status).toBe('EXPIRED');
-      expect(await paymentViolations(db.prisma)).toEqual(NO_PAYMENT_VIOLATIONS);
     });
 
     it('404 for an unknown payment, 403 for a customer', async () => {
@@ -319,7 +270,6 @@ describe('Admin transactions and reconciliation (real Postgres + Redis, fake MoM
     it('REFUND_REQUIRED → REFUNDED once, with one audit entry, under concurrent clicks', async () => {
       const { payment } = await paymentRow({
         status: 'REFUND_REQUIRED',
-        provider: 'MOMO',
         providerTransactionId: '4088879555',
       });
 
@@ -432,7 +382,7 @@ describe('Admin transactions and reconciliation (real Postgres + Redis, fake MoM
       const ids = new Set(results.map((res) => bodyOf<ReconciliationDetail>(res).id));
       expect(ids.size).toBe(1);
       // The same text as another provider's statement is another reconciliation.
-      expect((await importCsv(csv, 'MOMO')).status).toBe(201);
+      expect((await importCsv(csv, 'CASH')).status).toBe(201);
     });
 
     it('400 STATEMENT_INVALID names the bad lines; 404 for an unknown batch', async () => {

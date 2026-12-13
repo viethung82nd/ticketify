@@ -14,15 +14,15 @@
  * then:
  *   pnpm --filter @ticketify/api smoke:delivery
  *
- * The payment is a signed IPN built with VNPAY_HASH_SECRET from .env, because paying a real card
- * on the VNPay sandbox is on hold (ROADMAP 3.6). Everything after the IPN is the real thing.
+ * The payment is a signed SePay webhook built with SEPAY_WEBHOOK_SECRET from .env, as SePay's own
+ * "simulate a transaction" would send it. Everything after the webhook is the real thing.
  */
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { config as loadEnv } from 'dotenv';
 import { PrismaClient } from '../src/generated/prisma/client';
-import { VnpayService } from '../src/modules/payment/vnpay/vnpay.service';
+import { signSepayWebhook } from '../src/modules/payment/sepay/sepay-webhook.validator';
 
 loadEnv({ path: join(__dirname, '..', '..', '..', '.env'), quiet: true });
 
@@ -69,6 +69,8 @@ async function call<T>(
     method?: string;
     token?: string;
     body?: unknown;
+    /** Sent as is (a signed webhook must reach the API byte for byte). */
+    rawBody?: string;
     headers?: Record<string, string>;
   } = {},
 ): Promise<T> {
@@ -80,7 +82,7 @@ async function call<T>(
       ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
       ...options.headers,
     },
-    body: options.body ? JSON.stringify(options.body) : undefined,
+    body: options.rawBody ?? (options.body ? JSON.stringify(options.body) : undefined),
   });
   const text = await res.text();
   if (!res.ok) throw new Error(`${options.method ?? 'GET'} ${path} → ${res.status} ${text}`);
@@ -90,8 +92,7 @@ async function call<T>(
 const step = (message: string): void => console.info(`• ${message}`);
 
 async function main(): Promise<void> {
-  const hashSecret = required('VNPAY_HASH_SECRET');
-  const tmnCode = required('VNPAY_TMN_CODE');
+  const webhookSecret = required('SEPAY_WEBHOOK_SECRET');
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: required('DATABASE_URL') }),
   });
@@ -175,35 +176,37 @@ async function main(): Promise<void> {
     step(`booking ${booking.code} holds ${seatIds.length} seats, total ${booking.total}`);
 
     // ─── …and pays ───
-    const payment = await call<{ paymentUrl: string }>('/payments/vnpay', {
-      method: 'POST',
-      token: user.accessToken,
-      body: { bookingId: booking.id },
-    });
-    const txnRef = new URL(payment.paymentUrl).searchParams.get('vnp_TxnRef');
-    if (!txnRef) throw new Error('No vnp_TxnRef in the payment URL');
-
-    // The IPN VNPay would send, signed with the same secret the API verifies with.
-    const vnpay = new VnpayService();
-    const query = vnpay.buildSignedQuery(
-      {
-        vnp_Amount: String(booking.total * 100),
-        vnp_BankCode: 'NCB',
-        vnp_BankTranNo: `VNP${String(nowMs())}`,
-        vnp_CardType: 'ATM',
-        vnp_OrderInfo: `Thanh toan ve ${booking.code}`,
-        vnp_PayDate: new Date(nowMs()).toISOString().replace(/[-:T]/g, '').slice(0, 14),
-        vnp_ResponseCode: '00',
-        vnp_TmnCode: tmnCode,
-        vnp_TransactionNo: String(nowMs()).slice(-10),
-        vnp_TransactionStatus: '00',
-        vnp_TxnRef: txnRef,
-      },
-      hashSecret,
+    const payment = await call<{ transferContent: string; amount: number; accountNumber: string }>(
+      '/payments/sepay',
+      { method: 'POST', token: user.accessToken, body: { bookingId: booking.id } },
     );
-    const ipn = await call<{ RspCode: string; Message: string }>(`/payments/vnpay/ipn?${query}`);
-    if (ipn.RspCode !== '00') throw new Error(`IPN answered ${JSON.stringify(ipn)}`);
-    step(`IPN accepted: ${JSON.stringify(ipn)}`);
+
+    // The webhook SePay would send for the exact transfer, signed with the secret the API verifies.
+    const body = JSON.stringify({
+      id: Math.floor(nowMs()),
+      gateway: 'MBBank',
+      transactionDate: new Date(nowMs()).toISOString().replace('T', ' ').slice(0, 19),
+      accountNumber: payment.accountNumber,
+      subAccount: '',
+      code: payment.transferContent,
+      content: `${payment.transferContent} thanh toan ve`,
+      transferType: 'in',
+      transferAmount: payment.amount,
+      accumulated: 0,
+      referenceCode: `SMOKE${Math.floor(nowMs())}`,
+      description: '',
+    });
+    const timestamp = String(Math.floor(nowMs() / 1000));
+    const webhook = await call<Json>('/payments/sepay/webhook', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-SePay-Timestamp': timestamp,
+        'X-SePay-Signature': signSepayWebhook(webhookSecret, timestamp, Buffer.from(body)),
+      },
+      rawBody: body,
+    });
+    step(`webhook accepted: ${JSON.stringify(webhook)}`);
 
     const confirmed = await prisma.booking.findUniqueOrThrow({
       where: { id: booking.id },

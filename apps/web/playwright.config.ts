@@ -6,16 +6,17 @@ import { defineConfig, devices } from '@playwright/test';
  * servers; the database must already be migrated and seeded (see e2e/README.md and
  * .github/workflows/e2e.yml).
  *
- * The VNPay page is never opened: the test catches the redirect, then plays VNPay's part with an
- * IPN and a return URL signed by the same test-only secret the API is started with.
+ * No bank is involved: the test plays SePay's part with a webhook signed by the same test-only
+ * secret the API is started with.
  */
 const CI = Boolean(process.env.CI);
 export const WEB_URL = process.env.E2E_WEB_URL ?? 'http://localhost:4173';
 export const API_URL = process.env.E2E_API_URL ?? 'http://localhost:3000';
-/** Test-only VNPay merchant settings; never a real secret. */
-export const VNPAY = {
-  tmnCode: process.env.E2E_VNPAY_TMN_CODE ?? 'TKFE2E01',
-  hashSecret: process.env.E2E_VNPAY_HASH_SECRET ?? 'e2e-only-vnpay-hash-secret-not-real',
+/** Test-only SePay settings; never a real secret or account. */
+export const SEPAY = {
+  webhookSecret: process.env.E2E_SEPAY_WEBHOOK_SECRET ?? 'e2e-only-sepay-webhook-secret-not-real',
+  accountNumber: '0071000888999',
+  bankCode: 'MBBank',
 } as const;
 
 /** What the API needs to boot, on top of DATABASE_URL and REDIS_URL from the environment. */
@@ -37,9 +38,9 @@ const API_ENV = {
   SMTP_HOST: 'localhost',
   SMTP_PORT: '1025',
   SMTP_FROM: 'e2e@ticketify.local',
-  VNPAY_TMN_CODE: VNPAY.tmnCode,
-  VNPAY_HASH_SECRET: VNPAY.hashSecret,
-  VNPAY_RETURN_URL: `${WEB_URL}/payment/result`,
+  SEPAY_WEBHOOK_SECRET: SEPAY.webhookSecret,
+  SEPAY_BANK_ACCOUNT_NUMBER: SEPAY.accountNumber,
+  SEPAY_BANK_CODE: SEPAY.bankCode,
   // Every run signs a new user up from 127.0.0.1; the default 10 an hour would stop repeated runs.
   REGISTER_RATE_LIMIT_MAX: '1000',
 };

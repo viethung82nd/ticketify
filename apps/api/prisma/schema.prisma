@@ -165,7 +165,8 @@ enum PaymentStatus {
   @@map("payment_status")
 }
 
-/// The gateway a payment attempt goes through. Rows from before MoMo are VNPAY.
+/// The gateway a payment attempt goes through. VNPAY and MOMO are gateways removed 12/2026: kept
+/// only for older rows. Every insert names its provider (the default is historical).
 enum PaymentProvider {
   VNPAY
   MOMO
@@ -1011,7 +1012,7 @@ model Ticket {
   @@map("tickets")
 }
 
-/// One row per payment attempt (VNPay).
+/// One row per payment attempt.
 /// Partial unique (booking_id) WHERE status = 'SUCCESS' (raw SQL): a booking is paid at most once.
 model Payment {
   id                    String          @id @default(uuid(7)) @db.Uuid

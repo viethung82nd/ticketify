@@ -5,8 +5,8 @@ import {
   type AdminBooking,
   type AdminRoom,
   type Booking,
+  type CreatedSepayPayment,
   type CreatedShowtime,
-  type CreatedVnpayPayment,
   DayType,
   type OccupancyReport,
   type Page,
@@ -19,25 +19,23 @@ import type { App } from 'supertest/types';
 import { ClockService } from '../../../src/infra/clock/clock.service';
 import { FakeClock } from '../../../src/infra/clock/testing/fake-clock';
 import { AccessTokenIssuer } from '../../../src/modules/auth/tokens/access-token.issuer';
-import { VnpayService } from '../../../src/modules/payment/vnpay/vnpay.service';
 import { REALTIME_CHANNEL_KEY } from '../../../src/modules/realtime/realtime-redis';
 import { appTestEnv } from '../../support/app-env';
 import { createTestDatabase, type TestDatabase } from '../../support/database';
 import { bodyOf, errorOf } from '../../support/http';
 import { createTestRedis, type TestRedis } from '../../support/redis';
 import { captureServerErrors, formatServerErrors } from '../../support/server-errors';
+import {
+  deliverSepayWebhook,
+  SEPAY_TEST_ENV,
+  sepayTransfer,
+  startSepayPayment,
+} from '../../support/sepay';
 
 const HOLD_TTL_SECONDS = 600;
 const PAYMENT_GRACE_SECONDS = 300;
 const SEAT_PRICE = 90_000;
-/** Test-only merchant settings; never a real secret. */
-const VNPAY_ENV = {
-  VNPAY_TMN_CODE: 'TKFTEST1',
-  VNPAY_HASH_SECRET: 'integration-test-vnpay-hash-secret',
-  VNPAY_PAYMENT_URL: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
-  VNPAY_RETURN_URL: 'http://localhost:5173/payment/result',
-} as const;
-const OK = { RspCode: '00', Message: 'Confirm Success' };
+const OK = { success: true };
 
 /** An instant given on the cinema's wall clock (UTC+7). */
 const vnInstant = (date: string, time: string): string =>
@@ -60,7 +58,6 @@ describe('Admin bookings and dashboard — GET /admin/bookings, /admin/dashboard
   let app: INestApplication<App>;
   let admin: TestUser;
   const clock = new FakeClock('2026-11-01T03:00:00.000Z');
-  const vnpay = new VnpayService();
   const channelKey = `ticketify-test:${randomUUID()}`;
   let serverErrors: ReturnType<typeof captureServerErrors>;
 
@@ -75,7 +72,7 @@ describe('Admin bookings and dashboard — GET /admin/bookings, /admin/dashboard
           PAYMENT_GRACE_SECONDS: String(PAYMENT_GRACE_SECONDS),
           BOOKING_RATE_LIMIT_MAX: '1000',
           PAYMENT_RATE_LIMIT_MAX: '1000',
-          ...VNPAY_ENV,
+          ...SEPAY_TEST_ENV,
         },
       ),
     );
@@ -86,7 +83,7 @@ describe('Admin bookings and dashboard — GET /admin/bookings, /admin/dashboard
       .overrideProvider(REALTIME_CHANNEL_KEY)
       .useValue(channelKey)
       .compile();
-    app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
+    app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false, rawBody: true });
     await app.init();
     admin = await newUser(Role.ADMIN);
     await db.prisma.seatPrice.createMany({
@@ -188,35 +185,12 @@ describe('Admin bookings and dashboard — GET /admin/bookings, /admin/dashboard
     return bodyOf<Booking>(res);
   }
 
-  async function paymentFor(user: TestUser, bookingId: string): Promise<CreatedVnpayPayment> {
-    const res = await http()
-      .post('/payments/vnpay')
-      .set('Authorization', `Bearer ${tokenOf(user)}`)
-      .send({ bookingId });
-    expect(res.status).toBe(201);
-    return bodyOf<CreatedVnpayPayment>(res);
+  function paymentFor(user: TestUser, bookingId: string): Promise<CreatedSepayPayment> {
+    return startSepayPayment(app.getHttpServer(), tokenOf(user), bookingId);
   }
 
-  let transactionNo = 15_526_000;
-  async function sendIpn(booking: Booking, payment: CreatedVnpayPayment) {
-    transactionNo += 1;
-    const query = vnpay.buildSignedQuery(
-      {
-        vnp_Amount: String(booking.total * 100),
-        vnp_BankCode: 'NCB',
-        vnp_OrderInfo: `Thanh toan ve ${booking.code}`,
-        vnp_PayDate: '20261101170500',
-        vnp_ResponseCode: '00',
-        vnp_TmnCode: VNPAY_ENV.VNPAY_TMN_CODE,
-        vnp_TransactionNo: String(transactionNo),
-        vnp_TransactionStatus: '00',
-        vnp_TxnRef: payment.txnRef,
-      },
-      VNPAY_ENV.VNPAY_HASH_SECRET,
-    );
-    const res = await http()
-      .get('/payments/vnpay/ipn')
-      .query(Object.fromEntries(new URLSearchParams(query)));
+  async function sendTransfer(payment: CreatedSepayPayment) {
+    const res = await deliverSepayWebhook(app.getHttpServer(), sepayTransfer(payment), clock.now());
     expect(res.body).toEqual(OK);
   }
 
@@ -226,7 +200,7 @@ describe('Admin bookings and dashboard — GET /admin/bookings, /admin/dashboard
     const booking = await hold(user, showtimeId, seats);
     const payment = await paymentFor(user, booking.id);
     clock.advance({ minutes: 1 });
-    await sendIpn(booking, payment);
+    await sendTransfer(payment);
     return booking;
   }
 
@@ -385,7 +359,7 @@ describe('Admin bookings and dashboard — GET /admin/bookings, /admin/dashboard
       const lostPayment = await paymentFor(late, lost.id);
       await paidBooking(await newUser(), showtime.id, [seat(6)], vnInstant('2026-12-02', '12:30'));
       clock.set(vnInstant('2026-12-02', '12:40'));
-      await sendIpn(lost, lostPayment);
+      await sendTransfer(lostPayment);
       expect((await db.prisma.booking.findUniqueOrThrow({ where: { id: lost.id } })).status).toBe(
         'NEEDS_REVIEW',
       );

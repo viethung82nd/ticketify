@@ -112,7 +112,6 @@ const REVIEWS: Record<number, (string | null)[]> = {
   2: ['Hơi dài và nhàm, chỉ hợp với fan.', 'Kịch bản yếu, tiếc cho dàn diễn viên.'],
   1: ['Không hợp gu mình lắm.'],
 };
-const PROVIDERS = ['VNPAY', 'MOMO', 'SEPAY'] as const;
 
 const pick = <T>(items: readonly T[]): T => items[randomInt(items.length)]!;
 /** Ticket code like the API's (seat-settlement TicketCodes): 12 chars, no 0/O/1/I. */
@@ -284,7 +283,6 @@ async function main(): Promise<void> {
         }
 
         const paidAt = new Date(booked.getTime() + (1 + randomInt(4)) * MINUTE);
-        const provider = pick(PROVIDERS);
         const earned = pointsFor(total);
         const ok = await prisma
           .$transaction(async (tx) => {
@@ -327,16 +325,11 @@ async function main(): Promise<void> {
             await tx.payment.create({
               data: {
                 bookingId: booking.id,
-                provider,
+                provider: 'SEPAY',
                 txnRef: `DEMO${code}`,
                 amount: total,
                 status: 'SUCCESS',
-                vnpTransactionNo: provider === 'VNPAY' ? `9${digits(11)}` : null,
-                providerTransactionId: `DEMO-${provider}-${code}`,
-                // payments_momo_request_id_check: a MoMo payment always has its requestId.
-                providerRequestId: provider === 'MOMO' ? `DEMO-REQ-${code}` : null,
-                bankCode: provider === 'VNPAY' ? 'NCB' : null,
-                responseCode: provider === 'VNPAY' ? '00' : null,
+                providerTransactionId: `DEMO-SEPAY-${code}`,
                 processedAt: paidAt,
                 createdAt: booked,
                 updatedAt: paidAt,

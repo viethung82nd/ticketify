@@ -43,7 +43,7 @@ export class AdminPaymentsController {
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
     description:
-      'The hold expiry, run now: asks VNPay or MoMo, then confirms, expires, or does nothing ' +
+      'The hold expiry, run now: expires the booking, or does nothing ' +
       '(`early` while the hold runs; `skipped` or `noop` when another flow got there first)',
   })
   @ApiNotFoundResponse({ description: 'PAYMENT_NOT_FOUND' })

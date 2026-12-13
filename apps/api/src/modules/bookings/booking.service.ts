@@ -562,8 +562,8 @@ export class BookingService {
    * booking is already over and is left as it is (idempotent). CONFIRMED and NEEDS_REVIEW are
    * `409 BOOKING_NOT_CANCELLABLE`; an unknown booking and another user's get the same `404`.
    * A PENDING booking with a SUCCESS payment is `409 BOOKING_NOT_CANCELLABLE` too, one with a
-   * PENDING VNPay or MoMo payment `409 BOOKING_HAS_PAYMENT_IN_PROGRESS` (the customer may be paying
-   * at the gateway); FAILED and EXPIRED payments do not block. A PENDING SePay transfer does not
+   * PENDING payment other than a SePay transfer (only older rows of removed gateways)
+   * `409 BOOKING_HAS_PAYMENT_IN_PROGRESS`; FAILED and EXPIRED payments do not block. A PENDING SePay transfer does not
    * block either: it stays open until the money arrives or the booking expires, so it would keep
    * the customer from cancelling at all. It becomes EXPIRED with the booking, as on an expiry, and
    * a transfer that still arrives later is recorded the same way (seats taken back, or review).
@@ -577,7 +577,7 @@ export class BookingService {
    *    payment is then SUCCESS and no longer PENDING, so it is not taken;
    * 1. the booking row `FOR UPDATE` — waits for an expiry running on the same booking (it holds
    *    the row for milliseconds); once that commits the booking is EXPIRED and this is a no-op.
-   *    It also waits for a payment creation (`PaymentService.createVnpay`, FOR KEY SHARE on the
+   *    It also waits for a payment creation (`lockPayableBooking`, FOR NO KEY UPDATE on the
    *    same row, which conflicts with FOR UPDATE): the payments are read only after this lock, so
    *    a payment that committed first is always seen, and one that starts later waits for this
    *    cancel and then finds the booking EXPIRED;
@@ -606,17 +606,17 @@ export class BookingService {
       // 2. Already over (cancelled before, or expired by the worker): nothing to do.
       if (booking.status === BookingStatus.EXPIRED) return null;
       if (booking.status !== BookingStatus.PENDING) throw notCancellable();
-      // 3. A paid booking is never cancelled; one with a payment still open at VNPay waits for its
+      // 3. A paid booking is never cancelled; one with another payment still open waits for its
       //    result. Read after the booking lock of step 1 and never before it: that lock is what
-      //    keeps a payment creation (FOR KEY SHARE) from committing between this read and the
-      //    update below, and the IPN (`confirmPayment`, Payment → Booking → Seats) takes the same
+      //    keeps a payment creation (FOR NO KEY UPDATE) from committing between this read and the
+      //    update below, and the webhook (`settlePayment`, Payment → Booking → Seats) takes the same
       //    booking row FOR UPDATE before it writes SUCCESS: while this cancel holds the row, a
-      //    payment being confirmed is still PENDING here (→ 409); once the IPN committed, it is
-      //    SUCCESS (→ 409). Without a lock on payments, so this never waits on the IPN's payment
+      //    payment being confirmed is still PENDING here (→ 409); once the webhook committed, it is
+      //    SUCCESS (→ 409). Without a lock on payments, so this never waits on the webhook's payment
       //    lock; a cancel that needs the payment locked must take it before the booking row
       //    (PLAN §4).
       //    Open transfers locked in step 0 do not count; a PENDING payment that is not one of them
-      //    (VNPay, MoMo, or a transfer opened between steps 0 and 1) still does.
+      //    (an older row of a removed gateway, or a transfer opened between steps 0 and 1) still does.
       const payments = await tx.$queryRaw<{ id: string; status: PaymentStatus }[]>`
         SELECT id, status::text AS status FROM payments WHERE booking_id = ${bookingId}::uuid`;
       if (payments.some((p) => p.status === PaymentStatus.SUCCESS)) throw notCancellable();

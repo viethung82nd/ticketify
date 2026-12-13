@@ -1,4 +1,4 @@
-import { PaymentProvider, Permission, Role, rolesWith, STAFF_AREA_ROLES } from '@ticketify/shared';
+import { Permission, Role, rolesWith, STAFF_AREA_ROLES } from '@ticketify/shared';
 import { createBrowserRouter, Navigate } from 'react-router';
 import { MovedTo } from '@/components/moved-to';
 import { AdminLayout } from '@/components/admin/admin-layout';
@@ -45,7 +45,6 @@ import { MoviesPage } from '@/pages/movies-page';
 import { MyBookingsPage } from '@/pages/my-bookings-page';
 import { ProfilePage } from '@/pages/profile-page';
 import { NotFoundPage } from '@/pages/not-found-page';
-import { PaymentResultPage } from '@/pages/payment-result-page';
 import { RegisterPage } from '@/pages/register-page';
 import { FaqPage, RulesPage, TermsPage } from '@/pages/policy-pages';
 import { CinemaDetailPage } from '@/pages/cinema-detail-page';
@@ -84,13 +83,6 @@ export const router = createBrowserRouter([
           { path: 'bookings/:id', element: <BookingDetailPage /> },
           { path: 'me/bookings', element: <MyBookingsPage /> },
           { path: 'me/profile', element: <ProfilePage /> },
-          // vnp_ReturnUrl. Behind login: a guest is sent to /login with the query kept in `from`.
-          { path: 'payment/result', element: <PaymentResultPage /> },
-          // MoMo redirectUrl (MOMO_REDIRECT_URL), same rules.
-          {
-            path: 'payment/result/momo',
-            element: <PaymentResultPage provider={PaymentProvider.MOMO} />,
-          },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

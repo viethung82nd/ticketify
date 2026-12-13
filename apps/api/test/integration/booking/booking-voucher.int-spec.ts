@@ -4,8 +4,8 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import {
   type AdminRoom,
   type Booking,
+  type CreatedSepayPayment,
   type CreatedShowtime,
-  type CreatedVnpayPayment,
   DayType,
   Role,
   SeatType,
@@ -20,7 +20,6 @@ import { FakeClock } from '../../../src/infra/clock/testing/fake-clock';
 import { AccessTokenIssuer } from '../../../src/modules/auth/tokens/access-token.issuer';
 import { SWEEP_INTERVAL_MS } from '../../../src/modules/bookings/booking-expiry.processor';
 import { BookingExpiryService } from '../../../src/modules/bookings/booking-expiry.service';
-import { VnpayService } from '../../../src/modules/payment/vnpay/vnpay.service';
 import { REALTIME_CHANNEL_KEY } from '../../../src/modules/realtime/realtime-redis';
 import { appTestEnv } from '../../support/app-env';
 import { createTestDatabase, type TestDatabase } from '../../support/database';
@@ -28,6 +27,12 @@ import { bodyOf, errorOf } from '../../support/http';
 import { NO_PAYMENT_VIOLATIONS, paymentViolations } from '../../support/payment-invariants';
 import { createTestRedis, type TestRedis } from '../../support/redis';
 import { captureServerErrors, formatServerErrors } from '../../support/server-errors';
+import {
+  deliverSepayWebhook,
+  SEPAY_TEST_ENV,
+  sepayTransfer,
+  startSepayPayment,
+} from '../../support/sepay';
 
 /** 17:00 Sunday 2026-11-01 in Vietnam. */
 const NOW = '2026-11-01T10:00:00.000Z';
@@ -38,14 +43,7 @@ const HOLD_MINUTES = (HOLD_TTL_SECONDS + PAYMENT_GRACE_SECONDS) / 60;
 /** Every seat type and day type: two seats are 180 000 ₫. */
 const SEAT_PRICE = 90_000;
 const FLOOR = VOUCHER_LIMITS.payableTotalMin;
-/** Test-only merchant settings; never a real secret. */
-const VNPAY_ENV = {
-  VNPAY_TMN_CODE: 'TKFTEST1',
-  VNPAY_HASH_SECRET: 'integration-test-vnpay-hash-secret',
-  VNPAY_PAYMENT_URL: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
-  VNPAY_RETURN_URL: 'http://localhost:5173/payment/result',
-} as const;
-const OK = { RspCode: '00', Message: 'Confirm Success' };
+const OK = { success: true };
 
 const vn = (date: string, time: string): string => `${date}T${time}:00+07:00`;
 const instant = (value: string): Date => new FakeClock(value).now();
@@ -68,7 +66,6 @@ describe('Voucher on a booking — POST /bookings voucherCode (real Postgres + R
   let expiry: BookingExpiryService;
   let adminId: string;
   const clock = new FakeClock(NOW);
-  const vnpay = new VnpayService();
   const channelKey = `ticketify-test:${randomUUID()}`;
   let serverErrors: ReturnType<typeof captureServerErrors>;
 
@@ -83,7 +80,7 @@ describe('Voucher on a booking — POST /bookings voucherCode (real Postgres + R
           PAYMENT_GRACE_SECONDS: String(PAYMENT_GRACE_SECONDS),
           BOOKING_RATE_LIMIT_MAX: '1000',
           PAYMENT_RATE_LIMIT_MAX: '100',
-          ...VNPAY_ENV,
+          ...SEPAY_TEST_ENV,
         },
       ),
     );
@@ -94,7 +91,7 @@ describe('Voucher on a booking — POST /bookings voucherCode (real Postgres + R
       .overrideProvider(REALTIME_CHANNEL_KEY)
       .useValue(channelKey)
       .compile();
-    app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
+    app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false, rawBody: true });
     await app.init();
     adminId = (
       await db.prisma.user.create({
@@ -243,36 +240,13 @@ describe('Voucher on a booking — POST /bookings voucherCode (real Postgres + R
     return bodyOf<Booking>(res);
   }
 
-  async function paymentFor(user: TestUser, bookingId: string): Promise<CreatedVnpayPayment> {
-    const res = await http()
-      .post('/payments/vnpay')
-      .set('Authorization', `Bearer ${tokenOf(user)}`)
-      .send({ bookingId });
-    expect(res.status).toBe(201);
-    return bodyOf<CreatedVnpayPayment>(res);
+  function paymentFor(user: TestUser, bookingId: string): Promise<CreatedSepayPayment> {
+    return startSepayPayment(app.getHttpServer(), tokenOf(user), bookingId);
   }
 
-  let transactionNo = 15_226_000;
-  /** The successful IPN VNPay would send for this payment of this booking, correctly signed. */
-  function sendIpn(booking: Booking, payment: CreatedVnpayPayment) {
-    transactionNo += 1;
-    const query = vnpay.buildSignedQuery(
-      {
-        vnp_Amount: String(booking.total * 100),
-        vnp_BankCode: 'NCB',
-        vnp_OrderInfo: `Thanh toan ve ${booking.code}`,
-        vnp_PayDate: '20261101170500',
-        vnp_ResponseCode: '00',
-        vnp_TmnCode: VNPAY_ENV.VNPAY_TMN_CODE,
-        vnp_TransactionNo: String(transactionNo),
-        vnp_TransactionStatus: '00',
-        vnp_TxnRef: payment.txnRef,
-      },
-      VNPAY_ENV.VNPAY_HASH_SECRET,
-    );
-    return http()
-      .get('/payments/vnpay/ipn')
-      .query(Object.fromEntries(new URLSearchParams(query)));
+  /** The webhook SePay would send for the exact transfer of this payment, correctly signed. */
+  function sendTransfer(payment: CreatedSepayPayment) {
+    return deliverSepayWebhook(app.getHttpServer(), sepayTransfer(payment), clock.now());
   }
 
   const usesOf = (voucherId: string) =>
@@ -543,7 +517,7 @@ describe('Voucher on a booking — POST /bookings voucherCode (real Postgres + R
         seatIds: [a.seat('A1')],
         voucherCode: v.code,
       });
-      expect((await sendIpn(paid, await paymentFor(user, paid.id))).body).toEqual(OK);
+      expect((await sendTransfer(await paymentFor(user, paid.id))).body).toEqual(OK);
       expect(await useOf(paid.id)).toBe('CONSUMED');
 
       const b = await scene();
@@ -699,7 +673,7 @@ describe('Voucher on a booking — POST /bookings voucherCode (real Postgres + R
       expect(again.voucherCode).toBe(v.code);
     });
 
-    it('payment: the IPN charges the discounted total and turns the use CONSUMED', async () => {
+    it('payment: the transfer pays the discounted total and turns the use CONSUMED', async () => {
       const v = await voucher({ discountValue: 20, maxDiscount: 30_000 });
       const { user, booking } = await bookedWith(v, ['A1', 'A2']);
       const payment = await paymentFor(user, booking.id);
@@ -707,7 +681,7 @@ describe('Voucher on a booking — POST /bookings voucherCode (real Postgres + R
         (await db.prisma.payment.findUniqueOrThrow({ where: { id: payment.paymentId } })).amount,
       ).toBe(150_000);
 
-      expect((await sendIpn(booking, payment)).body).toEqual(OK);
+      expect((await sendTransfer(payment)).body).toEqual(OK);
       expect(
         (await db.prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status,
       ).toBe('CONFIRMED');
@@ -722,7 +696,7 @@ describe('Voucher on a booking — POST /bookings voucherCode (real Postgres + R
       clock.advance({ minutes: HOLD_MINUTES });
       await held(await newUser(), { showtimeId: showtime.id, seatIds: [seat('A1')] });
 
-      expect((await sendIpn(booking, payment)).body).toEqual(OK);
+      expect((await sendTransfer(payment)).body).toEqual(OK);
       expect(
         (await db.prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status,
       ).toBe('NEEDS_REVIEW');
@@ -737,7 +711,7 @@ describe('Voucher on a booking — POST /bookings voucherCode (real Postgres + R
       await expect(expiry.expire(booking.id)).resolves.toMatchObject({ outcome: 'expired' });
       await held(await newUser(), { showtimeId: showtime.id, seatIds: [seat('A1')] });
 
-      expect((await sendIpn(booking, payment)).body).toEqual(OK);
+      expect((await sendTransfer(payment)).body).toEqual(OK);
       expect(
         (await db.prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status,
       ).toBe('NEEDS_REVIEW');
@@ -758,7 +732,7 @@ describe('Voucher on a booking — POST /bookings voucherCode (real Postgres + R
       });
 
       // The money came in at the discounted total: the booking is confirmed with its use.
-      expect((await sendIpn(booking, payment)).body).toEqual(OK);
+      expect((await sendTransfer(payment)).body).toEqual(OK);
       expect(
         (await db.prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status,
       ).toBe('CONFIRMED');

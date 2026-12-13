@@ -48,11 +48,9 @@ export type AdminPayment = z.infer<typeof adminPaymentSchema>;
 
 /** `POST /admin/payments/:id/recheck`: what asking the gateway again did. */
 export const RecheckOutcome = {
-  /** The gateway said paid: the booking was confirmed (or sent to review, or REFUND_REQUIRED). */
-  PAID: 'paid',
-  /** Not paid, and the hold was over: the booking expired as it would have anyway. */
+  /** The hold was over: the booking expired as it would have anyway. */
   EXPIRED: 'expired',
-  /** The hold is still running: the IPN or the expiry job will decide; nothing was done. */
+  /** The hold is still running: the webhook or the expiry job will decide; nothing was done. */
   ON_HOLD: 'early',
   /** Another worker is settling this booking right now. */
   BUSY: 'skipped',

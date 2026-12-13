@@ -28,6 +28,8 @@ import { cinemaDate, cinemaTime } from '@/lib/cinema-time';
 import { cn } from '@/lib/utils';
 
 const at = (iso: string) => `${cinemaTime(iso)} ${cinemaDate(iso).split('-').reverse().join('/')}`;
+/** Statements come from the bank (SePay transfers) or the counter's card terminal. */
+const STATEMENT_PROVIDERS = [PaymentProvider.SEPAY, PaymentProvider.CARD_POS] as const;
 const vnd = (amount: number | null) => (amount === null ? '—' : `${formatVnd(amount)} ₫`);
 
 function ParseErrors({ errors, count }: { errors: StatementParseError[]; count: number }) {
@@ -125,7 +127,7 @@ function Result({ detail }: { detail: ReconciliationDetail }) {
 /** `/admin/reconciliation` (UC-A09): import a gateway statement and see what does not match. */
 export function AdminReconciliationPage() {
   const queryClient = useQueryClient();
-  const [provider, setProvider] = useState<PaymentProvider>(PaymentProvider.VNPAY);
+  const [provider, setProvider] = useState<PaymentProvider>(PaymentProvider.SEPAY);
   const [file, setFile] = useState<{ name: string; text: string } | null>(null);
   const [parseErrors, setParseErrors] = useState<{
     errors: StatementParseError[];
@@ -180,7 +182,7 @@ export function AdminReconciliationPage() {
             className="w-56"
             onChange={(event) => setProvider(event.target.value as PaymentProvider)}
           >
-            {Object.values(PaymentProvider).map((value) => (
+            {STATEMENT_PROVIDERS.map((value) => (
               <option key={value} value={value}>
                 {PROVIDER_LABELS[value]}
               </option>

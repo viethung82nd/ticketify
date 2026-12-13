@@ -7,7 +7,6 @@ import {
   type Booking,
   type Combo,
   type CreatedShowtime,
-  type CreatedVnpayPayment,
   DayType,
   type Product,
   Role,
@@ -20,7 +19,6 @@ import { FakeClock } from '../../../src/infra/clock/testing/fake-clock';
 import { AccessTokenIssuer } from '../../../src/modules/auth/tokens/access-token.issuer';
 import { SWEEP_INTERVAL_MS } from '../../../src/modules/bookings/booking-expiry.processor';
 import { BookingExpiryService } from '../../../src/modules/bookings/booking-expiry.service';
-import { VnpayService } from '../../../src/modules/payment/vnpay/vnpay.service';
 import { REALTIME_CHANNEL_KEY } from '../../../src/modules/realtime/realtime-redis';
 import { appTestEnv } from '../../support/app-env';
 import { createTestDatabase, type TestDatabase } from '../../support/database';
@@ -28,6 +26,13 @@ import { bodyOf, errorOf } from '../../support/http';
 import { NO_PAYMENT_VIOLATIONS, paymentViolations } from '../../support/payment-invariants';
 import { createTestRedis, type TestRedis } from '../../support/redis';
 import { captureServerErrors, formatServerErrors } from '../../support/server-errors';
+import {
+  payBySepay,
+  SEPAY_TEST_ENV,
+  startSepayPayment,
+  deliverSepayWebhook,
+  sepayTransfer,
+} from '../../support/sepay';
 
 /** 17:00 Sunday 2026-11-01 in Vietnam. */
 const NOW = '2026-11-01T10:00:00.000Z';
@@ -35,13 +40,6 @@ const HOLD_TTL_SECONDS = 600;
 const PAYMENT_GRACE_SECONDS = 300;
 const HOLD_MINUTES = (HOLD_TTL_SECONDS + PAYMENT_GRACE_SECONDS) / 60;
 const SEAT_PRICE = 90_000;
-/** Test-only merchant settings; never a real secret. */
-const VNPAY_ENV = {
-  VNPAY_TMN_CODE: 'TKFTEST1',
-  VNPAY_HASH_SECRET: 'integration-test-vnpay-hash-secret',
-  VNPAY_PAYMENT_URL: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
-  VNPAY_RETURN_URL: 'http://localhost:5173/payment/result',
-} as const;
 
 const vn = (date: string, time: string): string => `${date}T${time}:00+07:00`;
 const instant = (value: string): Date => new FakeClock(value).now();
@@ -71,7 +69,6 @@ describe('Combo stock — products, holds racing for the last units, give-back (
   /** The multi-cinema migration's cinema: rooms made without a cinema go there. */
   let mainId: string;
   const clock = new FakeClock(NOW);
-  const vnpay = new VnpayService();
   const channelKey = `ticketify-test:${randomUUID()}`;
   let serverErrors: ReturnType<typeof captureServerErrors>;
 
@@ -86,7 +83,7 @@ describe('Combo stock — products, holds racing for the last units, give-back (
           PAYMENT_GRACE_SECONDS: String(PAYMENT_GRACE_SECONDS),
           BOOKING_RATE_LIMIT_MAX: '1000',
           PAYMENT_RATE_LIMIT_MAX: '100',
-          ...VNPAY_ENV,
+          ...SEPAY_TEST_ENV,
         },
       ),
     );
@@ -97,7 +94,7 @@ describe('Combo stock — products, holds racing for the last units, give-back (
       .overrideProvider(REALTIME_CHANNEL_KEY)
       .useValue(channelKey)
       .compile();
-    app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
+    app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false, rawBody: true });
     await app.init();
     adminId = (
       await db.prisma.user.create({
@@ -259,33 +256,8 @@ describe('Combo stock — products, holds racing for the last units, give-back (
     return (await stockOf(productId)) + (held._sum.quantity ?? 0);
   }
 
-  let transactionNo = 25_326_000;
-  async function pay(userId: string, booking: Booking) {
-    const created = await http()
-      .post('/payments/vnpay')
-      .set('Authorization', `Bearer ${tokenOf(userId)}`)
-      .send({ bookingId: booking.id });
-    expect(created.status).toBe(201);
-    const payment = bodyOf<CreatedVnpayPayment>(created);
-    transactionNo += 1;
-    const query = vnpay.buildSignedQuery(
-      {
-        vnp_Amount: String(booking.total * 100),
-        vnp_BankCode: 'NCB',
-        vnp_OrderInfo: `Thanh toan ve ${booking.code}`,
-        vnp_PayDate: '20261101170500',
-        vnp_ResponseCode: '00',
-        vnp_TmnCode: VNPAY_ENV.VNPAY_TMN_CODE,
-        vnp_TransactionNo: String(transactionNo),
-        vnp_TransactionStatus: '00',
-        vnp_TxnRef: payment.txnRef,
-      },
-      VNPAY_ENV.VNPAY_HASH_SECRET,
-    );
-    return http()
-      .get('/payments/vnpay/ipn')
-      .query(Object.fromEntries(new URLSearchParams(query)));
-  }
+  const pay = (userId: string, booking: Booking) =>
+    payBySepay(app.getHttpServer(), tokenOf(userId), booking.id, clock.now());
 
   // ─── Admin ───
 
@@ -553,8 +525,7 @@ describe('Combo stock — products, holds racing for the last units, give-back (
         seatIds: [seats[0]],
         comboItems: [{ comboId: c.id, quantity: 2 }],
       });
-      const ipn = await pay(userId, booking);
-      expect(ipn.status).toBe(200);
+      await pay(userId, booking);
       expect(await reservationsOf(booking.id)).toEqual([
         { productId: p.id, quantity: 2, status: 'CONSUMED' },
       ]);
@@ -577,11 +548,7 @@ describe('Combo stock — products, holds racing for the last units, give-back (
         seatIds: [seats[0]],
         comboItems: [{ comboId: c.id, quantity: 2 }],
       });
-      const created = await http()
-        .post('/payments/vnpay')
-        .set('Authorization', `Bearer ${tokenOf(late)}`)
-        .send({ bookingId: booking.id });
-      expect(created.status).toBe(201);
+      const payment = await startSepayPayment(app.getHttpServer(), tokenOf(late), booking.id);
       clock.advance({ minutes: HOLD_MINUTES });
       expect(await expiry.expire(booking.id)).toMatchObject({ outcome: 'expired' });
       expect(await stockOf(p.id)).toBe(3);
@@ -591,26 +558,12 @@ describe('Combo stock — products, holds racing for the last units, give-back (
         seatIds: [seats[1]],
         comboItems: [{ comboId: c.id, quantity: 2 }],
       });
-      const payment = bodyOf<CreatedVnpayPayment>(created);
-      transactionNo += 1;
-      const query = vnpay.buildSignedQuery(
-        {
-          vnp_Amount: String(booking.total * 100),
-          vnp_BankCode: 'NCB',
-          vnp_OrderInfo: `Thanh toan ve ${booking.code}`,
-          vnp_PayDate: '20261101172000',
-          vnp_ResponseCode: '00',
-          vnp_TmnCode: VNPAY_ENV.VNPAY_TMN_CODE,
-          vnp_TransactionNo: String(transactionNo),
-          vnp_TransactionStatus: '00',
-          vnp_TxnRef: payment.txnRef,
-        },
-        VNPAY_ENV.VNPAY_HASH_SECRET,
+      const webhook = await deliverSepayWebhook(
+        app.getHttpServer(),
+        sepayTransfer(payment),
+        clock.now(),
       );
-      const ipn = await http()
-        .get('/payments/vnpay/ipn')
-        .query(Object.fromEntries(new URLSearchParams(query)));
-      expect(ipn.status).toBe(200);
+      expect(webhook.status).toBe(200);
       const after = await db.prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
       if (after.status === 'CONFIRMED') {
         expect(await reservationsOf(booking.id)).toEqual([

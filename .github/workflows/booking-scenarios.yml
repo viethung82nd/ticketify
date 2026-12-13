@@ -1,7 +1,7 @@
 name: Booking scenarios
 
 # Concurrency scenarios from PLAN §10: A (500 holds of one seat, 10 runs; ROADMAP 2.14), B
-# (overlapping seat groups, 50 random rounds; ROADMAP 2.15) and C (the VNPay IPN under stress —
+# (overlapping seat groups, 50 random rounds; ROADMAP 2.15) and C (the SePay webhook under stress —
 # duplicates, forgeries, wrong amounts, the grace period, a sold seat, and a race with the expiry;
 # ROADMAP 3.9). The suites are opt-in (RUN_SCENARIO_TESTS=1); only this workflow turns them on.
 on:
@@ -40,7 +40,7 @@ concurrency:
   # A new commit on a PR cancels that PR's stale run. A push to main, a schedule or a manual run is
   # never cancelled: every commit on main keeps its own validation, and a second merge queues behind
   # the first instead of killing it. Cancelling a PR run is safe here because the scenarios send no
-  # request off the machine: scenario C signs its own IPNs and stubs fetch, so a cancelled run
+  # request off the machine: scenario C signs its own webhooks, so a cancelled run
   # leaves no state behind.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 

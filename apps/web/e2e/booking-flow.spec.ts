@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { API_URL } from '../playwright.config';
 import { createScene } from './support/scene';
-import { paidResult } from './support/vnpay';
+import { paidTransfer } from './support/sepay';
 
 /**
  * The main customer flow end to end (ROADMAP 5.8, PLAN §10): sign in → pick a showtime → pick
- * seats → hold → pay through VNPay (simulated) → see the ticket. The browser drives the real
- * web app and API; only VNPay is played by the test, with the same signed IPN and return URL a
- * real payment would produce.
+ * seats → hold → pay by bank transfer (SePay simulated) → see the ticket. The browser drives the
+ * real web app and API; only SePay is played by the test, with the same signed webhook a real
+ * transfer would produce.
  */
 test('sign in, pick seats, pay, see the confirmed booking and its tickets', async ({
   page,
@@ -49,24 +49,23 @@ test('sign in, pick seats, pay, see the confirmed booking and its tickets', asyn
     await expect(page.getByRole('timer', { name: 'Thời gian giữ ghế còn lại' })).toBeVisible();
   });
 
-  let payUrl = '';
-  await test.step('pay: the redirect to VNPay is caught, never sent', async () => {
-    await page.route('https://sandbox.vnpayment.vn/**', (route) => {
-      payUrl = route.request().url();
-      return route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>VNPay (e2e)</h1>' });
-    });
-    await page.getByTestId('pay-vnpay').click();
-    await page.waitForURL(/sandbox\.vnpayment\.vn/);
-    expect(new URL(payUrl).searchParams.get('vnp_TxnRef')).toBeTruthy();
+  let transfer = { transferContent: '', amount: 0 };
+  await test.step('pay: the transfer details are shown on the page', async () => {
+    const created = page.waitForResponse(
+      (res) => res.url().endsWith('/payments/sepay') && res.request().method() === 'POST',
+    );
+    await page.getByTestId('pay-sepay').click();
+    transfer = (await (await created).json()) as typeof transfer;
+    await expect(page.getByTestId('sepay-content')).toHaveText(transfer.transferContent);
   });
 
-  await test.step('VNPay calls the IPN, then sends the customer back', async () => {
-    const result = paidResult(payUrl, String(Date.now()).slice(-8));
-    const ipn = await request.get(`${API_URL}/payments/vnpay/ipn?${result}`);
-    expect(await ipn.json()).toEqual({ RspCode: '00', Message: 'Confirm Success' });
-
-    await page.goto(`/payment/result?${result}`);
-    await expect(page.getByTestId('payment-confirmed')).toBeVisible();
+  await test.step('the bank reports the transfer; the page sees the booking confirmed', async () => {
+    const webhook = await request.post(
+      `${API_URL}/payments/sepay/webhook`,
+      paidTransfer(transfer.transferContent, transfer.amount),
+    );
+    expect(await webhook.json()).toEqual({ success: true });
+    await expect(page.getByRole('status').filter({ hasText: 'Đã xác nhận' })).toBeVisible();
   });
 
   await test.step('the booking is confirmed, with its ticket download', async () => {
