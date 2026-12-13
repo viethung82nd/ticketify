@@ -1,128 +1,249 @@
 # Ticketify
 
-**Hệ thống đặt vé xem phim thời gian thực cho chuỗi rạp**: khách chọn ghế và thanh toán online, nhân viên bán vé tại quầy và soát vé, quản lý rạp xếp lịch chiếu, admin quản trị toàn chuỗi.
+[![CI](https://github.com/viethung82nd/ticketify/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/viethung82nd/ticketify/actions/workflows/ci.yml)
+[![Booking scenarios](https://github.com/viethung82nd/ticketify/actions/workflows/booking-scenarios.yml/badge.svg?branch=main)](https://github.com/viethung82nd/ticketify/actions/workflows/booking-scenarios.yml)
 
-Dự án cá nhân full-stack (NestJS + React + PostgreSQL), làm từ đầu đến cuối: phân tích nghiệp vụ, thiết kế CSDL, API, giao diện, kiểm thử, CI và đo tải.
+**Realtime ticketing for a multi-cinema chain.** Customers pick seats on a live seat map and pay by
+bank transfer (VietQR through SePay). Counter staff sell tickets and snacks at the POS. Door staff
+scan tickets. Cinema managers plan the showtime schedule. Admins run the whole chain.
 
-> *Realtime cinema ticketing for a multi-cinema chain. Solo full-stack project: NestJS, React, PostgreSQL, Redis. Proven no double-selling under 500 concurrent requests for the same seat.*
+The core problem is simple to state: **a seat is never sold twice.** That has to hold when hundreds
+of people click the same seat at once, and when a payment arrives late, twice, or for the wrong
+amount.
 
----
+Solo full-stack project: NestJS, React, PostgreSQL, Redis. I did the requirements, data model, API,
+UI, tests, CI and load tests.
 
-## Đọc nhanh trong 30 giây
+> No public demo yet. Everything runs locally with Docker Compose. [Run it in about 10 minutes](#run-it-locally).
 
-| | |
+## Screenshots
+
+**Live seat map.** Dashed seats with a clock are held by other customers right now. Updates arrive
+over Socket.IO, and the countdown follows server time.
+
+![Customer seat map with seats held by other customers and two seats selected](docs/screenshots/seat-map.png)
+
+**Counter POS.** The cashier opens a till shift, picks a showtime, holds seats and takes cash or
+card. Snacks can be added to the same order.
+
+![POS screen with three seats selected and the order total](docs/screenshots/pos.png)
+
+**Schedule planner (cinema manager).** One column per room on a time grid. Each showtime is 15 minutes of
+ads, then the film, then 15 minutes of cleaning. Showtimes can be created in bulk with a preview on
+the grid. The database refuses two showtimes that overlap in the same room.
+
+![Manager schedule grid with showtimes in three rooms](docs/screenshots/schedule.png)
+
+Screenshots come from a fresh clone running the seed data, with real movies imported from TMDB.
+
+## Features by role
+
+| Role | What they can do | Details |
+|---|---|---|
+| **Customer** | Browse real now-playing movies (TMDB) and showtimes by cinema, search without Vietnamese accents. Pick seats (standard, VIP, couple) on a realtime map, add snacks, apply a voucher. Pay by VietQR transfer and get a PDF ticket with a QR code by email. Cancel a hold, review movies | [use-cases.md](docs/product/use-cases.md) |
+| **Counter staff** (`POS_STAFF`) | Open and hand over a till shift. Sell tickets (up to 10 seats) and snacks for any room of their cinema. Look up and reprint tickets on an 80 mm printer | [staff.md](docs/product/staff.md) |
+| **Door staff** (`TICKET_CHECKER`) | Scan ticket QR codes with the device camera. Doors open 25 minutes before the show. Undo a scan within 30 s, block a broken seat | [staff.md](docs/product/staff.md) |
+| **Cinema manager** (`CINEMA_MANAGER`) | Plan the schedule on a room time grid, bulk-create showtimes. Rooms and seat layouts, team, refunds and exchanges, payment issues, snack stock, till shifts, cinema performance. Approve counter discounts with a PIN. Only sees their own cinemas | [multi-cinema.md](docs/product/multi-cinema.md), [scheduling.md](docs/product/scheduling.md) |
+| **Admin** | Cinemas, rooms (seat layout editor), movies (open or lock for scheduling), prices, combos, vouchers, users and roles. Sales reports, payment reconciliation, the `NEEDS_REVIEW` queue | [use-cases.md](docs/product/use-cases.md) |
+
+## Technical highlights
+
+### 1. Seat holds decided by PostgreSQL
+
+A hold is one transaction. It locks the requested seat rows in a fixed order with `FOR UPDATE
+NOWAIT`, so two holds never deadlock and never wait on each other: the loser gets `409` at once.
+A hold is all-or-nothing and lasts 10 minutes, plus a 5-minute grace period for late payments.
+A worker releases expired holds. The database is the last line of defence. Overlapping showtimes
+are refused by an exclusion constraint, and partial unique indexes stop a seat from having two live
+tickets. Every important constraint has a test that proves it.
+Lock order and states: [sequence-hold.md](docs/architecture/sequence-hold.md).
+
+### 2. A SePay webhook that survives bad deliveries
+
+The customer transfers money with a generated payment code. SePay calls the webhook. The API checks
+an HMAC-SHA256 signature over the timestamp and raw body, in constant time, and refuses timestamps
+more than 300 s old. Each SePay transaction id is stored once (unique key), so a repeated delivery
+changes nothing. Every transfer gets a recorded outcome: settled, wrong amount, unknown code, duplicate
+transfer, outgoing, wrong account. A payment that arrives after its seats went to someone else is
+not lost: the order goes to a `NEEDS_REVIEW` queue for an admin, and is refunded by hand.
+Full flow: [sequence-booking.md](docs/architecture/sequence-booking.md).
+
+### 3. Realtime that never runs ahead of the database
+
+Seat events (held, released, sold) are sent only after the transaction commits, so a client never
+sees a change that was rolled back. Socket.IO uses the Redis adapter, so several API instances and
+the worker can serve the same showtime room. Realtime is best-effort on purpose. The seat map
+endpoint is the truth, and clients reload it when they reconnect or get a `409`. Work that must
+never be lost goes through a transactional outbox and BullMQ: ticket PDFs, emails, and the
+apology sent when an order goes to review. Tests kill the worker mid-job and break SMTP and
+storage, and no ticket is lost or issued twice.
+
+### 4. Access scoped to the cinema
+
+Managers and counter staff are bound to cinemas, and door staff to rooms. A guard reads the
+`:cinemaId` from the path. Each query then filters by cinema inside SQL (`JOIN rooms … AND
+cinema_id = …`). Someone else's cinema, room, showtime or booking returns `404`, not `403`, so
+IDs from another cinema reveal nothing.
+Details: [multi-cinema.md](docs/product/multi-cinema.md).
+
+### 5. Contention tests and a measured load test
+
+| Scenario | What it proves |
 |---|---|
-| **Bài toán khó nhất** | Không bán trùng ghế khi hàng trăm người cùng bấm vào một ghế, kể cả khi thanh toán về trễ hoặc về hai lần |
-| **Kết quả đo được** | 500 request đồng thời giữ **một** ghế: đúng 1 thành công, 499 bị từ chối gọn, 0 lỗi 5xx, 10/10 lần chạy trên CI |
-| **Chịu tải** | 150 lượt/giây (~243 req/s) traffic hỗn hợp, 0 % lỗi, trên một laptop 4 lõi; 40 lần chạy tải, 0 ghế bán trùng ([báo cáo](docs/operations/load-test.md)) |
-| **Thanh toán thật (Test mode)** | Chuyển khoản VietQR qua SePay, webhook có xác thực chữ ký HMAC, xử lý báo trùng, về trễ, sai số tiền |
-| **Chất lượng** | Unit + integration test với Postgres/Redis thật (Testcontainers), E2E Playwright, CI chặn merge nếu coverage dưới 80 % (module lõi dưới 90 %) |
-| **Quy mô** | 20 module backend, 4 khu giao diện theo vai trò, 600+ commit, 100+ pull request |
+| A | 500 users hold the **same** seat at once: exactly 1 succeeds, 499 get a clean `409`, 0 server errors. 10 runs in a row on CI |
+| B | Overlapping seat groups sent together: all-or-nothing, no deadlock |
+| C | SePay webhooks under load: duplicates, bad signatures, wrong amounts, late payments, racing the expiry job |
+| D | Worker killed after commit, SMTP down, storage unreachable: no lost ticket, no duplicate ticket |
+| Shutdown | A real `SIGTERM` sent to a worker in the middle of a job |
 
-## Kỹ năng thể hiện qua dự án
+k6 load test on one 4-core laptop (load generator, API, worker, Postgres and Redis on the same
+machine), with a pool of 10 connections:
 
-- **Backend**: NestJS, thiết kế REST API có Swagger, phân quyền theo vai trò và theo rạp, hàng đợi BullMQ, worker tách riêng, xử lý webhook thanh toán idempotent.
-- **Cơ sở dữ liệu**: PostgreSQL với Prisma; khóa hàng (`FOR UPDATE`, `SKIP LOCKED`), exclusion constraint chống chồng suất chiếu, partial unique index, migration expand-only. Ràng buộc quan trọng đặt ở tầng DB, có test chứng minh từng cái.
-- **Realtime & hệ phân tán**: Socket.IO với Redis adapter (chạy nhiều instance API), outbox pattern, chỉ phát sự kiện sau khi transaction commit.
-- **Frontend**: React 19, TypeScript, TanStack Query, Tailwind, shadcn/ui; sơ đồ ghế dùng được bằng bàn phím và trình đọc màn hình, đồng hồ đếm ngược theo giờ máy chủ.
-- **Kiểm thử & vận hành**: Jest, Testcontainers, Playwright, k6; GitHub Actions; kịch bản sự cố (kill worker giữa chừng, SMTP lỗi, storage chết) đều có test tự động.
-- **Bảo mật**: refresh token xoay vòng, chống IDOR (trả 404 thay vì 403), rate limit, helmet, `pnpm audit` sạch mức high/critical ([rà soát](docs/operations/security-review.md)).
-- **Cách làm việc**: lập kế hoạch và lộ trình theo tuần ([PLAN](docs/development/PLAN.md), [ROADMAP](docs/development/ROADMAP.md)), conventional commits, mỗi tính năng một PR có review, ghi lại quyết định kỹ thuật và giới hạn đã biết.
+- mixed traffic at **150 iterations/s (≈243 req/s) with 0 % errors**;
+- one sold-out "hot" showtime at 150 iterations/s with 0 % errors;
+- **0 double-sold seats after all 40 runs**, checked by SQL after each run. 0 deadlocks.
 
-## Tính năng theo vai trò
+The bottleneck was Node CPU, not Postgres. Full report with raw results: [load-test.md](docs/operations/load-test.md).
 
-**Khách hàng**
-- Xem phim đang chiếu (dữ liệu thật nhập từ TMDB), lịch chiếu theo rạp, tìm kiếm không dấu.
-- Chọn ghế trên sơ đồ cập nhật realtime, ghế thường / VIP / ghế đôi, thêm bắp nước, áp voucher.
-- Thanh toán bằng chuyển khoản VietQR (SePay); nhận vé PDF có mã QR qua email; hủy giữ ghế.
+## Architecture
 
-**Nhân viên rạp**
-- Bán vé và bắp nước tại quầy (POS), in vé.
-- Soát vé bằng mã QR, khóa ghế hỏng.
+![Architecture: React SPA, NestJS API and worker, PostgreSQL, Redis, RustFS, SePay, TMDB, SMTP](docs/architecture/architecture.svg)
 
-**Quản lý rạp**
-- Điều phối lịch chiếu trên lưới thời gian theo phòng, tạo hàng loạt suất chiếu có xem trước.
-- Theo dõi đơn, sự cố thanh toán, ca POS, tồn kho, phản hồi khách, hiệu suất rạp.
+**PostgreSQL is the source of truth for seat state.** Redis carries queues, pub/sub and rate
+limits. If Redis drops or restarts, the worst case is a late screen update, never a double sale,
+because every hold and every payment is decided by row locks and constraints in Postgres.
 
-**Admin**
-- Quản lý rạp, phòng (trình sửa sơ đồ ghế), phim, giá, combo, voucher, người dùng.
-- Báo cáo doanh thu, đối soát thanh toán, hàng đợi đơn cần xử lý tay.
+- Booking sequence (hold → VietQR → SePay webhook → ticket): [sequence-booking.md](docs/architecture/sequence-booking.md)
+- Seat hold, expiry, cancel and lock order: [sequence-hold.md](docs/architecture/sequence-hold.md)
+- Database (47 tables): [erd.md](docs/architecture/erd.md), core tables: [erd-core.svg](docs/architecture/erd-core.svg)
 
-## Kiến trúc
+## Tech stack
 
-```mermaid
-flowchart LR
-  Web[React SPA] -- REST --> API[NestJS API]
-  Web <-- Socket.IO --> API
-  API --> PG[(PostgreSQL)]
-  API --> Redis[(Redis)]
-  Worker[Worker BullMQ] --> PG
-  Worker --> Redis
-  Redis -. pub/sub sự kiện ghế .-> API
-  API --> S3[(RustFS / S3)]
-  Worker --> S3
-  Worker --> SMTP[SMTP]
-  Pay[SePay] -- webhook --> API
-```
-
-- **Giữ ghế**: một transaction khóa các ghế theo thứ tự cố định (không deadlock), ghế giữ có hạn; worker nhả ghế khi hết hạn. Sơ đồ chi tiết: [sequence-hold.md](docs/architecture/sequence-hold.md).
-- **Thanh toán**: có thời gian ân hạn cho tiền về trễ; ca không tự xử lý được (ví dụ khách trả tiền khi ghế đã bán cho người khác) vào hàng đợi `NEEDS_REVIEW` cho admin.
-- **Gửi vé**: outbox trong DB, worker tạo PDF và gửi email; sống sót qua worker bị kill, SMTP lỗi, storage tạm chết.
-- Sơ đồ CSDL: [erd.md](docs/architecture/erd.md).
-
-## Công nghệ
-
-| Phần | Công nghệ |
+| Area | Tools |
 |---|---|
-| Backend | NestJS 12, Prisma 7, PostgreSQL 16, Redis 7, BullMQ, Socket.IO, zod, pino, Swagger |
-| Frontend | React 19, TypeScript 6, Vite 8, Tailwind CSS 4, shadcn/ui, TanStack Query, React Router |
-| Kiểm thử | Jest 30, Testcontainers, Playwright, k6 |
-| Hạ tầng | Docker Compose, GitHub Actions, pnpm workspaces (monorepo), ESLint, Prettier, husky, commitlint |
+| API | NestJS 12, Prisma 7, PostgreSQL 16, Redis 7, BullMQ, Socket.IO (Redis adapter), zod, pino, Swagger |
+| Web | React 19, TypeScript 6, Vite 8, Tailwind CSS 4, shadcn/ui, TanStack Query, React Router |
+| Shared | `packages/shared`: status enums and zod schemas used by both API and web |
+| Dev infrastructure | Docker Compose: Postgres, Redis, RustFS (S3-compatible), Mailpit |
+| Testing | Jest 30, Testcontainers, Vitest, Playwright, k6 |
+| Monorepo | pnpm workspaces, ESLint, Prettier, husky, lint-staged, commitlint, GitHub Actions |
 
-## Kiểm thử và CI
+## Run it locally
 
-Mỗi pull request chạy lint, typecheck, unit test, integration test trên Postgres và Redis thật, kiểm ngưỡng coverage, và E2E Playwright khi đổi code ứng dụng. Các kịch bản khó chạy riêng trên Linux:
-
-| Kịch bản | Kiểm chứng |
-|---|---|
-| A | 500 request đồng thời giữ một ghế: đúng 1 thành công |
-| B | Nhiều nhóm ghế giao nhau gửi cùng lúc: all-or-nothing, không deadlock |
-| C | Báo thanh toán trùng, sai chữ ký, sai số tiền, về trễ, chạy song song với job hết hạn |
-| D | Kill worker sau khi commit, SMTP lỗi, storage không truy cập được: không mất vé, không vé trùng |
-| Shutdown | Gửi SIGTERM thật vào worker đang chạy job |
-
-## Chạy thử trên máy
-
-Cần Node.js 24, pnpm (`corepack enable`) và Docker.
+**Needs:** Node.js 24 (≥ 24.9), pnpm 12 (`corepack enable` picks the version from `package.json`),
+Docker.
 
 ```bash
-cp .env.example .env
-docker compose up -d       # Postgres, Redis, S3, hộp thư dev
-pnpm install
-pnpm db:deploy && pnpm db:seed
-pnpm dev                   # web: http://localhost:5173 · API docs: http://localhost:3000/docs
+git clone https://github.com/viethung82nd/ticketify.git && cd ticketify
+cp .env.example .env            # defaults already match docker-compose.yml
+# optional, for real movies: set TMDB_READ_ACCESS_TOKEN in .env (see below)
+docker compose up -d            # Postgres, Redis, RustFS (S3), Mailpit
+pnpm install                    # also builds packages/shared and generates the Prisma client
+pnpm db:deploy                  # migrations, including hand-written SQL constraints
+pnpm db:seed                    # 2 cinemas, 4 rooms, accounts, prices, snacks; safe to re-run
+pnpm dev                        # API + web in watch mode
+pnpm --filter @ticketify/api dev:worker   # second terminal: hold expiry, ticket PDF and email
 ```
 
-Tài khoản mẫu và đầy đủ các bước (worker, SePay Test mode, test): **[Hướng dẫn kỹ thuật](docs/development/developer-guide.md)**.
+On a fresh clone, `pnpm install` took about 1.5 minutes and the seed (with TMDB) under a minute.
 
-## Giới hạn đã biết
+| URL | What |
+|---|---|
+| http://localhost:5173 | Web app |
+| http://localhost:3000/docs | Swagger (every endpoint and error code) |
+| http://localhost:3000/health | Health check for Postgres and Redis |
+| http://localhost:8025 | Mailpit: ticket emails land here |
 
-Ghi rõ để người đọc đánh giá đúng:
+**Seed accounts** (development passwords from `.env.example`):
 
-- Chưa có bản demo public (giai đoạn deploy đang làm); hiện chạy local bằng Docker Compose.
-- Môi trường demo một máy, không phải high availability.
-- Hoàn tiền làm tay qua hàng đợi `NEEDS_REVIEW`, chưa tự động.
-- Email gửi theo kiểu at-least-once: hiếm khi khách nhận hai thư, đổi lại không bao giờ mất vé.
-- Số đo tải lấy trên một laptop dùng chung cho cả máy phát tải và máy chủ.
+| Role | Email | Password | Start at |
+|---|---|---|---|
+| Customer | `user@ticketify.local` | `dev-user-password` | `/` |
+| Counter staff | `quay@ticketify.local` | `dev-staff-password` | `/staff/pos` |
+| Door staff | `soatve@ticketify.local` | `dev-staff-password` | `/staff/check-in` |
+| Cinema manager (central) | `quanly@ticketify.local` | `dev-staff-password` | `/manager` |
+| Cinema manager (Thủ Đức) | `quanly.thuduc@ticketify.local` | `dev-staff-password` | `/manager` |
+| Admin | `admin@ticketify.local` | `dev-admin-password` | `/admin` |
 
-## Tài liệu
+**Movies come from TMDB.** The seed creates no fictional movies. With a free
+[TMDB read access token](https://www.themoviedb.org/settings/api) in `TMDB_READ_ACCESS_TOKEN`, the
+seed imports the movies now playing in Vietnam (about 20) with posters, and schedules the next 7
+days for them. Without a token you get cinemas and rooms but no movies. Add one in `/admin/movies`,
+or set the token and run `pnpm db:seed` again.
 
-- [Hướng dẫn kỹ thuật](docs/development/developer-guide.md): cài đặt, lệnh, đặc tả API
-- [Kế hoạch & thiết kế](docs/development/PLAN.md) · [Lộ trình](docs/development/ROADMAP.md) · [Quy ước đóng góp](CONTRIBUTING.md)
-- [Kết quả load test](docs/operations/load-test.md) · [Rà soát bảo mật](docs/operations/security-review.md) · [Nhiều rạp](docs/product/multi-cinema.md)
+**Online payment** needs a SePay test-mode account and a public webhook URL (a tunnel). That
+setup is in [sepay-setup.md](docs/operations/sepay-setup.md). The same document shows how to sign
+and send a webhook yourself. Everything else works without SePay, including selling at the POS for cash.
 
----
+The API refuses to start when an environment variable is missing or invalid, and lists each one.
+Every variable is documented in [.env.example](.env.example).
 
-Tác giả: [@viethung82nd](https://github.com/viethung82nd)
+## Tests and common commands
+
+| Command | What it does |
+|---|---|
+| `pnpm lint` | ESLint (type-aware) and Prettier check |
+| `pnpm typecheck` | `tsc --noEmit` in every package |
+| `pnpm test:unit` | Unit tests, no Docker needed |
+| `pnpm test:integration` | Integration tests against real Postgres and Redis (Testcontainers starts them) |
+| `pnpm --filter @ticketify/api test:coverage` | Unit + integration with merged coverage; fails under 80 % overall or 90 % lines on core modules (bookings, payment, tickets, outbox) |
+| `RUN_SCENARIO_TESTS=1 pnpm --filter @ticketify/api test:scenarios` | Contention scenarios A, B and C |
+| `pnpm build && pnpm --filter @ticketify/web test:e2e` | Playwright: the full booking flow in a browser, payment by signed SePay webhook |
+| `LOAD_DB=ticketify_load01 POOL_MAX=10 RATE=100 DURATION=2m load-tests/run.sh hot-showtime` | k6 load test on a throwaway database. Setup: [load-tests/README.md](load-tests/README.md) |
+
+Every pull request runs lint, typecheck, unit tests, integration tests with the coverage gate, and a
+build. Playwright runs when app code changes. The contention and failure scenarios (A–D, shutdown)
+have their own workflows on Linux. Measured results: [load-test.md](docs/operations/load-test.md).
+
+## Project structure
+
+```text
+apps/
+  api/            NestJS API and worker (main.ts, main.worker.ts)
+    prisma/       schema, migrations (with hand-written SQL constraints), seed
+    src/modules/  20 modules: bookings, payment, tickets, showtimes, staff, cinema-ops, realtime, ...
+    test/         integration tests and contention scenarios
+  web/            React SPA: customer site, /staff, /manager, /admin
+    e2e/          Playwright tests
+packages/
+  shared/         enums and zod schemas shared by api and web
+docs/             architecture, product rules, operations, development guide
+load-tests/       k6 scripts, raw results and the SQL that checks for double sales
+```
+
+## Status and known limits
+
+Stated plainly, so the rest can be taken at face value:
+
+- **Personal project, runs locally.** No public deployment yet. A single-machine setup, not
+  production and not high availability.
+- **SePay in test mode only.** Verified with real webhooks from SePay test mode
+  ([sandbox check](docs/operations/sepay-sandbox-check.md)), never with real money.
+- **VNPay and MoMo were removed.** SePay is the only online payment. Old enum values and columns
+  stay for historical rows.
+- **No automatic refunds.** Refunds happen outside the system. An admin or manager then records
+  them, through the `NEEDS_REVIEW` queue or the refund screen.
+- **Email is at-least-once.** A customer may rarely get the same ticket email twice. In exchange,
+  a ticket is never lost.
+- **Load numbers come from one 4-core laptop** that also ran the load generator, so they are a lower
+  bound. They include no real network latency, and login, payment and email were not part of the run.
+- **The UI and most design docs are in Vietnamese.** Code, comments, commit messages and this
+  README are in English.
+
+## Documentation
+
+| If you want to… | Read |
+|---|---|
+| See all docs and the suggested reading order | [docs/README.md](docs/README.md) |
+| Understand the design | [architecture.svg](docs/architecture/architecture.svg) → [sequence-booking.md](docs/architecture/sequence-booking.md) → [erd.md](docs/architecture/erd.md) |
+| Read the business rules | [use-cases.md](docs/product/use-cases.md), [staff.md](docs/product/staff.md), [multi-cinema.md](docs/product/multi-cinema.md), [scheduling.md](docs/product/scheduling.md) |
+| Work on the code | [developer-guide.md](docs/development/developer-guide.md), [CONTRIBUTING.md](CONTRIBUTING.md), Swagger at `/docs` |
+| Operate it | [sepay-setup.md](docs/operations/sepay-setup.md), [needs-review-queries.sql](docs/operations/needs-review-queries.sql), [security-review.md](docs/operations/security-review.md) |
+| See how it was planned | [PLAN.md](docs/development/PLAN.md), [ROADMAP.md](docs/development/ROADMAP.md) |
+
+## License
+
+No open-source license has been chosen yet. The code is public for review. All rights reserved by
+the author, [@viethung82nd](https://github.com/viethung82nd).
 
 *This product uses the TMDB API but is not endorsed or certified by TMDB.*

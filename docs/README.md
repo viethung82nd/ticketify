@@ -10,6 +10,7 @@ Tổng quan dự án: [README](../README.md). Kế hoạch và tiến độ: [PL
 | [product/](product/) | Use case, phân hệ nhân viên rạp, nhiều rạp, lịch chiếu: quy tắc nghiệp vụ và các quyết định |
 | [operations/](operations/) | Vận hành: cấu hình SePay, truy vấn kiểm tra đơn cần xử lý, load test, rà soát bảo mật |
 | [development/](development/) | Hướng dẫn kỹ thuật: cài đặt, lệnh, đặc tả API |
+| [screenshots/](screenshots/) | Ảnh chụp màn hình dùng trong README (chụp từ bản clone sạch có dữ liệu seed) |
 | [archive/](archive/) | **Tài liệu lịch sử**, không phải đặc tả hiện hành (xem bên dưới) |
 
 ### architecture/
