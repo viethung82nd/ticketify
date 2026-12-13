@@ -1,6 +1,6 @@
 # Tài liệu Ticketify
 
-Tổng quan dự án: [README](../README.md). Kế hoạch và tiến độ: [PLAN.md](../PLAN.md), [ROADMAP.md](../ROADMAP.md).
+Tổng quan dự án: [README](../README.md). Kế hoạch và tiến độ: [PLAN.md](development/PLAN.md), [ROADMAP.md](development/ROADMAP.md).
 
 ## Thư mục
 
@@ -37,6 +37,7 @@ Tổng quan dự án: [README](../README.md). Kế hoạch và tiến độ: [PL
 ### development/
 
 - [developer-guide.md](development/developer-guide.md): cài đặt, lệnh, đặc tả API, quyết định kỹ thuật
+- [PLAN.md](development/PLAN.md): kế hoạch và thiết kế; [ROADMAP.md](development/ROADMAP.md): lộ trình theo tuần và các quyết định đã chốt
 
 ## Đường đọc gợi ý
 

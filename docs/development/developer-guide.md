@@ -2,7 +2,7 @@
 
 Web đặt vé xem phim **thời gian thực** cho một rạp: giữ ghế chống bán trùng bằng PostgreSQL, thanh toán chuyển khoản ngân hàng VietQR qua SePay (Test mode), vé PDF có QR, thông báo realtime.
 
-- Kế hoạch & thiết kế: [PLAN.md](../../PLAN.md) · Lộ trình: [ROADMAP.md](../../ROADMAP.md) · Quy ước: [CONTRIBUTING.md](../../CONTRIBUTING.md)
+- Kế hoạch & thiết kế: [PLAN.md](PLAN.md) · Lộ trình: [ROADMAP.md](ROADMAP.md) · Quy ước: [CONTRIBUTING.md](../../CONTRIBUTING.md)
 - Sơ đồ CSDL: [docs/architecture/erd.md](../architecture/erd.md) · Ràng buộc SQL viết tay: [apps/api/prisma/README.md](../../apps/api/prisma/README.md)
 
 > Tài liệu tham chiếu cho người phát triển: cài đặt, lệnh, đặc tả API và các quyết định kỹ thuật. Tổng quan dự án: [README](../../README.md).

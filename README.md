@@ -27,7 +27,7 @@ Dự án cá nhân full-stack (NestJS + React + PostgreSQL), làm từ đầu đ
 - **Frontend**: React 19, TypeScript, TanStack Query, Tailwind, shadcn/ui; sơ đồ ghế dùng được bằng bàn phím và trình đọc màn hình, đồng hồ đếm ngược theo giờ máy chủ.
 - **Kiểm thử & vận hành**: Jest, Testcontainers, Playwright, k6; GitHub Actions; kịch bản sự cố (kill worker giữa chừng, SMTP lỗi, storage chết) đều có test tự động.
 - **Bảo mật**: refresh token xoay vòng, chống IDOR (trả 404 thay vì 403), rate limit, helmet, `pnpm audit` sạch mức high/critical ([rà soát](docs/operations/security-review.md)).
-- **Cách làm việc**: lập kế hoạch và lộ trình theo tuần ([PLAN](PLAN.md), [ROADMAP](ROADMAP.md)), conventional commits, mỗi tính năng một PR có review, ghi lại quyết định kỹ thuật và giới hạn đã biết.
+- **Cách làm việc**: lập kế hoạch và lộ trình theo tuần ([PLAN](docs/development/PLAN.md), [ROADMAP](docs/development/ROADMAP.md)), conventional commits, mỗi tính năng một PR có review, ghi lại quyết định kỹ thuật và giới hạn đã biết.
 
 ## Tính năng theo vai trò
 
@@ -118,7 +118,7 @@ Ghi rõ để người đọc đánh giá đúng:
 ## Tài liệu
 
 - [Hướng dẫn kỹ thuật](docs/development/developer-guide.md): cài đặt, lệnh, đặc tả API
-- [Kế hoạch & thiết kế](PLAN.md) · [Lộ trình](ROADMAP.md) · [Quy ước đóng góp](CONTRIBUTING.md)
+- [Kế hoạch & thiết kế](docs/development/PLAN.md) · [Lộ trình](docs/development/ROADMAP.md) · [Quy ước đóng góp](CONTRIBUTING.md)
 - [Kết quả load test](docs/operations/load-test.md) · [Rà soát bảo mật](docs/operations/security-review.md) · [Nhiều rạp](docs/product/multi-cinema.md)
 
 ---
