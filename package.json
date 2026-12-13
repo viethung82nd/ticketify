@@ -20,7 +20,14 @@
     "test:integration": "pnpm -r --if-present test:integration",
     "db:migrate": "pnpm --filter @ticketify/api db:migrate",
     "db:deploy": "pnpm --filter @ticketify/api db:deploy",
-    "db:seed": "pnpm --filter @ticketify/api db:seed"
+    "db:seed": "pnpm --filter @ticketify/api db:seed",
+    "demo:check": "pnpm --filter @ticketify/api demo:check",
+    "demo:setup": "pnpm --filter @ticketify/api demo:setup",
+    "demo:reset": "pnpm --filter @ticketify/api demo:reset",
+    "demo:run": "pnpm demo:reset && pnpm --filter @ticketify/api build && pnpm --filter @ticketify/web exec playwright test -c demo/playwright.demo.config.ts --project=run",
+    "demo:record": "pnpm demo:reset && pnpm --filter @ticketify/api build && pnpm --filter @ticketify/web exec playwright test -c demo/playwright.demo.config.ts --project=record",
+    "demo:compose": "node apps/web/demo/compose.ts",
+    "demo:validate": "node apps/web/demo/validate.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",

@@ -38,6 +38,7 @@ Tổng quan dự án: [README](../README.md). Kế hoạch và tiến độ: [PL
 ### development/
 
 - [developer-guide.md](development/developer-guide.md): cài đặt, lệnh, đặc tả API, quyết định kỹ thuật
+- [demo.md](development/demo.md): tự động hóa video demo (Playwright, `pnpm demo:*`); [demo-implementation-plan.md](development/demo-implementation-plan.md): khảo sát code và kế hoạch
 - [PLAN.md](development/PLAN.md): kế hoạch và thiết kế; [ROADMAP.md](development/ROADMAP.md): lộ trình theo tuần và các quyết định đã chốt
 
 ## Đường đọc gợi ý

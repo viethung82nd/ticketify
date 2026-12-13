@@ -7,7 +7,15 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['**/node_modules/', '**/dist/', '**/coverage/', 'apps/api/src/generated/']),
+  globalIgnores([
+    '**/node_modules/',
+    '**/dist/',
+    '**/dist-demo/',
+    '**/coverage/',
+    'apps/api/src/generated/',
+    // Generated test and demo output (git-ignored).
+    'artifacts/',
+  ]),
 
   js.configs.recommended,
 
