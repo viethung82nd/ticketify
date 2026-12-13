@@ -1,4 +1,4 @@
-import { PaymentProvider, Permission, Role, rolesWith, STAFF_AREA_ROLES } from '@ticketify/shared';
+import { Permission, Role, rolesWith, STAFF_AREA_ROLES } from '@ticketify/shared';
 import { createBrowserRouter, Navigate } from 'react-router';
 import { MovedTo } from '@/components/moved-to';
 import { AdminLayout } from '@/components/admin/admin-layout';
@@ -45,7 +45,6 @@ import { MoviesPage } from '@/pages/movies-page';
 import { MyBookingsPage } from '@/pages/my-bookings-page';
 import { ProfilePage } from '@/pages/profile-page';
 import { NotFoundPage } from '@/pages/not-found-page';
-import { PaymentResultPage } from '@/pages/payment-result-page';
 import { RegisterPage } from '@/pages/register-page';
 import { FaqPage, RulesPage, TermsPage } from '@/pages/policy-pages';
 import { CinemaDetailPage } from '@/pages/cinema-detail-page';
@@ -84,20 +83,13 @@ export const router = createBrowserRouter([
           { path: 'bookings/:id', element: <BookingDetailPage /> },
           { path: 'me/bookings', element: <MyBookingsPage /> },
           { path: 'me/profile', element: <ProfilePage /> },
-          // vnp_ReturnUrl. Behind login: a guest is sent to /login with the query kept in `from`.
-          { path: 'payment/result', element: <PaymentResultPage /> },
-          // MoMo redirectUrl (MOMO_REDIRECT_URL), same rules.
-          {
-            path: 'payment/result/momo',
-            element: <PaymentResultPage provider={PaymentProvider.MOMO} />,
-          },
         ],
       },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
   {
-    // Counter and door screens have their own frame (docs/STAFF_PLAN.md), like the admin area.
+    // Counter and door screens have their own frame (docs/product/staff.md), like the admin area.
     element: <RequireAuth roles={[...STAFF_AREA_ROLES]} />,
     children: [
       {
@@ -151,7 +143,7 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    // A cinema manager's area (docs/MULTI_CINEMA.md), in the admin frame. The room, showtime and
+    // A cinema manager's area (docs/product/multi-cinema.md), in the admin frame. The room, showtime and
     // booking screens are the admin's, sending requests to /manager/cinemas/:cinemaId instead
     // (features/cinemas/workspace.ts); the server checks the assignment on each request.
     element: <RequireAuth roles={[Role.CINEMA_MANAGER, Role.ADMIN]} />,

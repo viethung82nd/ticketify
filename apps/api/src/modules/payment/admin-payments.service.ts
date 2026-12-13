@@ -68,11 +68,11 @@ export class AdminPaymentsService {
   }
 
   /**
-   * Asks the gateway again about a PENDING attempt. This is the hold expiry itself, run now
-   * (`BookingExpiryService.expire`): it asks VNPay or MoMo outside any transaction, then decides
-   * under the booking's locks, exactly as the expiry job would. So a recheck racing the job, the
-   * IPN or another recheck can never issue tickets twice: the loser comes back `skipped` or
-   * `noop`. While the hold is still running nothing is done (`early`): the IPN or the job decides.
+   * Rechecks a PENDING attempt. This is the hold expiry itself, run now
+   * (`BookingExpiryService.expire`), deciding under the booking's locks exactly as the expiry job
+   * would. So a recheck racing the job, the webhook or another recheck never acts twice: the loser
+   * comes back `skipped` or `noop`. While the hold is still running nothing is done (`early`):
+   * the webhook or the job decides.
    */
   async recheck(paymentId: string): Promise<RecheckResult> {
     const payment = await this.prisma.payment.findUnique({

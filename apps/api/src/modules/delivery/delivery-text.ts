@@ -26,16 +26,12 @@ const capitalized = (text: string): string => text.charAt(0).toUpperCase() + tex
 export const money = (amount: number): string => `${amount.toLocaleString('vi-VN')} đ`;
 
 /**
- * `mã giao dịch MoMo 4088878653`: the gateway's transaction id an admin refunds with. Events
- * from before MoMo carry only `vnpTransactionNo` (and `provider` defaults to VNPay).
+ * `mã giao dịch SePay 92704`: the gateway's transaction id an admin refunds with.
  */
 function transactionText(
-  payload: Pick<
-    BookingNeedsReviewPayload,
-    'provider' | 'vnpTransactionNo' | 'providerTransactionId'
-  >,
+  payload: Pick<BookingNeedsReviewPayload, 'provider' | 'providerTransactionId'>,
 ): string {
-  const id = payload.providerTransactionId ?? payload.vnpTransactionNo;
+  const id = payload.providerTransactionId;
   return `mã giao dịch ${PROVIDER_LABELS[payload.provider]} ${id ?? 'không có'}`;
 }
 

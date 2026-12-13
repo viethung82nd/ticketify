@@ -52,7 +52,10 @@ export function cinemaOpsHarness(options: { env?: () => Promise<Record<string, s
       .overrideProvider(ClockService)
       .useValue(clock)
       .compile();
-    ctx.app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
+    ctx.app = moduleRef.createNestApplication<INestApplication<App>>({
+      logger: false,
+      rawBody: true,
+    });
     await ctx.app.init();
     await ctx.db.prisma.seatPrice.createMany({
       data: Object.values(SeatType).flatMap((seatType) =>
@@ -219,7 +222,7 @@ export function cinemaOpsHarness(options: { env?: () => Promise<Record<string, s
   }
 
   /**
-   * A booking paid online (VNPay) written straight to the tables, as the payment flow leaves it:
+   * A booking paid online (SePay) written straight to the tables, as the payment flow leaves it:
    * CONFIRMED, seats SOLD, one ticket per seat, one SUCCESS payment.
    */
   async function webPaidBooking(userId: string, showtimeId: string, seatIds: string[]) {
@@ -264,7 +267,7 @@ export function cinemaOpsHarness(options: { env?: () => Promise<Record<string, s
     const payment = await prisma.payment.create({
       data: {
         bookingId: booking.id,
-        provider: 'VNPAY',
+        provider: 'SEPAY',
         txnRef: `TX${unique()}`,
         amount: total,
         status: 'SUCCESS',

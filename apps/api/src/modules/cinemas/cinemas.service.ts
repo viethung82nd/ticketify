@@ -86,7 +86,7 @@ const toAdmin = (row: CinemaRow): AdminCinema => ({
 const byName = new Intl.Collator('vi', { sensitivity: 'base', numeric: true });
 
 /**
- * Cinemas and who manages them (docs/MULTI_CINEMA.md).
+ * Cinemas and who manages them (docs/product/multi-cinema.md).
  *
  * Invariant: an ACTIVE cinema has exactly one active manager. The partial unique index
  * cinema_managers_one_active caps it at one; "at least one" is kept here, every change running

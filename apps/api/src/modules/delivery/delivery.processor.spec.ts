@@ -95,7 +95,8 @@ const needsReview = {
   showtimeId: SHOWTIME_ID,
   paymentId: PAYMENT_ID,
   amount: 90_000,
-  vnpTransactionNo: '14012345',
+  provider: 'SEPAY',
+  providerTransactionId: '14012345',
   reason: 'SEAT_SOLD',
   seatIds: [SEAT_A],
   releasedSeatIds: [],
@@ -108,7 +109,8 @@ const refundRequired = {
   bookingCode: 'BK123456',
   userId: USER_ID,
   amount: 90_000,
-  vnpTransactionNo: '14012345',
+  provider: 'SEPAY',
+  providerTransactionId: '14012345',
   paidPaymentId: PAID_PAYMENT_ID,
 };
 

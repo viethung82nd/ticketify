@@ -33,7 +33,7 @@ export const USERS: SeedUser[] = [
     role: 'TICKET_CHECKER',
     passwordEnv: 'SEED_STAFF_PASSWORD',
   },
-  // One manager per seeded cinema (docs/MULTI_CINEMA.md); see CINEMAS.
+  // One manager per seeded cinema (docs/product/multi-cinema.md); see CINEMAS.
   {
     email: 'quanly@ticketify.local',
     fullName: 'Quản lý rạp Trung tâm',

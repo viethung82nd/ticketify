@@ -49,7 +49,6 @@ const QUEUE_INCLUDE = {
       txnRef: true,
       amount: true,
       status: true,
-      vnpTransactionNo: true,
       providerTransactionId: true,
       bankCode: true,
       processedAt: true,
@@ -73,9 +72,9 @@ const bookingNotFound = () =>
  * The admin side of `NEEDS_REVIEW` bookings (ROADMAP 3.8, PLAN §5 "Xử lý NEEDS_REVIEW"): the
  * queue of bookings that were paid but lost their seats, and the record that an admin handled one.
  *
- * **No refund happens here.** The money is returned by hand through the VNPay merchant portal, or
- * the customer is called; this service only stores who did it, when, and what they wrote
- * (`audit_logs`). Automatic refunds are out of scope (README).
+ * **No refund happens here.** The money is returned by hand (bank transfer), or the customer
+ * is called; this service only stores who did it, when, and what they wrote
+ * (`audit_logs`). Automatic refunds are out of scope (docs/development/developer-guide.md).
  */
 @Injectable()
 export class AdminReviewService {
@@ -262,7 +261,6 @@ export class AdminReviewService {
             txnRef: payment.txnRef,
             amount: payment.amount,
             status: payment.status,
-            vnpTransactionNo: payment.vnpTransactionNo,
             providerTransactionId: payment.providerTransactionId,
             bankCode: payment.bankCode,
             processedAt: payment.processedAt?.toISOString() ?? null,

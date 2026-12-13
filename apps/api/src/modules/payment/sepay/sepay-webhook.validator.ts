@@ -9,7 +9,7 @@ import { z } from 'zod';
  * - the raw body as received, never re-serialized JSON;
  * - a timestamp more than 300 s from now is refused (replay).
  * The documentation gives no test vector, so the unit tests pin this reading of it; the first real
- * Test-mode delivery is what confirms it (docs/SEPAY_SETUP.md).
+ * Test-mode delivery is what confirms it (docs/operations/sepay-setup.md).
  */
 export const SEPAY_HEADERS = {
   signature: 'x-sepay-signature',

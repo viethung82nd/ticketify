@@ -22,8 +22,7 @@ import { PAYMENT_LABELS, PROVIDER_LABELS } from './payment-labels';
 const at = (iso: string) => `${cinemaTime(iso)} ${cinemaDate(iso).split('-').reverse().join('/')}`;
 
 const OUTCOMES: Record<string, string> = {
-  paid: 'Cổng báo đã thanh toán: đơn đã được ghi nhận.',
-  expired: 'Cổng báo chưa thanh toán: đơn đã hết hạn và trả ghế.',
+  expired: 'Chưa nhận được tiền: đơn đã hết hạn và trả ghế.',
   early: 'Đơn còn trong thời gian giữ ghế: hệ thống sẽ tự kiểm tra khi hết hạn.',
   skipped: 'Đơn đang được xử lý ở nơi khác, hãy thử lại sau ít phút.',
   noop: 'Đơn đã được xử lý trước đó.',

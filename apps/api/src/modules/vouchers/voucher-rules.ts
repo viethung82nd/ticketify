@@ -65,7 +65,7 @@ export function effectiveMinSubtotal(voucher: Pick<VoucherTerms, 'minSubtotal'>)
 
 /**
  * The discount a booking gets: `rawDiscount`, capped so the total stays at or above
- * `VOUCHER_LIMITS.payableTotalMin` (a total of 0 cannot be paid through VNPay). At least 1 VND
+ * `VOUCHER_LIMITS.payableTotalMin` (a total of 0 cannot be paid by bank transfer). At least 1 VND
  * whenever `effectiveMinSubtotal` is met: PERCENT is at least 1 % and FIXED at least 1 000 ₫.
  */
 export function voucherDiscount(

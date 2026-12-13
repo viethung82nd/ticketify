@@ -386,9 +386,8 @@ export function BookingDetailPage() {
               serverOffsetMs={serverOffsetMs ?? 0}
             />
             <p className="text-xs text-muted-foreground">
-              VNPay và MoMo: bạn sẽ được chuyển sang cổng thanh toán đã chọn. Chuyển khoản: quét mã
-              VietQR, đơn được xác nhận khi ngân hàng báo nhận tiền. Nếu bạn rời trang mà không hủy,
-              ghế vẫn được giữ đến khi hết hạn.
+              Quét mã VietQR, đơn được xác nhận khi ngân hàng báo nhận tiền. Nếu bạn rời trang mà
+              không hủy, ghế vẫn được giữ đến khi hết hạn.
             </p>
             <CancelBookingButton
               booking={booking}

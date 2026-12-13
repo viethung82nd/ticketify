@@ -32,7 +32,7 @@ export interface PlannedStart {
 }
 
 /**
- * The starts of a bulk schedule (docs/implementation/simple-scheduling.md). One cycle = ads +
+ * The starts of a bulk schedule (docs/product/scheduling.md). One cycle = ads +
  * film + cleaning, rounded up to 5 minutes. Per day, `perDay` showtimes are dealt in turn to the
  * rooms: showtime i goes to room i mod k, as that room's (i div k)-th, so each room runs back to
  * back one cycle apart, and room j starts `j × offset` after the first, where

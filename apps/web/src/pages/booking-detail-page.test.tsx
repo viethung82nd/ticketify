@@ -95,8 +95,8 @@ describe('BookingDetailPage: title and focus when the booking changes under the 
     let status = 'PENDING';
     answerWith(() => status);
     const queryClient = renderPage();
-    const vnpay = await screen.findByTestId('pay-vnpay');
-    vnpay.focus();
+    const pay = await screen.findByTestId('pay-sepay');
+    pay.focus();
 
     status = 'EXPIRED';
     await queryClient.refetchQueries();

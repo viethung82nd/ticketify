@@ -6,7 +6,7 @@ import {
   writeOutboxEvent,
 } from '../../infra/outbox/outbox-events';
 import { lockSeatsOfBooking, type ShowtimeState, showtimeOf } from './booking-seats';
-import { gatewayAmount, type PaymentReport } from './payment-report';
+import type { PaymentReport } from './payment-report';
 import { reclaimSeatsForExpiredBooking } from './reclaim-seats';
 import { heldSeatsProblem, type SeatProblem, showtimeProblem } from './seat-settlement';
 import {
@@ -16,7 +16,6 @@ import {
 } from '../vouchers/voucher-usages';
 import { consumeStock, releaseStock } from '../combos/combo-stock';
 import { awardPoints } from '../users/loyalty';
-import { readVnpayReport } from './vnpay/vnpay-ipn';
 
 type Tx = Prisma.TransactionClient;
 
@@ -27,48 +26,13 @@ const FINAL_STATUSES: ReadonlySet<PaymentStatus> = new Set([
   PaymentStatus.REFUND_REQUIRED,
 ]);
 
-/**
- * Final statuses that a later, verified **paid** answer of the same gateway still reopens, so the
- * money is recorded instead of being dropped (review H2, 11/2026). The paid answer then goes
- * through exactly the steps of a PENDING payment: the booking lock, "paid twice" →
- * REFUND_REQUIRED, otherwise branch A, B or C.
- * - VNPay: none. A FAILED VNPay payment stays FAILED and a later success answers `02` (ROADMAP
- *   3.4, unchanged).
- * - MoMo: FAILED. Only `resultCode 0` is "paid", and the list of codes MoMo documents as not
- *   final could not be read in full, so a code recorded as a failure may not have been final;
- *   an attempt can also be FAILED by a refused create call. If MoMo then reports the same order
- *   paid, the customer was charged. A FAILED MoMo payment is never reopened by anything but a
- *   paid answer (a repeated failure still changes nothing), and the amount check above comes
- *   first.
- */
-const REOPENED_BY_A_PAYMENT: Readonly<Record<PaymentProvider, ReadonlySet<PaymentStatus>>> = {
-  [PaymentProvider.VNPAY]: new Set(),
-  [PaymentProvider.MOMO]: new Set([PaymentStatus.FAILED]),
-  // SePay never records a failure (no such message): nothing to reopen.
-  [PaymentProvider.SEPAY]: new Set(),
-  // Counter payments are settled once, by the member of staff who took the money (UC-S01).
-  [PaymentProvider.CASH]: new Set(),
-  [PaymentProvider.CARD_POS]: new Set(),
-};
-
-/** A VNPay IPN or querydr answer (ROADMAP 3.4, 3.7): `confirmPayment`. */
-export interface ConfirmPaymentInput {
-  /** `vnp_TxnRef`. */
-  txnRef: string;
-  /** Every parameter of the IPN, signature already checked; stored as `raw_payload`. */
-  params: Readonly<Record<string, string>>;
-  now: Date;
-  /** Draws one ticket code (`TicketCodes.next`). */
-  ticketCode: () => string;
-}
-
 /** Any gateway's final answer about one attempt: `settlePayment`. */
 export interface SettlePaymentInput {
   /** The gateway that answered; a payment of another gateway with this reference is not found. */
   provider: PaymentProvider;
   /**
-   * Our order reference at that gateway (`txn_ref`: VNPay `vnp_TxnRef`, MoMo `orderId`, SePay
-   * the payment code in the transfer content).
+   * Our order reference at that gateway (`txn_ref`: for SePay the payment code in the transfer
+   * content).
    */
   txnRef: string;
   /** What the gateway reported, read from an answer whose signature was checked. */
@@ -82,13 +46,13 @@ export interface SettlePaymentInput {
 export type ConfirmOutcome =
   /** No payment of this gateway has this reference (`01`). */
   | { outcome: 'not_found' }
-  /** The reported amount ≠ the payment amount (VNPay: `vnp_Amount` ≠ amount × 100) (`04`). */
+  /** The reported amount ≠ the payment amount (`04`). */
   | { outcome: 'invalid_amount'; paymentId: string; expected: string; received: string | null }
   /** The payment is SUCCESS, FAILED or REFUND_REQUIRED already, e.g. a repeated IPN (`02`). */
   | { outcome: 'already_processed'; paymentId: string; status: PaymentStatus }
   /**
-   * VNPay reports this payment paid, but another payment of the same booking already succeeded
-   * (two payment pages, both paid). The payment becomes REFUND_REQUIRED with what VNPay sent, and
+   * The gateway reports this payment paid, but another payment of the same booking already
+   * succeeded (two transfers, both paid). The payment becomes REFUND_REQUIRED with what was sent, and
    * the outbox gets `payment.refund_required`; the booking and its seats do not change (`00`).
    * The refund itself is done by hand (ROADMAP 3.8).
    */
@@ -98,8 +62,6 @@ export type ConfirmOutcome =
       bookingId: string;
       paidPaymentId: string;
       transactionNo: string | null;
-      /** The payment was FAILED before this paid answer (MoMo only, see REOPENED_BY_A_PAYMENT). */
-      afterFailure?: true;
     }
   /** Payment FAILED; the booking stays as it was, PENDING until it expires (`00`). */
   | {
@@ -123,8 +85,6 @@ export type ConfirmOutcome =
       reclaimed: boolean;
       /** The showtime had already started (owner decision pending, ROADMAP "Quyết định chờ"). */
       showtimeStarted: boolean;
-      /** The payment was FAILED before this paid answer (MoMo only, see REOPENED_BY_A_PAYMENT). */
-      afterFailure?: true;
     }
   /**
    * Payment SUCCESS, booking NEEDS_REVIEW, no ticket (`00`). The booking's own seats that were
@@ -139,8 +99,6 @@ export type ConfirmOutcome =
       /** Seats of this booking that went back to AVAILABLE (sorted; often none). */
       releasedSeatIds: string[];
       showtimeStarted: boolean;
-      /** The payment was FAILED before this paid answer (MoMo only, see REOPENED_BY_A_PAYMENT). */
-      afterFailure?: true;
     };
 
 interface PaymentRow {
@@ -168,13 +126,14 @@ interface Settlement {
 }
 
 /**
- * Records one VNPay IPN (PLAN §5 "IPN", ROADMAP 3.4) inside the caller's transaction, after the
- * caller has checked the signature. One transaction per IPN; it either commits every change of
- * the outcome or, on any error, none of them (the caller answers 500 and VNPay calls again).
+ * Records one gateway's final answer about one payment attempt (PLAN §5 "IPN") inside the
+ * caller's transaction, after the caller has checked the signature. One transaction per answer;
+ * it either commits every change of the outcome or, on any error, none of them (the caller
+ * answers 500 and the gateway calls again).
  *
  * Locks, in the order every flow uses (PLAN §4: Payment → Booking → ShowtimeSeat):
- * 1. the payment row `FOR UPDATE`: repeated IPNs of one payment run one after the other, and the
- *    later ones find it SUCCESS or FAILED (`02`);
+ * 1. the payment row `FOR UPDATE`: repeated answers about one payment run one after the other,
+ *    and the later ones find it SUCCESS or FAILED (`02`);
  * 2. the booking row `FOR UPDATE` (successful payments only): an expiry (`FOR UPDATE SKIP
  *    LOCKED`) skips the booking meanwhile, a cancel and a payment creation wait; a cancel that got
  *    the row first sees this payment PENDING and refuses (`BookingService.cancel`);
@@ -189,23 +148,6 @@ interface Settlement {
  * (`payments_booking_id_success_key`) or a second live ticket for a seat
  * (`tickets_showtime_id_seat_id_live_key`) fails the statement and the whole transaction.
  */
-export function confirmPayment(tx: Tx, input: ConfirmPaymentInput): Promise<ConfirmOutcome> {
-  return settlePayment(tx, {
-    provider: PaymentProvider.VNPAY,
-    txnRef: input.txnRef,
-    report: readVnpayReport(input.params),
-    now: input.now,
-    ticketCode: input.ticketCode,
-  });
-}
-
-/**
- * Records one gateway's final answer about one payment attempt: the provider-neutral core of
- * `confirmPayment` (VNPay) and of the MoMo IPN and query. Same transaction, same locks, same
- * outcomes for every gateway; the gateway only decides how its answer was read into
- * `input.report`, and VNPay's transaction number also goes into its own legacy column
- * `vnp_transaction_no` (every gateway's goes into `provider_transaction_id`).
- */
 export async function settlePayment(tx: Tx, input: SettlePaymentInput): Promise<ConfirmOutcome> {
   const { provider, txnRef, report, now } = input;
 
@@ -217,32 +159,26 @@ export async function settlePayment(tx: Tx, input: SettlePaymentInput): Promise<
     FOR UPDATE`;
   if (!payment) return { outcome: 'not_found' };
 
-  // 2. Amount: exactly what this gateway must report for it, compared as text (VNPay: amount ×
-  //    100 as VNPay sent it; MoMo: the amount in dong).
-  const expected = gatewayAmount(provider, payment.amount);
+  // 2. Amount: exactly what this gateway must report for it (dong), compared as text.
+  const expected = String(payment.amount);
   const received = report.amount;
   if (received !== expected) {
     return { outcome: 'invalid_amount', paymentId: payment.id, expected, received };
   }
 
   // 3. Already recorded. EXPIRED is not final here: money that arrives after the booking gave up
-  //    on this attempt must still be recorded. Nor is a FAILED MoMo payment that MoMo now reports
-  //    paid (REOPENED_BY_A_PAYMENT); VNPay keeps FAILED final.
-  const reopened = report.paid && REOPENED_BY_A_PAYMENT[provider].has(payment.status);
-  if (FINAL_STATUSES.has(payment.status) && !reopened) {
+  //    on this attempt must still be recorded.
+  if (FINAL_STATUSES.has(payment.status)) {
     return { outcome: 'already_processed', paymentId: payment.id, status: payment.status };
   }
-  const after = reopened ? { afterFailure: true as const } : {};
 
   const raw = JSON.stringify(report.raw);
-  // vnp_transaction_no is VNPay's own column (payments_vnp_transaction_no_provider_check);
-  // provider_transaction_id is every gateway's, unique per gateway.
+  // provider_transaction_id is unique per gateway.
   const transactionNo = report.transactionNo;
-  const vnpTransactionNo = provider === PaymentProvider.VNPAY ? transactionNo : null;
 
   // 4. Not paid: the payment FAILED, the booking is left alone (the user may pay again before
-  //    expiresAt). The transaction number is not stored for a failure: VNPay may send `0` for a
-  //    cancelled payment and the columns are unique; it stays in raw_payload.
+  //    expiresAt). The transaction number is not stored for a failure (the column is unique per
+  //    gateway); it stays in raw_payload.
   if (!report.paid) {
     await tx.$executeRaw`
       UPDATE payments
@@ -277,8 +213,7 @@ export async function settlePayment(tx: Tx, input: SettlePaymentInput): Promise<
   if (paid) {
     await tx.$executeRaw`
       UPDATE payments
-      SET status = 'REFUND_REQUIRED', vnp_transaction_no = ${vnpTransactionNo},
-          provider_transaction_id = ${transactionNo},
+      SET status = 'REFUND_REQUIRED', provider_transaction_id = ${transactionNo},
           bank_code = ${report.bankCode}, response_code = ${report.responseCode},
           raw_payload = ${raw}::jsonb, processed_at = ${now}, updated_at = ${now}
       WHERE id = ${payment.id}::uuid`;
@@ -295,7 +230,6 @@ export async function settlePayment(tx: Tx, input: SettlePaymentInput): Promise<
           userId: booking.user_id,
           amount: payment.amount,
           provider,
-          vnpTransactionNo,
           providerTransactionId: transactionNo,
           paidPaymentId: paid.id,
         },
@@ -308,7 +242,6 @@ export async function settlePayment(tx: Tx, input: SettlePaymentInput): Promise<
       bookingId: booking.id,
       paidPaymentId: paid.id,
       transactionNo,
-      ...after,
     };
   }
   // CONFIRMED and NEEDS_REVIEW only ever follow a SUCCESS payment, which step 6 would have found.
@@ -319,8 +252,7 @@ export async function settlePayment(tx: Tx, input: SettlePaymentInput): Promise<
   // 7. The money is ours whatever happens to the seats.
   await tx.$executeRaw`
     UPDATE payments
-    SET status = 'SUCCESS', vnp_transaction_no = ${vnpTransactionNo},
-        provider_transaction_id = ${transactionNo}, bank_code = ${report.bankCode},
+    SET status = 'SUCCESS', provider_transaction_id = ${transactionNo}, bank_code = ${report.bankCode},
         response_code = ${report.responseCode}, raw_payload = ${raw}::jsonb,
         processed_at = ${now}, updated_at = ${now}
     WHERE id = ${payment.id}::uuid`;
@@ -346,7 +278,6 @@ export async function settlePayment(tx: Tx, input: SettlePaymentInput): Promise<
       problem: settlement.problem,
       releasedSeatIds,
       showtimeStarted,
-      ...after,
     };
   }
 
@@ -365,7 +296,6 @@ export async function settlePayment(tx: Tx, input: SettlePaymentInput): Promise<
     voucherUse,
     reclaimed: settlement.reclaimed,
     showtimeStarted,
-    ...after,
   };
 }
 
@@ -522,7 +452,6 @@ async function sendToReview(
         paymentId: payment.id,
         amount: payment.amount,
         provider,
-        vnpTransactionNo: provider === PaymentProvider.VNPAY ? transactionNo : null,
         providerTransactionId: transactionNo,
         reason: problem.reason,
         seatIds: problem.seatIds,

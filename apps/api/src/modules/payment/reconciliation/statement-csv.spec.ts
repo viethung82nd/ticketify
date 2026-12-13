@@ -56,9 +56,9 @@ describe('statementHash', () => {
   it('ignores line endings, a BOM and trailing blank lines, not the provider', () => {
     const csv = 'transaction_id,amount,paid_at\nT,1,2026-12-01T10:00:00Z';
     const bom = String.fromCharCode(0xfeff);
-    expect(statementHash('MOMO', `${bom}${csv.replace('\n', '\r\n')}\r\n\r\n`)).toBe(
-      statementHash('MOMO', csv),
+    expect(statementHash('CASH', `${bom}${csv.replace('\n', '\r\n')}\r\n\r\n`)).toBe(
+      statementHash('CASH', csv),
     );
-    expect(statementHash('SEPAY', csv)).not.toBe(statementHash('MOMO', csv));
+    expect(statementHash('SEPAY', csv)).not.toBe(statementHash('CASH', csv));
   });
 });

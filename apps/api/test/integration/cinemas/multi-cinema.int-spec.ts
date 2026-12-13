@@ -34,7 +34,7 @@ const STARTS_AT = '2026-11-06T19:30:00+07:00';
 const PRICE = 80_000;
 
 /**
- * Multi-cinema (docs/MULTI_CINEMA.md): who may manage which cinema, and that no id of another
+ * Multi-cinema (docs/product/multi-cinema.md): who may manage which cinema, and that no id of another
  * cinema — in the path, the query or the body — gets a manager into it.
  */
 describe('Cinemas, managers and data isolation (real Postgres + Redis)', () => {

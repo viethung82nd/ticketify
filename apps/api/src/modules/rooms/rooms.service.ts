@@ -82,7 +82,7 @@ function seatPlanError(plan: Exclude<SeatPlan, { ok: true }>): HttpException {
 /**
  * Rooms and their seat grids (ROADMAP 1.9).
  *
- * Every method takes an optional `cinemaId` (docs/MULTI_CINEMA.md): the manager routes pass the
+ * Every method takes an optional `cinemaId` (docs/product/multi-cinema.md): the manager routes pass the
  * cinema from their path, and a room of another cinema is then answered 404 ROOM_NOT_FOUND like
  * a missing one. The admin routes pass none and see every room. A room never changes cinema.
  *

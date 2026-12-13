@@ -253,7 +253,7 @@ interface NewShowtime {
  * `showtime_seats` FOR UPDATE NOWAIT ORDER BY seat_id, and their booking insert only needs a
  * key-share lock on the showtime, which FOR NO KEY UPDATE does not block.
  *
- * Every method takes an optional `cinemaId` (docs/MULTI_CINEMA.md): the manager routes pass the
+ * Every method takes an optional `cinemaId` (docs/product/multi-cinema.md): the manager routes pass the
  * cinema from their path, and a room or showtime of another cinema is then answered 404 like a
  * missing one, checked inside the same statement that locks it.
  */
@@ -667,7 +667,7 @@ export class ShowtimesService {
   }
 
   /**
-   * Bulk schedule from the form (docs/implementation/simple-scheduling.md): the planned showtimes
+   * Bulk schedule from the form (docs/product/scheduling.md): the planned showtimes
    * with every problem marked, nothing written. The movie must be open and not ENDED; the rooms
    * must be the cinema's (404 otherwise).
    */

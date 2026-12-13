@@ -5,7 +5,6 @@ import { LoggerModule } from 'nestjs-pino';
 import type { DestinationStream } from 'pino';
 import type { Options } from 'pino-http';
 import { AppConfig } from './app-config.service';
-import { redactRequest } from './log-redaction';
 
 /**
  * Where pino writes. `null`, the default, is stdout (or pino-pretty in development); a test that
@@ -36,8 +35,6 @@ export function pinoLoggerModule(): DynamicModule {
           'req.headers["x-sepay-signature"]',
           'res.headers["set-cookie"]',
         ],
-        // The request line and query of the VNPay return URL and IPN carry vnp_SecureHash.
-        serializers: { req: redactRequest },
         // pino takes a transport or a destination, never both.
         transport:
           config.get('NODE_ENV') === 'development' && !destination

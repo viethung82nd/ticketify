@@ -1,0 +1,318 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1410" height="1120" viewBox="0 0 1410 1120" font-family="Arial" font-size="12.5">
+<style>.l{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}</style>
+<rect width="1410" height="1120" fill="white"/>
+<text x="30" y="30" font-size="15" font-weight="bold">Ticketify — core schema (13 of 47 tables, PostgreSQL 16)</text>
+<polyline points="660,875 750,875" fill="none" stroke="black" stroke-width="1.2"/>
+<polyline points="460,755 460,825" fill="none" stroke="black" stroke-width="1.2"/>
+<polyline points="600,755 600,784 1245,784 1245,437" fill="none" stroke="black" stroke-width="1.2"/>
+<polyline points="1020,299 1110,299" fill="none" stroke="black" stroke-width="1.2"/>
+<polyline points="885,437 885,507" fill="none" stroke="black" stroke-width="1.2"/>
+<polyline points="660,617 750,617" fill="none" stroke="black" stroke-width="1.2"/>
+<polyline points="660,537 705,537 705,411 750,411" fill="none" stroke="black" stroke-width="1.2"/>
+<polyline points="300,557 390,557" fill="none" stroke="black" stroke-width="1.2"/>
+<polyline points="525,437 525,507" fill="none" stroke="black" stroke-width="1.2"/>
+<polyline points="660,299 750,299" fill="none" stroke="black" stroke-width="1.2"/>
+<polyline points="300,299 390,299" fill="none" stroke="black" stroke-width="1.2"/>
+<polyline points="885,160 885,249" fill="none" stroke="black" stroke-width="1.2"/>
+<polyline points="525,179 525,249" fill="none" stroke="black" stroke-width="1.2"/>
+<polyline points="660,100 750,100" fill="none" stroke="black" stroke-width="1.2"/>
+<polyline points="300,100 390,100" fill="none" stroke="black" stroke-width="1.2"/>
+<rect x="30" y="50" width="270" height="110" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="30" y="50" width="270" height="26" fill="#dbe8f7" stroke="black" stroke-width="1.2"/>
+<text x="40" y="67" font-weight="bold">cinemas</text>
+<text x="38" y="91" font-size="10.5" font-weight="bold">PK</text>
+<text x="82" y="91" text-decoration="underline">id</text>
+<text x="292" y="91" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="38" y="110" font-size="10.5" font-weight="bold">UK</text>
+<text x="82" y="110">code</text>
+<text x="292" y="110" text-anchor="end" font-size="11.5" fill="#555">text</text>
+<text x="82" y="129">name</text>
+<text x="292" y="129" text-anchor="end" font-size="11.5" fill="#555">text</text>
+<text x="82" y="148">status</text>
+<text x="292" y="148" text-anchor="end" font-size="11.5" fill="#555">ACTIVE | INACTIVE</text>
+<rect x="390" y="50" width="270" height="129" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="390" y="50" width="270" height="26" fill="#dbe8f7" stroke="black" stroke-width="1.2"/>
+<text x="400" y="67" font-weight="bold">rooms</text>
+<text x="398" y="91" font-size="10.5" font-weight="bold">PK</text>
+<text x="442" y="91" text-decoration="underline">id</text>
+<text x="652" y="91" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="398" y="110" font-size="10.5" font-weight="bold">FK</text>
+<text x="442" y="110">cinema_id</text>
+<text x="652" y="110" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="442" y="129">name</text>
+<text x="652" y="129" text-anchor="end" font-size="11.5" fill="#555">UK per cinema</text>
+<text x="442" y="148">format</text>
+<text x="652" y="148" text-anchor="end" font-size="11.5" fill="#555">F2D | F3D | IMAX | F4DX</text>
+<text x="442" y="167">status</text>
+<text x="652" y="167" text-anchor="end" font-size="11.5" fill="#555">enum</text>
+<rect x="750" y="50" width="270" height="110" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="750" y="50" width="270" height="26" fill="#dbe8f7" stroke="black" stroke-width="1.2"/>
+<text x="760" y="67" font-weight="bold">seats</text>
+<text x="758" y="91" font-size="10.5" font-weight="bold">PK</text>
+<text x="802" y="91" text-decoration="underline">id</text>
+<text x="1012" y="91" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="758" y="110" font-size="10.5" font-weight="bold">FK</text>
+<text x="802" y="110">room_id</text>
+<text x="1012" y="110" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="802" y="129">row, number</text>
+<text x="1012" y="129" text-anchor="end" font-size="11.5" fill="#555">UK per room</text>
+<text x="802" y="148">type</text>
+<text x="1012" y="148" text-anchor="end" font-size="11.5" fill="#555">STANDARD | VIP | COUPLE</text>
+<rect x="30" y="249" width="270" height="167" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="30" y="249" width="270" height="26" fill="#dbe8f7" stroke="black" stroke-width="1.2"/>
+<text x="40" y="266" font-weight="bold">movies</text>
+<text x="38" y="290" font-size="10.5" font-weight="bold">PK</text>
+<text x="82" y="290" text-decoration="underline">id</text>
+<text x="292" y="290" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="38" y="309" font-size="10.5" font-weight="bold">UK</text>
+<text x="82" y="309">slug</text>
+<text x="292" y="309" text-anchor="end" font-size="11.5" fill="#555">text</text>
+<text x="82" y="328">title</text>
+<text x="292" y="328" text-anchor="end" font-size="11.5" fill="#555">text</text>
+<text x="82" y="347">duration</text>
+<text x="292" y="347" text-anchor="end" font-size="11.5" fill="#555">int (min)</text>
+<text x="82" y="366">status</text>
+<text x="292" y="366" text-anchor="end" font-size="11.5" fill="#555">enum</text>
+<text x="82" y="385">schedule_open</text>
+<text x="292" y="385" text-anchor="end" font-size="11.5" fill="#555">bool</text>
+<text x="38" y="404" font-size="10.5" font-weight="bold">UK</text>
+<text x="82" y="404">tmdb_id</text>
+<text x="292" y="404" text-anchor="end" font-size="11.5" fill="#555">int</text>
+<rect x="390" y="249" width="270" height="188" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="390" y="249" width="270" height="26" fill="#dbe8f7" stroke="black" stroke-width="1.2"/>
+<text x="400" y="266" font-weight="bold">showtimes</text>
+<text x="398" y="290" font-size="10.5" font-weight="bold">PK</text>
+<text x="442" y="290" text-decoration="underline">id</text>
+<text x="652" y="290" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="398" y="309" font-size="10.5" font-weight="bold">FK</text>
+<text x="442" y="309">movie_id</text>
+<text x="652" y="309" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="398" y="328" font-size="10.5" font-weight="bold">FK</text>
+<text x="442" y="328">room_id</text>
+<text x="652" y="328" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="442" y="347">starts_at, ends_at</text>
+<text x="652" y="347" text-anchor="end" font-size="11.5" fill="#555">timestamptz</text>
+<text x="442" y="366">ads_minutes</text>
+<text x="652" y="366" text-anchor="end" font-size="11.5" fill="#555">int</text>
+<text x="442" y="385">status</text>
+<text x="652" y="385" text-anchor="end" font-size="11.5" fill="#555">SCHEDULED | CANCELLED</text>
+<line x1="390" y1="397" x2="660" y2="397" stroke="black" stroke-dasharray="3,3"/>
+<text x="398" y="412" font-size="11.5" font-style="italic" fill="#333">EXCLUDE: no two showtimes overlap</text>
+<text x="398" y="428" font-size="11.5" font-style="italic" fill="#333">in one room (unless CANCELLED)</text>
+<rect x="750" y="249" width="270" height="188" fill="white" stroke="black" stroke-width="2.6"/>
+<rect x="750" y="249" width="270" height="26" fill="#d9eedf" stroke="black" stroke-width="2.6"/>
+<text x="760" y="266" font-weight="bold">showtime_seats</text>
+<text x="758" y="290" font-size="10.5" font-weight="bold">PK FK</text>
+<text x="802" y="290" text-decoration="underline">showtime_id</text>
+<text x="1012" y="290" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="758" y="309" font-size="10.5" font-weight="bold">PK FK</text>
+<text x="802" y="309" text-decoration="underline">seat_id</text>
+<text x="1012" y="309" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="802" y="328">status</text>
+<text x="1012" y="328" text-anchor="end" font-size="11.5" fill="#555">AVAILABLE | HELD | SOLD | …</text>
+<text x="758" y="347" font-size="10.5" font-weight="bold">FK</text>
+<text x="802" y="347">booking_id</text>
+<text x="1012" y="347" text-anchor="end" font-size="11.5" fill="#555">uuid, nullable</text>
+<text x="802" y="366">held_until</text>
+<text x="1012" y="366" text-anchor="end" font-size="11.5" fill="#555">timestamptz</text>
+<text x="802" y="385">price, member_price</text>
+<text x="1012" y="385" text-anchor="end" font-size="11.5" fill="#555">int (VND)</text>
+<line x1="750" y1="397" x2="1020" y2="397" stroke="black" stroke-dasharray="3,3"/>
+<text x="758" y="412" font-size="11.5" font-style="italic" fill="#333">CHECK: booking_id NULL iff AVAILABLE,</text>
+<text x="758" y="428" font-size="11.5" font-style="italic" fill="#333">held_until required when HELD</text>
+<rect x="1110" y="249" width="270" height="188" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="1110" y="249" width="270" height="26" fill="#d9eedf" stroke="black" stroke-width="1.2"/>
+<text x="1120" y="266" font-weight="bold">tickets</text>
+<text x="1118" y="290" font-size="10.5" font-weight="bold">PK</text>
+<text x="1162" y="290" text-decoration="underline">id</text>
+<text x="1372" y="290" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="1118" y="309" font-size="10.5" font-weight="bold">FK</text>
+<text x="1162" y="309">booking_id</text>
+<text x="1372" y="309" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="1118" y="328" font-size="10.5" font-weight="bold">FK</text>
+<text x="1162" y="328">showtime_id, seat_id</text>
+<text x="1372" y="328" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="1118" y="347" font-size="10.5" font-weight="bold">UK</text>
+<text x="1162" y="347">code</text>
+<text x="1372" y="347" text-anchor="end" font-size="11.5" fill="#555">text (QR)</text>
+<text x="1162" y="366">status</text>
+<text x="1372" y="366" text-anchor="end" font-size="11.5" fill="#555">ISSUED | CHECKED_IN | VOID</text>
+<text x="1162" y="385">checked_in_at</text>
+<text x="1372" y="385" text-anchor="end" font-size="11.5" fill="#555">timestamptz</text>
+<line x1="1110" y1="397" x2="1380" y2="397" stroke="black" stroke-dasharray="3,3"/>
+<text x="1118" y="412" font-size="11.5" font-style="italic" fill="#333">UK (showtime_id, seat_id)</text>
+<text x="1118" y="428" font-size="11.5" font-style="italic" fill="#333">WHERE status &lt;&gt; VOID: one live ticket</text>
+<rect x="30" y="507" width="270" height="129" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="30" y="507" width="270" height="26" fill="#e6e6e6" stroke="black" stroke-width="1.2"/>
+<text x="40" y="524" font-weight="bold">users</text>
+<text x="38" y="548" font-size="10.5" font-weight="bold">PK</text>
+<text x="82" y="548" text-decoration="underline">id</text>
+<text x="292" y="548" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="38" y="567" font-size="10.5" font-weight="bold">UK</text>
+<text x="82" y="567">email</text>
+<text x="292" y="567" text-anchor="end" font-size="11.5" fill="#555">text</text>
+<text x="82" y="586">password_hash</text>
+<text x="292" y="586" text-anchor="end" font-size="11.5" fill="#555">argon2id</text>
+<text x="82" y="605">role</text>
+<text x="292" y="605" text-anchor="end" font-size="11.5" fill="#555">6 roles</text>
+<text x="82" y="624">tier, points_balance</text>
+<text x="292" y="624" text-anchor="end" font-size="11.5" fill="#555">loyalty</text>
+<rect x="390" y="507" width="270" height="248" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="390" y="507" width="270" height="26" fill="#d9eedf" stroke="black" stroke-width="1.2"/>
+<text x="400" y="524" font-weight="bold">bookings</text>
+<text x="398" y="548" font-size="10.5" font-weight="bold">PK</text>
+<text x="442" y="548" text-decoration="underline">id</text>
+<text x="652" y="548" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="398" y="567" font-size="10.5" font-weight="bold">UK</text>
+<text x="442" y="567">code</text>
+<text x="652" y="567" text-anchor="end" font-size="11.5" fill="#555">text</text>
+<text x="398" y="586" font-size="10.5" font-weight="bold">FK</text>
+<text x="442" y="586">user_id</text>
+<text x="652" y="586" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="398" y="605" font-size="10.5" font-weight="bold">FK</text>
+<text x="442" y="605">showtime_id</text>
+<text x="652" y="605" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="442" y="624">status</text>
+<text x="652" y="624" text-anchor="end" font-size="11.5" fill="#555">PENDING | CONFIRMED | …</text>
+<text x="442" y="643">channel</text>
+<text x="652" y="643" text-anchor="end" font-size="11.5" fill="#555">WEB | POS | KIOSK</text>
+<text x="442" y="662">total</text>
+<text x="652" y="662" text-anchor="end" font-size="11.5" fill="#555">int (VND)</text>
+<text x="442" y="681">expires_at</text>
+<text x="652" y="681" text-anchor="end" font-size="11.5" fill="#555">pay-by</text>
+<text x="442" y="700">hold_until</text>
+<text x="652" y="700" text-anchor="end" font-size="11.5" fill="#555">expires_at + grace</text>
+<text x="442" y="719">idempotency_key</text>
+<text x="652" y="719" text-anchor="end" font-size="11.5" fill="#555">text</text>
+<line x1="390" y1="731" x2="660" y2="731" stroke="black" stroke-dasharray="3,3"/>
+<text x="398" y="746" font-size="11.5" font-style="italic" fill="#333">UK (user_id, idempotency_key)</text>
+<rect x="750" y="507" width="270" height="153" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="750" y="507" width="270" height="26" fill="#d9eedf" stroke="black" stroke-width="1.2"/>
+<text x="760" y="524" font-weight="bold">booking_seats</text>
+<text x="758" y="548" font-size="10.5" font-weight="bold">PK</text>
+<text x="802" y="548" text-decoration="underline">id</text>
+<text x="1012" y="548" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="758" y="567" font-size="10.5" font-weight="bold">FK</text>
+<text x="802" y="567">booking_id</text>
+<text x="1012" y="567" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="758" y="586" font-size="10.5" font-weight="bold">FK</text>
+<text x="802" y="586">showtime_id, seat_id</text>
+<text x="1012" y="586" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="802" y="605">price</text>
+<text x="1012" y="605" text-anchor="end" font-size="11.5" fill="#555">int (VND)</text>
+<text x="802" y="624">audience</text>
+<text x="1012" y="624" text-anchor="end" font-size="11.5" fill="#555">ADULT | STUDENT | …</text>
+<line x1="750" y1="636" x2="1020" y2="636" stroke="black" stroke-dasharray="3,3"/>
+<text x="758" y="651" font-size="11.5" font-style="italic" fill="#333">price snapshot per seat</text>
+<rect x="390" y="825" width="270" height="188" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="390" y="825" width="270" height="26" fill="#f7e8c8" stroke="black" stroke-width="1.2"/>
+<text x="400" y="842" font-weight="bold">payments</text>
+<text x="398" y="866" font-size="10.5" font-weight="bold">PK</text>
+<text x="442" y="866" text-decoration="underline">id</text>
+<text x="652" y="866" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="398" y="885" font-size="10.5" font-weight="bold">FK</text>
+<text x="442" y="885">booking_id</text>
+<text x="652" y="885" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="442" y="904">provider</text>
+<text x="652" y="904" text-anchor="end" font-size="11.5" fill="#555">SEPAY | CASH | CARD_POS</text>
+<text x="398" y="923" font-size="10.5" font-weight="bold">UK</text>
+<text x="442" y="923">txn_ref</text>
+<text x="652" y="923" text-anchor="end" font-size="11.5" fill="#555">payment code</text>
+<text x="442" y="942">amount</text>
+<text x="652" y="942" text-anchor="end" font-size="11.5" fill="#555">int (VND)</text>
+<text x="442" y="961">status</text>
+<text x="652" y="961" text-anchor="end" font-size="11.5" fill="#555">PENDING | SUCCESS | …</text>
+<line x1="390" y1="973" x2="660" y2="973" stroke="black" stroke-dasharray="3,3"/>
+<text x="398" y="988" font-size="11.5" font-style="italic" fill="#333">UK (booking_id) WHERE status = SUCCESS:</text>
+<text x="398" y="1004" font-size="11.5" font-style="italic" fill="#333">a booking is paid at most once</text>
+<rect x="750" y="825" width="270" height="188" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="750" y="825" width="270" height="26" fill="#f7e8c8" stroke="black" stroke-width="1.2"/>
+<text x="760" y="842" font-weight="bold">sepay_transactions</text>
+<text x="758" y="866" font-size="10.5" font-weight="bold">PK</text>
+<text x="802" y="866" text-decoration="underline">id</text>
+<text x="1012" y="866" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="758" y="885" font-size="10.5" font-weight="bold">UK</text>
+<text x="802" y="885">sepay_id</text>
+<text x="1012" y="885" text-anchor="end" font-size="11.5" fill="#555">bigint</text>
+<text x="758" y="904" font-size="10.5" font-weight="bold">FK</text>
+<text x="802" y="904">payment_id</text>
+<text x="1012" y="904" text-anchor="end" font-size="11.5" fill="#555">uuid, nullable</text>
+<text x="802" y="923">outcome</text>
+<text x="1012" y="923" text-anchor="end" font-size="11.5" fill="#555">SETTLED | …</text>
+<text x="802" y="942">transfer_amount</text>
+<text x="1012" y="942" text-anchor="end" font-size="11.5" fill="#555">bigint</text>
+<text x="802" y="961">raw_payload</text>
+<text x="1012" y="961" text-anchor="end" font-size="11.5" fill="#555">jsonb</text>
+<line x1="750" y1="973" x2="1020" y2="973" stroke="black" stroke-dasharray="3,3"/>
+<text x="758" y="988" font-size="11.5" font-style="italic" fill="#333">UK sepay_id: a repeated webhook</text>
+<text x="758" y="1004" font-size="11.5" font-style="italic" fill="#333">inserts nothing (idempotency)</text>
+<rect x="1110" y="825" width="270" height="207" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="1110" y="825" width="270" height="26" fill="#f7e8c8" stroke="black" stroke-width="1.2"/>
+<text x="1120" y="842" font-weight="bold">outbox_events</text>
+<text x="1118" y="866" font-size="10.5" font-weight="bold">PK</text>
+<text x="1162" y="866" text-decoration="underline">id</text>
+<text x="1372" y="866" text-anchor="end" font-size="11.5" fill="#555">uuid</text>
+<text x="1162" y="885">type</text>
+<text x="1372" y="885" text-anchor="end" font-size="11.5" fill="#555">booking.confirmed, …</text>
+<text x="1162" y="904">aggregate_id</text>
+<text x="1372" y="904" text-anchor="end" font-size="11.5" fill="#555">text, no FK</text>
+<text x="1162" y="923">payload</text>
+<text x="1372" y="923" text-anchor="end" font-size="11.5" fill="#555">jsonb</text>
+<text x="1162" y="942">status, attempts</text>
+<text x="1372" y="942" text-anchor="end" font-size="11.5" fill="#555">retry state</text>
+<text x="1162" y="961">next_retry_at</text>
+<text x="1372" y="961" text-anchor="end" font-size="11.5" fill="#555">timestamptz</text>
+<text x="1162" y="980">locked_at, locked_by</text>
+<text x="1372" y="980" text-anchor="end" font-size="11.5" fill="#555">relay claim</text>
+<line x1="1110" y1="992" x2="1380" y2="992" stroke="black" stroke-dasharray="3,3"/>
+<text x="1118" y="1007" font-size="11.5" font-style="italic" fill="#333">written in the same transaction</text>
+<text x="1118" y="1023" font-size="11.5" font-style="italic" fill="#333">as the change it announces</text>
+<line x1="307" y1="106" x2="307" y2="94" stroke="black" stroke-width="1.2"/><line x1="313" y1="106" x2="313" y2="94" stroke="black" stroke-width="1.2"/>
+<line x1="377" y1="100" x2="390" y2="93" stroke="black" stroke-width="1.2"/><line x1="377" y1="100" x2="390" y2="100" stroke="black" stroke-width="1.2"/><line x1="377" y1="100" x2="390" y2="107" stroke="black" stroke-width="1.2"/><circle cx="371" cy="100" r="4.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text x="335" y="94" font-size="11.5" class="l">has</text>
+<line x1="667" y1="106" x2="667" y2="94" stroke="black" stroke-width="1.2"/><line x1="673" y1="106" x2="673" y2="94" stroke="black" stroke-width="1.2"/>
+<line x1="737" y1="100" x2="750" y2="93" stroke="black" stroke-width="1.2"/><line x1="737" y1="100" x2="750" y2="100" stroke="black" stroke-width="1.2"/><line x1="737" y1="100" x2="750" y2="107" stroke="black" stroke-width="1.2"/><line x1="733" y1="94" x2="733" y2="106" stroke="black" stroke-width="1.2"/>
+<text x="695" y="94" font-size="11.5" class="l">has</text>
+<line x1="519" y1="186" x2="531" y2="186" stroke="black" stroke-width="1.2"/><line x1="519" y1="192" x2="531" y2="192" stroke="black" stroke-width="1.2"/>
+<line x1="525" y1="236" x2="532" y2="249" stroke="black" stroke-width="1.2"/><line x1="525" y1="236" x2="525" y2="249" stroke="black" stroke-width="1.2"/><line x1="525" y1="236" x2="518" y2="249" stroke="black" stroke-width="1.2"/><circle cx="525" cy="230" r="4.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text x="535" y="209" font-size="11.5" class="l">hosts</text>
+<line x1="879" y1="167" x2="891" y2="167" stroke="black" stroke-width="1.2"/><line x1="879" y1="173" x2="891" y2="173" stroke="black" stroke-width="1.2"/>
+<line x1="885" y1="236" x2="892" y2="249" stroke="black" stroke-width="1.2"/><line x1="885" y1="236" x2="885" y2="249" stroke="black" stroke-width="1.2"/><line x1="885" y1="236" x2="878" y2="249" stroke="black" stroke-width="1.2"/><circle cx="885" cy="230" r="4.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text x="895" y="190" font-size="11.5" class="l">per showtime</text>
+<line x1="307" y1="305" x2="307" y2="293" stroke="black" stroke-width="1.2"/><line x1="313" y1="305" x2="313" y2="293" stroke="black" stroke-width="1.2"/>
+<line x1="377" y1="299" x2="390" y2="292" stroke="black" stroke-width="1.2"/><line x1="377" y1="299" x2="390" y2="299" stroke="black" stroke-width="1.2"/><line x1="377" y1="299" x2="390" y2="306" stroke="black" stroke-width="1.2"/><circle cx="371" cy="299" r="4.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text x="319" y="293" font-size="11.5" class="l">screened</text>
+<line x1="667" y1="305" x2="667" y2="293" stroke="black" stroke-width="1.2"/><line x1="673" y1="305" x2="673" y2="293" stroke="black" stroke-width="1.2"/>
+<line x1="737" y1="299" x2="750" y2="292" stroke="black" stroke-width="1.2"/><line x1="737" y1="299" x2="750" y2="299" stroke="black" stroke-width="1.2"/><line x1="737" y1="299" x2="750" y2="306" stroke="black" stroke-width="1.2"/><line x1="733" y1="293" x2="733" y2="305" stroke="black" stroke-width="1.2"/>
+<text x="695" y="293" font-size="11.5" class="l">has</text>
+<line x1="519" y1="444" x2="531" y2="444" stroke="black" stroke-width="1.2"/><line x1="519" y1="450" x2="531" y2="450" stroke="black" stroke-width="1.2"/>
+<line x1="525" y1="494" x2="532" y2="507" stroke="black" stroke-width="1.2"/><line x1="525" y1="494" x2="525" y2="507" stroke="black" stroke-width="1.2"/><line x1="525" y1="494" x2="518" y2="507" stroke="black" stroke-width="1.2"/><circle cx="525" cy="488" r="4.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text x="535" y="467" font-size="11.5" class="l">for</text>
+<line x1="307" y1="563" x2="307" y2="551" stroke="black" stroke-width="1.2"/><line x1="313" y1="563" x2="313" y2="551" stroke="black" stroke-width="1.2"/>
+<line x1="377" y1="557" x2="390" y2="550" stroke="black" stroke-width="1.2"/><line x1="377" y1="557" x2="390" y2="557" stroke="black" stroke-width="1.2"/><line x1="377" y1="557" x2="390" y2="564" stroke="black" stroke-width="1.2"/><circle cx="371" cy="557" r="4.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text x="327" y="551" font-size="11.5" class="l">places</text>
+<line x1="667" y1="543" x2="667" y2="531" stroke="black" stroke-width="1.2"/><circle cx="677" cy="537" r="4.5" fill="white" stroke="black" stroke-width="1.2"/>
+<line x1="737" y1="411" x2="750" y2="404" stroke="black" stroke-width="1.2"/><line x1="737" y1="411" x2="750" y2="411" stroke="black" stroke-width="1.2"/><line x1="737" y1="411" x2="750" y2="418" stroke="black" stroke-width="1.2"/><circle cx="731" cy="411" r="4.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text x="713" y="474" font-size="11.5" class="l">holds / owns</text>
+<line x1="667" y1="623" x2="667" y2="611" stroke="black" stroke-width="1.2"/><line x1="673" y1="623" x2="673" y2="611" stroke="black" stroke-width="1.2"/>
+<line x1="737" y1="617" x2="750" y2="610" stroke="black" stroke-width="1.2"/><line x1="737" y1="617" x2="750" y2="617" stroke="black" stroke-width="1.2"/><line x1="737" y1="617" x2="750" y2="624" stroke="black" stroke-width="1.2"/><line x1="733" y1="611" x2="733" y2="623" stroke="black" stroke-width="1.2"/>
+<text x="691" y="611" font-size="11.5" class="l">seats</text>
+<line x1="879" y1="444" x2="891" y2="444" stroke="black" stroke-width="1.2"/><line x1="879" y1="450" x2="891" y2="450" stroke="black" stroke-width="1.2"/>
+<line x1="885" y1="494" x2="892" y2="507" stroke="black" stroke-width="1.2"/><line x1="885" y1="494" x2="885" y2="507" stroke="black" stroke-width="1.2"/><line x1="885" y1="494" x2="878" y2="507" stroke="black" stroke-width="1.2"/><circle cx="885" cy="488" r="4.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text x="895" y="467" font-size="11.5" class="l">history</text>
+<line x1="1027" y1="305" x2="1027" y2="293" stroke="black" stroke-width="1.2"/><line x1="1033" y1="305" x2="1033" y2="293" stroke="black" stroke-width="1.2"/>
+<line x1="1097" y1="299" x2="1110" y2="292" stroke="black" stroke-width="1.2"/><line x1="1097" y1="299" x2="1110" y2="299" stroke="black" stroke-width="1.2"/><line x1="1097" y1="299" x2="1110" y2="306" stroke="black" stroke-width="1.2"/><circle cx="1091" cy="299" r="4.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text x="1041" y="293" font-size="11.5" class="l">ticketed</text>
+<line x1="594" y1="762" x2="606" y2="762" stroke="black" stroke-width="1.2"/><line x1="594" y1="768" x2="606" y2="768" stroke="black" stroke-width="1.2"/>
+<line x1="1245" y1="450" x2="1238" y2="437" stroke="black" stroke-width="1.2"/><line x1="1245" y1="450" x2="1245" y2="437" stroke="black" stroke-width="1.2"/><line x1="1245" y1="450" x2="1252" y2="437" stroke="black" stroke-width="1.2"/><circle cx="1245" cy="456" r="4.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text x="1253" y="467" font-size="11.5" class="l">issues</text>
+<line x1="454" y1="762" x2="466" y2="762" stroke="black" stroke-width="1.2"/><line x1="454" y1="768" x2="466" y2="768" stroke="black" stroke-width="1.2"/>
+<line x1="460" y1="812" x2="467" y2="825" stroke="black" stroke-width="1.2"/><line x1="460" y1="812" x2="460" y2="825" stroke="black" stroke-width="1.2"/><line x1="460" y1="812" x2="453" y2="825" stroke="black" stroke-width="1.2"/><circle cx="460" cy="806" r="4.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text x="470" y="801" font-size="11.5" class="l">attempts</text>
+<line x1="667" y1="881" x2="667" y2="869" stroke="black" stroke-width="1.2"/><circle cx="677" cy="875" r="4.5" fill="white" stroke="black" stroke-width="1.2"/>
+<line x1="737" y1="875" x2="750" y2="868" stroke="black" stroke-width="1.2"/><line x1="737" y1="875" x2="750" y2="875" stroke="black" stroke-width="1.2"/><line x1="737" y1="875" x2="750" y2="882" stroke="black" stroke-width="1.2"/><circle cx="731" cy="875" r="4.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text x="687" y="869" font-size="11.5" class="l">names</text>
+<rect x="30" y="1057" width="22" height="14" fill="#dbe8f7" stroke="black"/><text x="60" y="1068">catalog &amp; venue</text><rect x="220" y="1057" width="22" height="14" fill="#e6e6e6" stroke="black"/><text x="250" y="1068">users</text><rect x="410" y="1057" width="22" height="14" fill="#d9eedf" stroke="black"/><text x="440" y="1068">seat state &amp; booking</text><rect x="600" y="1057" width="22" height="14" fill="#f7e8c8" stroke="black"/><text x="630" y="1068">payment &amp; delivery</text>
+<text x="30" y="1092" font-size="12" fill="#333">Crow's foot: || exactly one · o| zero or one · o&lt; zero or many · |&lt; one or many. Thick border: showtime_seats, the one row per seat per showtime that every hold, payment and expiry locks.</text>
+<text x="30" y="1110" font-size="12" fill="#333">Full schema with every column: docs/architecture/erd.md (checked against the migrated database in CI).</text>
+</svg>

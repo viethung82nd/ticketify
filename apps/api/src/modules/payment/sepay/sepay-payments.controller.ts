@@ -64,8 +64,8 @@ export class SepayPaymentsController {
   @ApiUnprocessableEntityResponse({ description: 'BOOKING_EXPIRED: expiresAt has passed' })
   @ApiTooManyRequestsResponse({
     description:
-      'TOO_MANY_ATTEMPTS (details.retryAfterSeconds): the same per-user budget as ' +
-      'POST /payments/vnpay and /payments/momo',
+      'TOO_MANY_ATTEMPTS (details.retryAfterSeconds): PAYMENT_RATE_LIMIT_MAX per user per ' +
+      'PAYMENT_RATE_LIMIT_WINDOW_SECONDS',
   })
   @ApiServiceUnavailableResponse({ description: NOT_CONFIGURED })
   async create(

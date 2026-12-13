@@ -11,7 +11,7 @@ type ValueOf<T> = T[keyof T];
 /**
  * STAFF is the ticket checker from before the extended roles (UC-A08) and keeps the rights of
  * TICKET_CHECKER. POS_STAFF and TICKET_CHECKER act only on the rooms in their scope, a CINEMA_MANAGER
- * only on the cinemas they manage (docs/MULTI_CINEMA.md).
+ * only on the cinemas they manage (docs/product/multi-cinema.md).
  */
 export const Role = {
   USER: 'USER',
@@ -57,7 +57,7 @@ export type RoomFormat = ValueOf<typeof RoomFormat>;
 export const SalesChannel = { WEB: 'WEB', POS: 'POS', KIOSK: 'KIOSK' } as const;
 export type SalesChannel = ValueOf<typeof SalesChannel>;
 
-/** Whether customers can book at a cinema (docs/MULTI_CINEMA.md). */
+/** Whether customers can book at a cinema (docs/product/multi-cinema.md). */
 export const CinemaStatus = { ACTIVE: 'ACTIVE', INACTIVE: 'INACTIVE' } as const;
 export type CinemaStatus = ValueOf<typeof CinemaStatus>;
 
@@ -106,8 +106,8 @@ export const PaymentStatus = {
 export type PaymentStatus = ValueOf<typeof PaymentStatus>;
 
 /**
- * The gateway a payment attempt goes through (MoMo added 11/2026, SePay bank transfer 11/2026;
- * older rows are VNPAY).
+ * The gateway a payment attempt goes through. Online payments are SePay bank transfers;
+ * VNPAY and MOMO are kept only because older rows use them (those gateways were removed 12/2026).
  */
 export const PaymentProvider = {
   VNPAY: 'VNPAY',
@@ -145,7 +145,7 @@ export type OutboxStatus = ValueOf<typeof OutboxStatus>;
  * What one SePay bank-transaction webhook amounted to (`sepay_transactions.outcome`). Internal to
  * the API; shared so the enum check covers every Prisma enum. Only SETTLED applied the money to a
  * payment; every other incoming transfer is money on the account that a person must reconcile
- * (docs/SEPAY_SETUP.md "Đối soát").
+ * (docs/operations/sepay-setup.md "Đối soát").
  */
 export const SepayTransactionOutcome = {
   /** Handed to `settlePayment`: confirmed, sent to review, or REFUND_REQUIRED (paid twice). */

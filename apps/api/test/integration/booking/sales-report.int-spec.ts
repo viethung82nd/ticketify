@@ -169,7 +169,7 @@ describe('Sales report and exports (real Postgres + Redis)', () => {
       await db.prisma.payment.create({
         data: {
           bookingId: booking.id,
-          provider: 'VNPAY',
+          provider: 'SEPAY',
           txnRef: `T${randomUUID().slice(0, 12)}`,
           amount: subtotal - discount,
           status: 'SUCCESS',
@@ -181,7 +181,7 @@ describe('Sales report and exports (real Postgres + Redis)', () => {
       await db.prisma.payment.create({
         data: {
           bookingId: booking.id,
-          provider: 'VNPAY',
+          provider: 'SEPAY',
           txnRef: `T${randomUUID().slice(0, 12)}`,
           amount: subtotal - discount,
           status: input.secondPayment,

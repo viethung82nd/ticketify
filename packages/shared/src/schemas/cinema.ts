@@ -1,5 +1,5 @@
 /**
- * Cinemas, their managers and the per-cinema report (docs/MULTI_CINEMA.md). Movies, prices, combos
+ * Cinemas, their managers and the per-cinema report (docs/product/multi-cinema.md). Movies, prices, combos
  * and vouchers are shared by every cinema; rooms, showtimes and bookings belong to one.
  */
 import { z } from 'zod';

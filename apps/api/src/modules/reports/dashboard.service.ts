@@ -90,7 +90,7 @@ export class DashboardService {
   }
 
   /**
-   * One cinema's showtimes starting on the cinema days `from`..`to` (docs/MULTI_CINEMA.md), read
+   * One cinema's showtimes starting on the cinema days `from`..`to` (docs/product/multi-cinema.md), read
    * in one statement. Bookings of any status are counted; revenue is the SUCCESS payment of each
    * CONFIRMED booking (at most one per booking: partial unique index), so failed, pending and
    * second payments (REFUND_REQUIRED) and NEEDS_REVIEW bookings never count. Occupancy is over

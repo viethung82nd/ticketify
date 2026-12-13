@@ -5,8 +5,8 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import {
   type AdminRoom,
   type Booking,
+  type CreatedSepayPayment,
   type CreatedShowtime,
-  type CreatedVnpayPayment,
   DayType,
   Role,
   SeatType,
@@ -21,7 +21,6 @@ import { FakeClock } from '../../../src/infra/clock/testing/fake-clock';
 import { AccessTokenIssuer } from '../../../src/modules/auth/tokens/access-token.issuer';
 import { SWEEP_INTERVAL_MS } from '../../../src/modules/bookings/booking-expiry.processor';
 import { BookingExpiryService } from '../../../src/modules/bookings/booking-expiry.service';
-import { VnpayService } from '../../../src/modules/payment/vnpay/vnpay.service';
 import { REALTIME_CHANNEL_KEY } from '../../../src/modules/realtime/realtime-redis';
 import { appTestEnv } from '../../support/app-env';
 import { createTestDatabase, type TestDatabase } from '../../support/database';
@@ -29,6 +28,12 @@ import { bodyOf, errorOf } from '../../support/http';
 import { NO_PAYMENT_VIOLATIONS, paymentViolations } from '../../support/payment-invariants';
 import { createTestRedis, type TestRedis } from '../../support/redis';
 import { captureServerErrors, formatServerErrors } from '../../support/server-errors';
+import {
+  deliverSepayWebhook,
+  SEPAY_TEST_ENV,
+  sepayTransfer,
+  startSepayPayment,
+} from '../../support/sepay';
 
 /** 17:00 Sunday 2026-11-01 in Vietnam. */
 const NOW = '2026-11-01T10:00:00.000Z';
@@ -40,15 +45,8 @@ const HOLD_MINUTES = (HOLD_TTL_SECONDS + PAYMENT_GRACE_SECONDS) / 60;
 const SEAT_PRICE = 90_000;
 /** `VOUCHER_LOCK_TIMEOUT_MS` in booking.service.ts. */
 const VOUCHER_LOCK_TIMEOUT_MS = 2_000;
-/** Test-only merchant settings; never a real secret. */
-const VNPAY_ENV = {
-  VNPAY_TMN_CODE: 'TKFTEST1',
-  VNPAY_HASH_SECRET: 'integration-test-vnpay-hash-secret',
-  VNPAY_PAYMENT_URL: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
-  VNPAY_RETURN_URL: 'http://localhost:5173/payment/result',
-} as const;
-const OK = { RspCode: '00', Message: 'Confirm Success' };
-const INVALID_AMOUNT = { RspCode: '04', Message: 'Invalid amount' };
+/** SePay's webhook answer for every transfer it handled, applied or not. */
+const OK = { success: true };
 
 const vn = (date: string, time: string): string => `${date}T${time}:00+07:00`;
 const instant = (value: string): Date => new FakeClock(value).now();
@@ -88,7 +86,6 @@ describe('Voucher contention — the last use, per-user limits, give-back, tampe
   let expiry: BookingExpiryService;
   let adminId: string;
   const clock = new FakeClock(NOW);
-  const vnpay = new VnpayService();
   const channelKey = `ticketify-test:${randomUUID()}`;
   let serverErrors: ReturnType<typeof captureServerErrors>;
 
@@ -104,7 +101,7 @@ describe('Voucher contention — the last use, per-user limits, give-back, tampe
           PAYMENT_GRACE_SECONDS: String(PAYMENT_GRACE_SECONDS),
           BOOKING_RATE_LIMIT_MAX: '1000',
           PAYMENT_RATE_LIMIT_MAX: '100',
-          ...VNPAY_ENV,
+          ...SEPAY_TEST_ENV,
         },
       ),
     );
@@ -115,7 +112,7 @@ describe('Voucher contention — the last use, per-user limits, give-back, tampe
       .overrideProvider(REALTIME_CHANNEL_KEY)
       .useValue(channelKey)
       .compile();
-    app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
+    app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false, rawBody: true });
     await app.init();
     adminId = (
       await db.prisma.user.create({
@@ -255,36 +252,17 @@ describe('Voucher contention — the last use, per-user limits, give-back, tampe
     return bodyOf<Booking>(res);
   }
 
-  async function paymentFor(user: TestUser, bookingId: string): Promise<CreatedVnpayPayment> {
-    const res = await http()
-      .post('/payments/vnpay')
-      .set('Authorization', `Bearer ${tokenOf(user)}`)
-      .send({ bookingId });
-    expect(res.status).toBe(201);
-    return bodyOf<CreatedVnpayPayment>(res);
+  function paymentFor(user: TestUser, bookingId: string): Promise<CreatedSepayPayment> {
+    return startSepayPayment(app.getHttpServer(), tokenOf(user), bookingId);
   }
 
-  let transactionNo = 15_326_000;
-  /** A successful IPN for this payment, correctly signed, for `amount` ₫ (default: the total). */
-  function sendIpn(booking: Booking, payment: CreatedVnpayPayment, amount = booking.total) {
-    transactionNo += 1;
-    const query = vnpay.buildSignedQuery(
-      {
-        vnp_Amount: String(amount * 100),
-        vnp_BankCode: 'NCB',
-        vnp_OrderInfo: `Thanh toan ve ${booking.code}`,
-        vnp_PayDate: '20261101170500',
-        vnp_ResponseCode: '00',
-        vnp_TmnCode: VNPAY_ENV.VNPAY_TMN_CODE,
-        vnp_TransactionNo: String(transactionNo),
-        vnp_TransactionStatus: '00',
-        vnp_TxnRef: payment.txnRef,
-      },
-      VNPAY_ENV.VNPAY_HASH_SECRET,
+  /** The webhook for a transfer of `amount` ₫ (default: the exact amount) with this payment's code. */
+  function sendTransfer(payment: CreatedSepayPayment, amount = payment.amount) {
+    return deliverSepayWebhook(
+      app.getHttpServer(),
+      sepayTransfer(payment, { transferAmount: amount }),
+      clock.now(),
     );
-    return http()
-      .get('/payments/vnpay/ipn')
-      .query(Object.fromEntries(new URLSearchParams(query)));
   }
 
   const usesOf = (voucherId: string) =>
@@ -363,7 +341,7 @@ describe('Voucher contention — the last use, per-user limits, give-back, tampe
           seatIds: [past.seat(i + 1)],
           voucherCode: v.code,
         });
-        expect((await sendIpn(booking, await paymentFor(payer, booking.id))).body).toEqual(OK);
+        expect((await sendTransfer(await paymentFor(payer, booking.id))).body).toEqual(OK);
       }
       const gone = await held(quitter, {
         showtimeId: past.showtime.id,
@@ -726,7 +704,7 @@ describe('Voucher contention — the last use, per-user limits, give-back, tampe
       await expectOnlyWinnersWritten([showtime.id], []);
     });
 
-    it('POST /payments/vnpay takes no amount from the client (400), and asks VNPay for the discounted total', async () => {
+    it('POST /payments/sepay takes no amount from the client (400), and asks for the discounted total', async () => {
       const { showtime, seat } = await scene();
       const v = await voucher({ discountType: 'FIXED', discountValue: 20_000, maxDiscount: null });
       const user = await newUser();
@@ -738,7 +716,7 @@ describe('Voucher contention — the last use, per-user limits, give-back, tampe
       expect(booking).toMatchObject({ subtotal: 90_000, discount: 20_000, total: 70_000 });
 
       const tampered = await http()
-        .post('/payments/vnpay')
+        .post('/payments/sepay')
         .set('Authorization', `Bearer ${tokenOf(user)}`)
         .send({ bookingId: booking.id, amount: 1 });
       expect(tampered.status).toBe(400);
@@ -746,10 +724,10 @@ describe('Voucher contention — the last use, per-user limits, give-back, tampe
       expect(await db.prisma.payment.count({ where: { bookingId: booking.id } })).toBe(0);
 
       const payment = await paymentFor(user, booking.id);
-      expect(new URL(payment.paymentUrl).searchParams.get('vnp_Amount')).toBe(String(70_000 * 100));
+      expect(payment.amount).toBe(70_000);
     });
 
-    it('an IPN for any amount but the discounted total is 04 Invalid amount: booking PENDING, use RESERVED', async () => {
+    it('a transfer of any amount but the discounted total is not applied: booking PENDING, use RESERVED', async () => {
       const { showtime, seat } = await scene();
       const v = await voucher({ discountType: 'FIXED', discountValue: 20_000, maxDiscount: null });
       const user = await newUser();
@@ -762,7 +740,7 @@ describe('Voucher contention — the last use, per-user limits, give-back, tampe
 
       // The undiscounted subtotal, and a smaller amount, are both refused.
       for (const amount of [booking.subtotal, booking.total - 1]) {
-        expect((await sendIpn(booking, payment, amount)).body).toEqual(INVALID_AMOUNT);
+        expect((await sendTransfer(payment, amount)).body).toEqual(OK);
       }
       expect(
         await db.prisma.booking.findUniqueOrThrow({
@@ -772,7 +750,7 @@ describe('Voucher contention — the last use, per-user limits, give-back, tampe
       ).toEqual({ status: 'PENDING' });
       expect(await useOf(booking.id)).toBe('RESERVED');
 
-      expect((await sendIpn(booking, payment)).body).toEqual(OK);
+      expect((await sendTransfer(payment)).body).toEqual(OK);
       expect(await useOf(booking.id)).toBe('CONSUMED');
     });
   });

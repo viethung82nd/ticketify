@@ -48,11 +48,11 @@ export interface ScenarioRoom {
 }
 
 export interface ScenarioOptions {
-  /** Extra environment for the app, e.g. the VNPay test merchant settings of scenario C. */
+  /** Extra environment for the app, e.g. the SePay test settings of scenario C. */
   env?: Record<string, string>;
   /**
    * Also compile the worker module (never started), so a scenario can call its services directly
-   * — scenario C races the booking expiry against an IPN.
+   * — scenario C races the booking expiry against a SePay webhook.
    */
   worker?: boolean;
 }
@@ -122,7 +122,11 @@ export async function bootScenarioApp(
     .overrideProvider(REALTIME_CHANNEL_KEY)
     .useValue(channelKey)
     .compile();
-  const app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
+  // rawBody: the SePay webhook signature covers the exact bytes (as main.ts).
+  const app = moduleRef.createNestApplication<INestApplication<App>>({
+    logger: false,
+    rawBody: true,
+  });
   // Node's default backlog (511) already covers a 500-request burst.
   await app.listen(0, '127.0.0.1');
   const baseUrl = (await app.getUrl()).replace('[::1]', '127.0.0.1');

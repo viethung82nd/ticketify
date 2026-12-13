@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTestDatabase, type TestDatabase } from '../../support/database';
 
-const ERD_PATH = join(__dirname, '..', '..', '..', '..', '..', 'docs', 'erd.md');
+const ERD_PATH = join(__dirname, '..', '..', '..', '..', '..', 'docs', 'architecture', 'erd.md');
 
-/** Parses `name { type column ... }` blocks of the Mermaid erDiagram in docs/erd.md. */
+/** Parses `name { type column ... }` blocks of the Mermaid erDiagram in docs/architecture/erd.md. */
 function erdTables(markdown: string): Map<string, string[]> {
   const tables = new Map<string, string[]>();
   for (const block of markdown.matchAll(/^ {4}(\w+) \{\n([\s\S]*?)\n {4}\}/gm)) {
@@ -18,7 +18,7 @@ function erdTables(markdown: string): Map<string, string[]> {
   return tables;
 }
 
-describe('docs/erd.md', () => {
+describe('docs/architecture/erd.md', () => {
   let db: TestDatabase;
 
   beforeAll(async () => {

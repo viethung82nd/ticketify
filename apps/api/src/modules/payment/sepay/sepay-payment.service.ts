@@ -24,7 +24,7 @@ import {
 
 type Tx = Prisma.TransactionClient;
 
-/** Same bounds as the VNPay and MoMo creation and IPN: they wait on row locks held for milliseconds. */
+/** Creation and webhook wait on row locks held for milliseconds. */
 const PAYMENT_TX = { maxWait: 5_000, timeout: 10_000 } as const;
 const WEBHOOK_TX = { maxWait: 5_000, timeout: 10_000 } as const;
 
@@ -85,7 +85,7 @@ const forLog = (value: unknown): string =>
 /**
  * SePay bank transfers: the customer transfers the exact amount with the payment code as content,
  * to the account shown as a VietQR; SePay watches that account and POSTs every transaction to our
- * webhook. As for VNPay and MoMo, a payment is only ever recorded from the gateway's
+ * webhook. A payment is only ever recorded from the gateway's
  * server-to-server message, never from the browser, and recording goes through `settlePayment`:
  * the same locks, outcomes and outbox events (PDF, email, notification), whichever gateway took
  * the money. SePay has no "failed" message: an unpaid attempt simply expires with its booking.
@@ -149,7 +149,7 @@ export class SepayPaymentService {
     settings: SepaySettings,
     now: Date,
   ): Promise<Attempt> {
-    const booking = await lockPayableBooking(tx, { ...input, now, lock: 'NO_KEY_UPDATE' });
+    const booking = await lockPayableBooking(tx, { ...input, now });
     const base = { amount: booking.total, expiresAt: booking.expiresAt };
 
     // The booking row lock above makes this read and the insert below one step for every other
@@ -243,7 +243,7 @@ export class SepayPaymentService {
       this.logger.log(`SePay webhook: transaction ${webhook.id} already received; nothing changed`);
       return { status: 200, outcome: 'duplicate' };
     }
-    // After the commit only, as for VNPay and MoMo (best-effort, never throws).
+    // After the commit only (best-effort, never throws).
     const { outcome, settlement } = done;
     if (settlement?.outcome === 'confirmed') {
       this.seatEvents.sold(settlement.showtimeId, settlement.seatIds);
@@ -333,7 +333,7 @@ export class SepayPaymentService {
   /**
    * One line per recorded transaction. Money that came in but was not applied to a booking is an
    * error with a fixed `event` name, so it can be found and counted: a person must reconcile it
-   * (docs/SEPAY_SETUP.md "Đối soát"). Never the signature, a header or the whole payload.
+   * (docs/operations/sepay-setup.md "Đối soát"). Never the signature, a header or the whole payload.
    */
   private logRecorded(
     webhook: SepayWebhook,

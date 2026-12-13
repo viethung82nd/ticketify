@@ -30,11 +30,10 @@ export const VOUCHER_LIMITS = {
   /**
    * VND a booking with a voucher still costs at least (ROADMAP 5.2, awaiting the owner's review).
    * The discount is capped at `subtotal − payableTotalMin`, so a voucher never leaves a booking
-   * that `POST /payments/vnpay` cannot charge (it refuses a total of 0 with
+   * that `POST /payments/sepay` cannot charge (it refuses a total of 0 with
    * `409 BOOKING_NOT_PAYABLE`, and the booking would sit PENDING until it expired). A subtotal of
    * `payableTotalMin` or less gets no voucher at all (`422 VOUCHER_MIN_SUBTOTAL_NOT_MET`).
-   * VNPay's documentation (`pay.html`, `bang-ma-loi`, read 21/11/2026) states no minimum amount;
-   * 5 000 ₫ is a conservative floor until the sandbox (ROADMAP 3.6) shows what it accepts.
+   * 5 000 ₫ is a conservative floor for a bank transfer.
    */
   payableTotalMin: 5_000,
 } as const;

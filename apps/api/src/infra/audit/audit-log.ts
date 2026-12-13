@@ -28,7 +28,7 @@ export const AuditAction = {
   /** UC-S06: staff took a broken seat out of sale, or put it back. */
   SEAT_BLOCKED: 'seat.blocked',
   SEAT_UNBLOCKED: 'seat.unblocked',
-  /** docs/MULTI_CINEMA.md: an admin put a manager in charge of a cinema, replaced or removed them. */
+  /** docs/product/multi-cinema.md: an admin put a manager in charge of a cinema, replaced or removed them. */
   CINEMA_MANAGER_ASSIGNED: 'cinema.manager_assigned',
   CINEMA_MANAGER_REMOVED: 'cinema.manager_removed',
   /** An admin opened (ACTIVE) or closed (INACTIVE) a cinema. */

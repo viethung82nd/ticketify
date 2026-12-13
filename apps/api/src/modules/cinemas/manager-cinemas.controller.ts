@@ -64,7 +64,7 @@ import { CinemaReportQueryDto } from './dto/cinema.dto';
 
 const uuid = new ParseUUIDPipe();
 
-/** The cinemas the caller manages (docs/MULTI_CINEMA.md). */
+/** The cinemas the caller manages (docs/product/multi-cinema.md). */
 @ApiTags('manager: cinemas')
 @ApiBearerAuth()
 @ApiForbiddenResponse({ description: 'FORBIDDEN: CINEMA_MANAGER (or ADMIN)' })

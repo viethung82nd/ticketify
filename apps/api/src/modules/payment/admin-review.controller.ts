@@ -28,8 +28,8 @@ import { NeedsReviewQueryDto, ResolveReviewDto } from './dto/admin-review.dto';
  * Bookings that were paid but could not keep their seats (ROADMAP 3.8, PLAN §5 "Xử lý
  * NEEDS_REVIEW"). ADMIN only.
  *
- * Marking one handled **refunds nothing**: the money goes back through the VNPay merchant portal
- * by hand, or the customer is called. The endpoint records who did it, when, and the required
+ * Marking one handled **refunds nothing**: the money goes back by bank transfer, by hand,
+ * or the customer is called. The endpoint records who did it, when, and the required
  * note, in `audit_logs`.
  */
 @ApiTags('admin: bookings under review')

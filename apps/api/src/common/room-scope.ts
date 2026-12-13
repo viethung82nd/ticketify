@@ -18,7 +18,7 @@ const managedRooms = (userId: string) => ({
 
 /**
  * Rooms of a POS_STAFF: every room of the cinema they work for (`cinema_staff`, MC-3), rooms
- * added later included; the counter serves the whole cinema (STAFF_PLAN S14).
+ * added later included; the counter serves the whole cinema (docs/product/staff.md, S14).
  * Rooms of a TICKET_CHECKER: the rooms picked for them in `staff_room_scopes` (UC-A08), or, with
  * none picked, every room of their cinema.
  */
@@ -34,7 +34,7 @@ const staffRooms = ({ id: userId, role }: ScopedActor) =>
 
 /**
  * The rooms a member of staff works in: the rooms of their cinemas for a CINEMA_MANAGER
- * (docs/MULTI_CINEMA.md), `staffRooms` for POS_STAFF and TICKET_CHECKER, `'ALL'` for everyone
+ * (docs/product/multi-cinema.md), `staffRooms` for POS_STAFF and TICKET_CHECKER, `'ALL'` for everyone
  * else (ADMIN, the legacy STAFF).
  */
 export async function roomsInScope(db: Db, actor: ScopedActor): Promise<string[] | 'ALL'> {

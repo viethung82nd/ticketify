@@ -1,5 +1,6 @@
 import {
   BookingStatus,
+  PaymentProvider,
   PaymentStatus,
   ShowtimeSeatStatus,
   ShowtimeStatus,
@@ -11,8 +12,8 @@ import {
   paymentRefundRequiredPayloadSchema,
   seatsReleasedPayloadSchema,
 } from '../../infra/outbox/outbox-payloads';
-import { confirmPayment, type ConfirmOutcome } from './confirm-payment';
-import { ipnResponseOf } from './payment.service';
+import { settlePayment } from './confirm-payment';
+import type { PaymentReport } from './payment-report';
 import { mockTicketId, mockTx, type Statement, writes } from './testing/mock-tx';
 
 const at = (iso: string): Date => new FakeClock(iso).now();
@@ -20,7 +21,7 @@ const NOW = at('2026-11-01T10:05:00.000Z');
 const STARTS_AT = at('2026-11-02T12:00:00.000Z');
 const ENDS_AT = at('2026-11-02T13:55:00.000Z');
 const HELD_UNTIL = at('2026-11-01T10:15:00.000Z');
-const TXN_REF = 'Bq2qmIzmEDBQ2nWyKR55';
+const TXN_REF = 'TKF12345678';
 const PAYMENT_ID = '01a17e75-7100-7679-b8b1-0000000000f1';
 const OTHER_PAYMENT_ID = '01a17e75-7100-7679-b8b1-0000000000f2';
 const BOOKING_ID = '01a17e75-7100-7679-b8b1-000000000001';
@@ -31,17 +32,15 @@ const SEAT_A = '01a17e75-7100-7679-b8b1-0000000000c1';
 const SEAT_B = '01a17e75-7100-7679-b8b1-0000000000c2';
 const AMOUNT = 180_000;
 
-/** A signed IPN (the signature itself was checked before confirmPayment). */
-const ipn = (overrides: Record<string, string> = {}): Record<string, string> => ({
-  vnp_Amount: '18000000',
-  vnp_BankCode: 'NCB',
-  vnp_PayDate: '20261101170500',
-  vnp_ResponseCode: '00',
-  vnp_TmnCode: 'TKFTEST1',
-  vnp_TransactionNo: '14226112',
-  vnp_TransactionStatus: '00',
-  vnp_TxnRef: TXN_REF,
-  vnp_SecureHash: 'ab'.repeat(64),
+/** A SePay transfer as `sepayReport` reads it (the signature was checked before settlePayment). */
+const report = (overrides: Partial<PaymentReport> = {}): PaymentReport => ({
+  amount: '180000',
+  paid: true,
+  responseCode: null,
+  transactionStatus: null,
+  bankCode: 'MBBank',
+  transactionNo: '92704',
+  raw: { id: 92704, gateway: 'MBBank', code: TXN_REF, transferAmount: 180000 },
   ...overrides,
 });
 
@@ -68,12 +67,18 @@ const showtimeRow = (
 ) => [{ status, starts_at: startsAt, ends_at: endsAt }];
 
 let codes = 0;
-const run = (rows: unknown[][], affected: number[] = [], params = ipn(), now = NOW) => {
+const run = (rows: unknown[][], affected: number[] = [], params = report(), now = NOW) => {
   const mock = mockTx(rows, affected);
   const ticketCode = () => `CODE${++codes}`;
   return {
     ...mock,
-    result: confirmPayment(mock.tx, { txnRef: TXN_REF, params, now, ticketCode }),
+    result: settlePayment(mock.tx, {
+      provider: PaymentProvider.SEPAY,
+      txnRef: TXN_REF,
+      report: params,
+      now,
+      ticketCode,
+    }),
   };
 };
 
@@ -86,111 +91,90 @@ const shape = (statements: readonly Statement[]) =>
     return `${verb} ${table}${lock}`;
   });
 
-const rspCode = (outcome: ConfirmOutcome) => ipnResponseOf(outcome).RspCode;
-
-describe('confirmPayment — classification (RspCode)', () => {
-  it('locks the payment FOR UPDATE by txnRef and provider (VNPay), first', async () => {
+describe('settlePayment — classification', () => {
+  it('locks the payment FOR UPDATE by txnRef and provider, first', async () => {
     const { result, statements } = run([[]]);
 
     await result;
     expect(statements[0]?.sql).toMatch(
       /FROM payments WHERE txn_ref = \$ AND provider = \$::payment_provider FOR UPDATE$/,
     );
-    expect(statements[0]?.values).toEqual([TXN_REF, 'VNPAY']);
+    expect(statements[0]?.values).toEqual([TXN_REF, 'SEPAY']);
   });
 
-  it('01: no payment with this txnRef; nothing written', async () => {
+  it('no payment with this txnRef; nothing written', async () => {
     const { result, statements } = run([[]]);
 
     const outcome = await result;
     expect(outcome).toEqual({ outcome: 'not_found' });
-    expect(rspCode(outcome)).toBe('01');
     expect(writes(statements)).toEqual([]);
   });
 
   it.each([
-    ['amount without × 100', '180000'],
-    ['one dong more', '18000100'],
-    ['leading zero', '018000000'],
-    ['decimal', '18000000.00'],
-  ])('04: vnp_Amount %s (%s); nothing written', async (_label, vnpAmount) => {
-    const { result, statements } = run([paymentRow()], [], ipn({ vnp_Amount: vnpAmount }));
+    ['one dong more', '180001'],
+    ['leading zero', '0180000'],
+    ['decimal', '180000.00'],
+  ])('amount %s (%s); nothing written', async (_label, amount) => {
+    const { result, statements } = run([paymentRow()], [], report({ amount }));
 
     const outcome = await result;
     expect(outcome).toEqual({
       outcome: 'invalid_amount',
       paymentId: PAYMENT_ID,
-      expected: '18000000',
-      received: vnpAmount,
+      expected: '180000',
+      received: amount,
     });
-    expect(rspCode(outcome)).toBe('04');
     expect(writes(statements)).toEqual([]);
   });
 
-  it('04: no vnp_Amount at all', async () => {
-    const params = ipn();
-    delete params.vnp_Amount;
-    const { result } = run([paymentRow()], [], params);
+  it('no amount at all', async () => {
+    const { result } = run([paymentRow()], [], report({ amount: null }));
 
     await expect(result).resolves.toMatchObject({ outcome: 'invalid_amount', received: null });
   });
 
-  it('the amount is checked before the status: a wrong amount on a SUCCESS payment is 04', async () => {
-    const { result } = run([paymentRow(PaymentStatus.SUCCESS)], [], ipn({ vnp_Amount: '1' }));
+  it('the amount is checked before the status: a wrong amount on a SUCCESS payment', async () => {
+    const { result } = run([paymentRow(PaymentStatus.SUCCESS)], [], report({ amount: '1' }));
 
-    expect(rspCode(await result)).toBe('04');
+    await expect(result).resolves.toMatchObject({ outcome: 'invalid_amount' });
   });
 
   it.each([PaymentStatus.SUCCESS, PaymentStatus.FAILED, PaymentStatus.REFUND_REQUIRED])(
-    '02: payment already %s; nothing written, the booking is not even read',
+    'payment already %s; nothing written, the booking is not even read',
     async (status) => {
       const { result, statements } = run([paymentRow(status)]);
 
       const outcome = await result;
       expect(outcome).toEqual({ outcome: 'already_processed', paymentId: PAYMENT_ID, status });
-      expect(rspCode(outcome)).toBe('02');
       expect(statements).toHaveLength(1);
     },
   );
 
-  it.each([
-    ['24', '02'],
-    ['00', '02'],
-    ['07', '00'],
-  ])(
-    '00: not paid (vnp_ResponseCode %s, vnp_TransactionStatus %s) → payment FAILED, booking untouched',
-    async (responseCode, transactionStatus) => {
-      const params = ipn({
-        vnp_ResponseCode: responseCode,
-        vnp_TransactionStatus: transactionStatus,
-        vnp_TransactionNo: '0',
-      });
-      const { result, statements } = run([paymentRow()], [1], params);
+  it('not paid → payment FAILED, booking untouched, the transaction number not stored', async () => {
+    const params = report({ paid: false, responseCode: '24', transactionStatus: '02' });
+    const { result, statements } = run([paymentRow()], [1], params);
 
-      const outcome = await result;
-      expect(outcome).toEqual({
-        outcome: 'failed',
-        paymentId: PAYMENT_ID,
-        bookingId: BOOKING_ID,
-        responseCode,
-        transactionStatus,
-      });
-      expect(rspCode(outcome)).toBe('00');
-      expect(shape(statements)).toEqual(['SELECT payments FOR UPDATE', 'UPDATE payments']);
-      const [update] = writes(statements);
-      expect(update?.sql).toContain("SET status = 'FAILED'");
-      // vnp_TransactionNo ("0" for a cancelled payment) is not written to its unique column.
-      expect(update?.sql).not.toContain('vnp_transaction_no');
-      expect(update?.values).toEqual([
-        'NCB',
-        responseCode,
-        JSON.stringify(params),
-        NOW,
-        NOW,
-        PAYMENT_ID,
-      ]);
-    },
-  );
+    const outcome = await result;
+    expect(outcome).toEqual({
+      outcome: 'failed',
+      paymentId: PAYMENT_ID,
+      bookingId: BOOKING_ID,
+      responseCode: '24',
+      transactionStatus: '02',
+    });
+    expect(shape(statements)).toEqual(['SELECT payments FOR UPDATE', 'UPDATE payments']);
+    const [update] = writes(statements);
+    expect(update?.sql).toContain("SET status = 'FAILED'");
+    expect(update?.sql).not.toContain('provider_transaction_id');
+    expect(update?.values).toEqual([
+      'MBBank',
+      '24',
+      JSON.stringify(params.raw),
+      NOW,
+      NOW,
+      PAYMENT_ID,
+    ]);
+  });
 
   it('an EXPIRED payment is not final: a late success is still recorded', async () => {
     const { result } = run(
@@ -208,9 +192,9 @@ describe('confirmPayment — classification (RspCode)', () => {
   });
 
   it.each([BookingStatus.CONFIRMED, BookingStatus.NEEDS_REVIEW])(
-    '00: another payment of the %s booking already succeeded (paid twice) → REFUND_REQUIRED, outbox, booking and seats untouched',
+    'another payment of the %s booking already succeeded (paid twice) → REFUND_REQUIRED, outbox, booking and seats untouched',
     async (status) => {
-      const params = ipn();
+      const params = report();
       const { result, statements, mock } = run(
         [paymentRow(), bookingRow(status), [{ id: OTHER_PAYMENT_ID }]],
         [1],
@@ -223,20 +207,18 @@ describe('confirmPayment — classification (RspCode)', () => {
         paymentId: PAYMENT_ID,
         bookingId: BOOKING_ID,
         paidPaymentId: OTHER_PAYMENT_ID,
-        transactionNo: '14226112',
+        transactionNo: '92704',
       });
-      expect(rspCode(outcome)).toBe('00');
       expect(shape(writes(statements))).toEqual(['UPDATE payments', 'INSERT outbox_events']);
       const [update] = writes(statements);
       expect(update?.sql).toContain(
-        "SET status = 'REFUND_REQUIRED', vnp_transaction_no = $, provider_transaction_id = $, bank_code = $, response_code = $, raw_payload = $::jsonb, processed_at = $, updated_at = $ WHERE id = $::uuid",
+        "SET status = 'REFUND_REQUIRED', provider_transaction_id = $, bank_code = $, response_code = $, raw_payload = $::jsonb, processed_at = $, updated_at = $ WHERE id = $::uuid",
       );
       expect(update?.values).toEqual([
-        '14226112',
-        '14226112',
-        'NCB',
-        '00',
-        JSON.stringify(params),
+        '92704',
+        'MBBank',
+        null,
+        JSON.stringify(params.raw),
         NOW,
         NOW,
         PAYMENT_ID,
@@ -252,9 +234,8 @@ describe('confirmPayment — classification (RspCode)', () => {
           bookingCode: 'K7PX3MQ9TA',
           userId: USER_ID,
           amount: AMOUNT,
-          provider: 'VNPAY',
-          vnpTransactionNo: '14226112',
-          providerTransactionId: '14226112',
+          provider: 'SEPAY',
+          providerTransactionId: '92704',
           paidPaymentId: OTHER_PAYMENT_ID,
         },
         nextRetryAt: NOW,
@@ -275,7 +256,7 @@ describe('confirmPayment — classification (RspCode)', () => {
   );
 });
 
-describe('confirmPayment — branch A (PENDING, seats still HELD)', () => {
+describe('settlePayment — branch A (PENDING, seats still HELD)', () => {
   it('Payment → Booking → Seats, then SOLD, CONFIRMED, one ticket per seat, outbox', async () => {
     const { result, statements, mock } = run(
       [paymentRow(), bookingRow(BookingStatus.PENDING), [], heldByBooking, showtimeRow()],
@@ -294,7 +275,6 @@ describe('confirmPayment — branch A (PENDING, seats still HELD)', () => {
       reclaimed: false,
       showtimeStarted: false,
     });
-    expect(rspCode(outcome)).toBe('00');
     expect(shape(statements)).toEqual([
       'SELECT payments FOR UPDATE',
       'SELECT bookings FOR UPDATE',
@@ -311,7 +291,7 @@ describe('confirmPayment — branch A (PENDING, seats still HELD)', () => {
       'INSERT outbox_events',
     ]);
     expect(statements[4]?.sql).toMatch(/ORDER BY seat_id FOR UPDATE$/);
-    expect(statements[3]?.sql).toContain("SET status = 'SUCCESS', vnp_transaction_no = $");
+    expect(statements[3]?.sql).toContain("SET status = 'SUCCESS', provider_transaction_id = $");
     expect(statements[6]?.sql).toContain(
       "SET status = 'SOLD', held_until = NULL WHERE showtime_id = $::uuid AND seat_id = ANY($::uuid[]) AND status = 'HELD' AND booking_id = $::uuid",
     );
@@ -347,7 +327,7 @@ describe('confirmPayment — branch A (PENDING, seats still HELD)', () => {
     const { result } = run(
       [paymentRow(), bookingRow(BookingStatus.PENDING), [], heldByBooking, showtimeRow()],
       [1, 2, 1],
-      ipn(),
+      report(),
       later,
     );
 
@@ -391,7 +371,7 @@ describe('confirmPayment — branch A (PENDING, seats still HELD)', () => {
     expect(mock.ticket.createManyAndReturn).not.toHaveBeenCalled();
   });
 
-  it('fewer seats sold than locked: throws, so the whole IPN rolls back', async () => {
+  it('fewer seats sold than locked: throws, so the whole webhook transaction rolls back', async () => {
     const { result } = run(
       [paymentRow(), bookingRow(BookingStatus.PENDING), [], heldByBooking, showtimeRow()],
       [1, 1],
@@ -401,7 +381,7 @@ describe('confirmPayment — branch A (PENDING, seats still HELD)', () => {
   });
 });
 
-describe('confirmPayment — branch C (review)', () => {
+describe('settlePayment — branch C (review)', () => {
   it.each([
     [
       'a seat taken by another booking',
@@ -455,7 +435,6 @@ describe('confirmPayment — branch C (review)', () => {
         releasedSeatIds: released,
         showtimeStarted: false,
       });
-      expect(rspCode(outcome)).toBe('00');
       expect(shape(writes(statements))).toEqual([
         'UPDATE payments',
         'UPDATE bookings',
@@ -480,7 +459,6 @@ describe('confirmPayment — branch C (review)', () => {
           bookingId: BOOKING_ID,
           paymentId: PAYMENT_ID,
           amount: AMOUNT,
-          vnpTransactionNo: '14226112',
           reason: problem.reason,
           seatIds: problem.seatIds,
           releasedSeatIds: released,
@@ -519,7 +497,7 @@ describe('confirmPayment — branch C (review)', () => {
   });
 });
 
-describe('confirmPayment — branch B (EXPIRED booking)', () => {
+describe('settlePayment — branch B (EXPIRED booking)', () => {
   const expiredSeats = [
     seatRow(SEAT_A, ShowtimeSeatStatus.AVAILABLE, null, null),
     seatRow(SEAT_B, ShowtimeSeatStatus.AVAILABLE, null, null),
@@ -545,7 +523,6 @@ describe('confirmPayment — branch B (EXPIRED booking)', () => {
       reclaimed: true,
       seatIds: [SEAT_A, SEAT_B],
     });
-    expect(rspCode(outcome)).toBe('00');
     expect(shape(statements)).toEqual([
       'SELECT payments FOR UPDATE',
       'SELECT bookings FOR UPDATE',
@@ -612,7 +589,7 @@ describe('confirmPayment — branch B (EXPIRED booking)', () => {
  * The delivery handlers parse every payload with these schemas (ROADMAP 4.1–4.2), so a writer
  * that drops or renames a field must fail here rather than in the worker at run time.
  */
-describe('confirmPayment — voucher use (ROADMAP 5.2)', () => {
+describe('settlePayment — voucher use (ROADMAP 5.2)', () => {
   const CONSUME =
     "UPDATE voucher_usages u SET status = 'CONSUMED', updated_at = $ FROM voucher_usages old " +
     "WHERE u.id = old.id AND u.booking_id = $::uuid AND u.status <> 'CONSUMED' " +
@@ -665,7 +642,7 @@ describe('confirmPayment — voucher use (ROADMAP 5.2)', () => {
     neverLocksVoucher(statements);
   });
 
-  it('review: the RESERVED use is RELEASED in the IPN transaction', async () => {
+  it('review: the RESERVED use is RELEASED in the webhook transaction', async () => {
     const { result, statements } = run(
       [
         paymentRow(),
@@ -692,7 +669,7 @@ describe('confirmPayment — voucher use (ROADMAP 5.2)', () => {
   });
 });
 
-describe('confirmPayment — outbox payloads match the schemas the worker parses', () => {
+describe('settlePayment — outbox payloads match the schemas the worker parses', () => {
   const SCHEMAS = {
     'booking.confirmed': bookingConfirmedPayloadSchema,
     'booking.needs_review': bookingNeedsReviewPayloadSchema,

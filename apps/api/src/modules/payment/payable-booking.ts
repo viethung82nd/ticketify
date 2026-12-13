@@ -31,18 +31,6 @@ export const PaymentErrors = {
     ),
 } as const;
 
-/**
- * How the booking row is locked while a payment attempt is created:
- * - `KEY_SHARE` (VNPay): concurrent attempts run side by side; a cancel or an expiry (both FOR
- *   UPDATE) cannot run at the same time;
- * - `NO_KEY_UPDATE` (MoMo): additionally serializes attempts of the same booking with each other,
- *   so two clicks cannot both open a MoMo order; it still does not block a foreign-key check
- *   (FOR KEY SHARE), so a VNPay attempt is never blocked by it.
- * Both conflict with FOR UPDATE, so `BookingService.cancel` and `expireBooking` keep their
- * guarantees (see `PaymentService.createVnpay`).
- */
-export type BookingLock = 'KEY_SHARE' | 'NO_KEY_UPDATE';
-
 interface PayableBookingRow {
   code: string;
   status: BookingStatus;
@@ -61,12 +49,6 @@ export interface PayableBookingInput {
   userId: string;
   bookingId: string;
   now: Date;
-  lock: BookingLock;
-  /**
-   * An extra "too late" rule of the gateway, on top of `now >= expiresAt` (VNPay: the dates it
-   * receives are whole seconds, so the last second is already too late).
-   */
-  tooLate?: (expiresAt: Date) => boolean;
 }
 
 /**
@@ -74,26 +56,25 @@ export interface PayableBookingInput {
  * "not found", never 403), it is PENDING, `expiresAt` has not passed, no payment of it succeeded,
  * and its total is a positive whole number of dong. Throws the matching API error otherwise. The
  * amount always comes from the database, never from the request.
+ *
+ * The row is locked FOR NO KEY UPDATE: attempts of the same booking run one after the other, so
+ * two clicks cannot both open a transfer; it still does not block a foreign-key check (FOR KEY
+ * SHARE). It conflicts with FOR UPDATE, so `BookingService.cancel` and `expireBooking` never run
+ * at the same time as a payment creation.
  */
 export async function lockPayableBooking(
   tx: Tx,
   input: PayableBookingInput,
 ): Promise<PayableBooking> {
   const { userId, bookingId, now } = input;
-  const [booking] =
-    input.lock === 'KEY_SHARE'
-      ? await tx.$queryRaw<PayableBookingRow[]>`
-          SELECT code, status::text AS status, total, expires_at FROM bookings
-          WHERE id = ${bookingId}::uuid AND user_id = ${userId}::uuid
-          FOR KEY SHARE`
-      : await tx.$queryRaw<PayableBookingRow[]>`
-          SELECT code, status::text AS status, total, expires_at FROM bookings
-          WHERE id = ${bookingId}::uuid AND user_id = ${userId}::uuid
-          FOR NO KEY UPDATE`;
+  const [booking] = await tx.$queryRaw<PayableBookingRow[]>`
+    SELECT code, status::text AS status, total, expires_at FROM bookings
+    WHERE id = ${bookingId}::uuid AND user_id = ${userId}::uuid
+    FOR NO KEY UPDATE`;
   if (!booking) throw PaymentErrors.bookingNotFound();
 
   if (booking.status !== BookingStatus.PENDING) throw PaymentErrors.notPayable();
-  if (now >= booking.expires_at || input.tooLate?.(booking.expires_at)) {
+  if (now >= booking.expires_at) {
     throw PaymentErrors.bookingExpired();
   }
   const [paid] = await tx.$queryRaw<{ id: string }[]>`

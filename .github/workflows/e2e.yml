@@ -1,7 +1,7 @@
 name: E2E (Playwright)
 
-# The main customer flow in a real browser (ROADMAP 5.8): sign in → pick seats → pay (VNPay
-# simulated by the test with a signed IPN and return URL) → see the confirmed booking. Playwright
+# The main customer flow in a real browser (ROADMAP 5.8): sign in → pick seats → pay (SePay
+# simulated by the test with a signed webhook) → see the confirmed booking. Playwright
 # starts the built API and `vite preview` itself (apps/web/playwright.config.ts); this workflow
 # only provides Postgres and Redis, migrates and seeds the database, and builds both apps.
 on:

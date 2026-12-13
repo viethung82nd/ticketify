@@ -218,7 +218,7 @@ export const BookingErrorCode = {
    * SUCCESS payment.
    */
   BOOKING_NOT_CANCELLABLE: 'BOOKING_NOT_CANCELLABLE',
-  /** 409: `DELETE /bookings/:id` while a payment of the booking is PENDING (in progress at VNPay). */
+  /** 409: `DELETE /bookings/:id` while a payment of the booking is PENDING (a gateway payment in progress). */
   BOOKING_HAS_PAYMENT_IN_PROGRESS: 'BOOKING_HAS_PAYMENT_IN_PROGRESS',
   /** 429: too many `POST /bookings` from this user; `details.retryAfterSeconds`. Same code as login. */
   TOO_MANY_ATTEMPTS: 'TOO_MANY_ATTEMPTS',

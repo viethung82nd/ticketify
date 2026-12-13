@@ -11,7 +11,7 @@ export interface SepaySettings {
 }
 
 /**
- * The SePay settings, read per call like the other gateways' (`MomoClient.merchant`). `null` when
+ * The SePay settings, read per call. `null` when
  * the webhook secret, the account number or the bank is missing: SePay is then off as a whole — a
  * QR whose transfer could never be verified is not handed out, and the webhook settles nothing.
  */

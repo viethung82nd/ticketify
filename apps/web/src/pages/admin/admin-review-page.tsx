@@ -52,9 +52,9 @@ const REFERENCE_NAMES: Record<PaymentProvider, string> = {
   [PaymentProvider.CARD_POS]: 'mã quầy',
 };
 
-/** The gateway's transaction id to refund with (`transId` for MoMo, `vnp_TransactionNo` for VNPay). */
+/** The gateway's transaction id to refund with (SePay's id of the bank transfer). */
 const transactionIdOf = (payment: NonNullable<NeedsReviewBooking['payment']>): string | null =>
-  payment.providerTransactionId ?? payment.vnpTransactionNo;
+  payment.providerTransactionId;
 
 /** Why the seats could not be kept (`reason` of the `booking.needs_review` event). */
 const REASON_LABELS: Record<string, string> = {
@@ -196,7 +196,7 @@ function ResolveDialog({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               maxLength={REVIEW_LIMITS.noteMax}
-              placeholder="Ví dụ: đã hoàn 90.000 ₫ qua cổng VNPay, mã GD 16440030, đã gọi khách lúc 10:15"
+              placeholder="Ví dụ: đã chuyển khoản hoàn 90.000 ₫, mã GD 16440030, đã gọi khách lúc 10:15"
               autoFocus
             />
           </FormField>
@@ -235,7 +235,7 @@ export function AdminReviewPage() {
   return (
     <AdminShell
       title="Đơn cần xử lý"
-      description="Đơn đã thu tiền nhưng không giữ được ghế. Hệ thống không hoàn tiền tự động: hoàn tiền trên cổng merchant VNPay hoặc liên hệ khách, rồi bấm “Đã xử lý” kèm ghi chú."
+      description="Đơn đã thu tiền nhưng không giữ được ghế. Hệ thống không hoàn tiền tự động: chuyển khoản hoàn cho khách hoặc liên hệ khách, rồi bấm “Đã xử lý” kèm ghi chú."
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {FILTERS.map((item) => (

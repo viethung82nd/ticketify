@@ -5,7 +5,6 @@ import {
   type AdminRoom,
   type Booking,
   type CreatedShowtime,
-  type CreatedVnpayPayment,
   DayType,
   type EmailOtpSent,
   type PointsSummary,
@@ -22,23 +21,22 @@ import { FakeMailer } from '../../../src/infra/mailer/testing/fake-mailer';
 import { PasswordHasher } from '../../../src/modules/auth/password/password-hasher';
 import { AccessTokenIssuer } from '../../../src/modules/auth/tokens/access-token.issuer';
 import { RefreshTokenService } from '../../../src/modules/auth/tokens/refresh-token.service';
-import { VnpayService } from '../../../src/modules/payment/vnpay/vnpay.service';
 import { awardPoints } from '../../../src/modules/users/loyalty';
 import { appTestEnv } from '../../support/app-env';
 import { createTestDatabase, type TestDatabase } from '../../support/database';
 import { bodyOf, errorOf } from '../../support/http';
 import { NO_PAYMENT_VIOLATIONS, paymentViolations } from '../../support/payment-invariants';
 import { createTestRedis, type TestRedis } from '../../support/redis';
+import {
+  deliverSepayWebhook,
+  SEPAY_TEST_ENV,
+  sepayTransfer,
+  startSepayPayment,
+} from '../../support/sepay';
 
 const NOW = '2026-11-01T10:00:00.000Z';
 const SEAT_PRICE = 90_000;
 const PASSWORD = 'mat-khau-cu-123';
-const VNPAY_ENV = {
-  VNPAY_TMN_CODE: 'TKFTEST1',
-  VNPAY_HASH_SECRET: 'integration-test-vnpay-hash-secret',
-  VNPAY_PAYMENT_URL: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
-  VNPAY_RETURN_URL: 'http://localhost:5173/payment/result',
-} as const;
 const vn = (date: string, time: string): string => `${date}T${time}:00+07:00`;
 
 /**
@@ -54,7 +52,6 @@ describe('Profile, password, email OTP and loyalty points (real Postgres + Redis
   let passwordHash: string;
   const clock = new FakeClock(NOW);
   const mailer = new FakeMailer();
-  const vnpay = new VnpayService();
 
   beforeAll(async () => {
     [db, redis] = await Promise.all([createTestDatabase(), createTestRedis()]);
@@ -62,7 +59,7 @@ describe('Profile, password, email OTP and loyalty points (real Postgres + Redis
       process.env,
       appTestEnv(
         { databaseUrl: db.url, redisUrl: redis.url },
-        { BOOKING_RATE_LIMIT_MAX: '1000', PAYMENT_RATE_LIMIT_MAX: '100', ...VNPAY_ENV },
+        { BOOKING_RATE_LIMIT_MAX: '1000', PAYMENT_RATE_LIMIT_MAX: '100', ...SEPAY_TEST_ENV },
       ),
     );
     const { AppModule } = await import('../../../src/app.module.js');
@@ -72,7 +69,7 @@ describe('Profile, password, email OTP and loyalty points (real Postgres + Redis
       .overrideProvider(Mailer)
       .useValue(mailer)
       .compile();
-    app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
+    app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false, rawBody: true });
     await app.init();
     passwordHash = await new PasswordHasher().hash(PASSWORD);
     adminId = (
@@ -142,7 +139,7 @@ describe('Profile, password, email OTP and loyalty points (real Postgres + Redis
   }
 
   let counter = 0;
-  /** A CONFIRMED booking of `seats` seats (90 000 ₫ each) for `userId`, paid through the IPN. */
+  /** A CONFIRMED booking of `seats` seats (90 000 ₫ each) for `userId`, paid by a SePay transfer. */
   async function paidBooking(userId: string, seats = 2) {
     counter += 1;
     const admin = (path: string, body: object) =>
@@ -167,34 +164,10 @@ describe('Profile, password, email OTP and loyalty points (real Postgres + Redis
       .send({ showtimeId: showtime.id, seatIds: room.seats.slice(0, seats).map((s) => s.id) });
     expect(held.status).toBe(201);
     const booking = bodyOf<Booking>(held);
-    const created = await http()
-      .post('/payments/vnpay')
-      .set('Authorization', `Bearer ${tokenOf(userId)}`)
-      .send({ bookingId: booking.id });
-    const payment = bodyOf<CreatedVnpayPayment>(created);
-    const ipn = () =>
-      http()
-        .get('/payments/vnpay/ipn')
-        .query(
-          Object.fromEntries(
-            new URLSearchParams(
-              vnpay.buildSignedQuery(
-                {
-                  vnp_Amount: String(booking.total * 100),
-                  vnp_BankCode: 'NCB',
-                  vnp_OrderInfo: `Thanh toan ve ${booking.code}`,
-                  vnp_PayDate: '20261101170500',
-                  vnp_ResponseCode: '00',
-                  vnp_TmnCode: VNPAY_ENV.VNPAY_TMN_CODE,
-                  vnp_TransactionNo: String(40_000_000 + counter),
-                  vnp_TransactionStatus: '00',
-                  vnp_TxnRef: payment.txnRef,
-                },
-                VNPAY_ENV.VNPAY_HASH_SECRET,
-              ),
-            ),
-          ),
-        );
+    const payment = await startSepayPayment(app.getHttpServer(), tokenOf(userId), booking.id);
+    // One bank transaction: delivering it again is SePay's retry of the same webhook.
+    const transfer = sepayTransfer(payment);
+    const ipn = () => deliverSepayWebhook(app.getHttpServer(), transfer, clock.now());
     expect((await ipn()).status).toBe(200);
     return { booking, ipn };
   }
@@ -375,7 +348,7 @@ describe('Profile, password, email OTP and loyalty points (real Postgres + Redis
   // ─── Points ───
 
   describe('points and tiers', () => {
-    it('a confirmed booking earns ⌊total / 1 000⌋ points once, even when the IPN comes twice', async () => {
+    it('a confirmed booking earns ⌊total / 1 000⌋ points once, even when the webhook comes twice', async () => {
       const user = await newUser();
       const { booking, ipn } = await paidBooking(user.id, 2);
       expect(booking.total).toBe(180_000);

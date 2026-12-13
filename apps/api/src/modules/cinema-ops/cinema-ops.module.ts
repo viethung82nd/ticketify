@@ -28,7 +28,7 @@ import { RoomOpsController } from './room-ops.controller';
 import { RoomOpsService } from './room-ops.service';
 
 /**
- * Cinema operations of UC-M01–M12 (docs/implementation/multi-cinema-architecture.md). Every manager
+ * Cinema operations of UC-M01–M12 (docs/archive/implementation/multi-cinema-architecture.md). Every manager
  * route here sits under `/manager/cinemas/:cinemaId` behind `CinemaAccessGuard`.
  */
 @Module({

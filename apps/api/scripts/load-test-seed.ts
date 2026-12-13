@@ -348,12 +348,12 @@ async function main(): Promise<void> {
     await step(
       db,
       'payments',
-      `INSERT INTO payments (id, booking_id, provider, txn_ref, amount, status, vnp_transaction_no,
-                             provider_transaction_id, bank_code, response_code, processed_at,
+      `INSERT INTO payments (id, booking_id, provider, txn_ref, amount, status,
+                             provider_transaction_id, bank_code, processed_at,
                              created_at, updated_at)
-       SELECT pg_temp.uuid7(p.created_at + interval '1 minute'), p.booking_id, 'VNPAY',
+       SELECT pg_temp.uuid7(p.created_at + interval '1 minute'), p.booking_id, 'SEPAY',
               'LOAD' || lpad(p.n::text, 12, '0'), p.total, 'SUCCESS',
-              lpad(p.n::text, 12, '0'), lpad(p.n::text, 12, '0'), 'NCB', '00',
+              lpad(p.n::text, 12, '0'), 'MBBank',
               p.created_at + interval '3 minutes', p.created_at + interval '1 minute',
               p.created_at + interval '3 minutes'
        FROM seed_pairs p`,

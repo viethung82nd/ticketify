@@ -28,7 +28,7 @@ type BatchRow = Prisma.ReconciliationBatchGetPayload<{ include: typeof BATCH_INC
 
 /**
  * Same file, same hash: the BOM and line endings do not count, nor do trailing blank lines. The
- * provider is part of it, so one CSV imported as MoMo and as VNPay is two reconciliations.
+ * provider is part of it, so one CSV imported under two providers is two reconciliations.
  */
 export function statementHash(provider: PaymentProvider, csv: string): string {
   const normalized = csv
