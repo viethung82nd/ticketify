@@ -1,7 +1,7 @@
 # Load test (k6)
 
 Kịch bản k6 cho ROADMAP 6.1–6.2 (PLAN mục 10, "Load test"). Số liệu đo thật và cách đọc nằm ở
-[docs/LOAD_TEST.md](../docs/LOAD_TEST.md) (6.6); thư mục này là công cụ để đo.
+[docs/operations/load-test.md](../docs/operations/load-test.md) (6.6); thư mục này là công cụ để đo.
 
 | File                            | Nội dung                                                                                                                                |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |

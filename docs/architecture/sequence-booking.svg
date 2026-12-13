@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="2006" viewBox="0 0 1320 2006" font-family="Arial" font-size="13">
+<defs>
+<marker id="fill" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11 Z" fill="black"/></marker>
+<marker id="open" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="black" stroke-width="1.2"/></marker>
+<style>.l{font-size:12.5px;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}</style>
+</defs>
+<rect width="1320" height="2006" fill="white"/>
+<rect x="24" y="20" width="132" height="44" fill="white" stroke="black" stroke-width="1.2"/><text x="90" y="38" text-anchor="middle" font-weight="bold">Customer</text><text x="90" y="55" text-anchor="middle" font-size="12">(React SPA)</text><line x1="90" y1="64" x2="90" y2="1946" stroke="#777" stroke-dasharray="4,4"/>
+<rect x="214" y="20" width="132" height="44" fill="white" stroke="black" stroke-width="1.2"/><text x="280" y="46" text-anchor="middle" font-weight="bold">NestJS API</text><line x1="280" y1="64" x2="280" y2="1946" stroke="#777" stroke-dasharray="4,4"/>
+<rect x="404" y="20" width="132" height="44" fill="#fbe3b0" stroke="black" stroke-width="2.6"/><text x="470" y="38" text-anchor="middle" font-weight="bold">PostgreSQL 16</text><text x="470" y="55" text-anchor="middle" font-size="12">source of truth</text><line x1="470" y1="64" x2="470" y2="1946" stroke="#777" stroke-dasharray="4,4"/>
+<rect x="574" y="20" width="132" height="44" fill="white" stroke="black" stroke-width="1.2"/><text x="640" y="38" text-anchor="middle" font-weight="bold">Redis 7</text><text x="640" y="55" text-anchor="middle" font-size="12">BullMQ · pub/sub</text><line x1="640" y1="64" x2="640" y2="1946" stroke="#777" stroke-dasharray="4,4"/>
+<rect x="734" y="20" width="132" height="44" fill="white" stroke="black" stroke-width="1.2"/><text x="800" y="46" text-anchor="middle" font-weight="bold">Worker</text><line x1="800" y1="64" x2="800" y2="1946" stroke="#777" stroke-dasharray="4,4"/>
+<rect x="879" y="20" width="132" height="44" fill="white" stroke="black" stroke-width="1.2"/><text x="945" y="46" text-anchor="middle" font-weight="bold">RustFS (S3)</text><line x1="945" y1="64" x2="945" y2="1946" stroke="#777" stroke-dasharray="4,4"/>
+<rect x="1024" y="20" width="132" height="44" fill="white" stroke="black" stroke-width="1.2"/><text x="1090" y="38" text-anchor="middle" font-weight="bold">SMTP</text><text x="1090" y="55" text-anchor="middle" font-size="12">«external»</text><line x1="1090" y1="64" x2="1090" y2="1946" stroke="#777" stroke-dasharray="4,4"/>
+<rect x="1169" y="20" width="132" height="44" fill="white" stroke="black" stroke-width="1.2"/><text x="1235" y="38" text-anchor="middle" font-weight="bold">Bank / SePay</text><text x="1235" y="55" text-anchor="middle" font-size="12">«external» · test mode</text><line x1="1235" y1="64" x2="1235" y2="1946" stroke="#777" stroke-dasharray="4,4"/>
+<rect x="20" y="100" width="1280" height="24" fill="#eef4fb" stroke="black"/>
+<text x="30" y="116" font-weight="bold">1 · Hold seats — POST /bookings</text>
+<line x1="90" y1="166" x2="279" y2="166" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="100" y="146" class="l">1. POST /bookings</text>
+<text x="100" y="160" class="l">Idempotency-Key · showtimeId · seatIds</text>
+<line x1="280" y1="194" x2="639" y2="194" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="290" y="188" class="l">2. rate limit per user (429 when over)</text>
+<line x1="280" y1="236" x2="469" y2="236" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="290" y="216" class="l">3. BEGIN · advisory lock (user, showtime)</text>
+<text x="290" y="230" class="l">seats FOR UPDATE NOWAIT ORDER BY seat_id</text>
+<path d="M484,246 h320 l10,10 v28 h-330 z" fill="#fffbe6" stroke="black"/>
+<text x="492" y="263" font-size="12">Seat already locked by another request:</text>
+<text x="492" y="277" font-size="12">409 SEAT_LOCKED at once, no waiting, no deadlock</text>
+<line x1="280" y1="312" x2="469" y2="312" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="290" y="306" class="l">4. INSERT booking PENDING · seats HELD until holdUntil · COMMIT</text>
+<path d="M484,322 h410 l10,10 v28 h-420 z" fill="#fffbe6" stroke="black"/>
+<text x="492" y="339" font-size="12">expiresAt = now + 10 min: payment deadline shown to the customer</text>
+<text x="492" y="353" font-size="12">holdUntil = expiresAt + 5 min grace: seats kept for a late webhook</text>
+<line x1="280" y1="388" x2="639" y2="388" stroke="black" stroke-width="1.1" marker-end="url(#open)"/>
+<text x="290" y="382" class="l">5. add delayed job expire-booking (runs at holdUntil)</text>
+<line x1="280" y1="430" x2="91" y2="430" stroke="black" stroke-width="1.1" marker-end="url(#open)"/>
+<text x="100" y="410" class="l">6. seat:held to everyone viewing the showtime</text>
+<text x="100" y="424" class="l">(Socket.IO room, fanned out by the Redis adapter)</text>
+<line x1="280" y1="458" x2="91" y2="458" stroke="black" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#open)"/>
+<text x="100" y="452" class="l">7. 201 booking PENDING · expiresAt · holdUntil</text>
+<rect x="20" y="474" width="1280" height="24" fill="#fdf7ea" stroke="black"/>
+<text x="30" y="490" font-weight="bold">2 · VietQR payment — POST /payments/sepay</text>
+<line x1="90" y1="526" x2="279" y2="526" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="100" y="520" class="l">8. POST /payments/sepay { bookingId }</text>
+<line x1="280" y1="568" x2="469" y2="568" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="290" y="548" class="l">9. booking FOR KEY SHARE (422 after expiresAt)</text>
+<text x="290" y="562" class="l">INSERT payment PENDING (or reuse the open one)</text>
+<line x1="280" y1="596" x2="91" y2="596" stroke="black" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#open)"/>
+<text x="100" y="590" class="l">10. 201 VietQR URL · amount · transfer content</text>
+<line x1="90" y1="624" x2="1234" y2="624" stroke="black" stroke-width="1.1" marker-end="url(#open)"/>
+<text x="100" y="618" class="l">11. the customer pays from a banking app (not from the SPA); SePay sees the incoming transfer</text>
+<rect x="40" y="636" width="440" height="54" fill="none" stroke="black"/><path d="M40,636 h46 v14 l-6,8 h-40 z" fill="white" stroke="black"/><text x="46" y="651" font-size="12" font-weight="bold">loop</text>
+<text x="100" y="652" font-size="12" font-style="italic">[every 3 s until CONFIRMED, NEEDS_REVIEW or expired]</text>
+<line x1="90" y1="678" x2="279" y2="678" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="100" y="672" class="l">12. GET /bookings/:id</text>
+<rect x="40" y="702" width="860" height="110" fill="none" stroke="black"/><path d="M40,702 h46 v14 l-6,8 h-40 z" fill="white" stroke="black"/><text x="46" y="717" font-size="12" font-weight="bold">opt</text>
+<text x="100" y="718" font-size="12" font-style="italic">[no SUCCESS payment by holdUntil]</text>
+<line x1="640" y1="744" x2="799" y2="744" stroke="black" stroke-width="1.1" marker-end="url(#open)"/>
+<text x="650" y="738" class="l">13. expire-booking</text>
+<line x1="800" y1="800" x2="471" y2="800" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="480" y="766" class="l">14. booking FOR UPDATE SKIP LOCKED → EXPIRED</text>
+<text x="480" y="780" class="l">seats AVAILABLE · outbox seats.released · COMMIT</text>
+<text x="480" y="794" class="l">(seat:released reaches viewers via the relay, phase 4)</text>
+<rect x="20" y="828" width="1280" height="24" fill="#eef7f1" stroke="black"/>
+<text x="30" y="844" font-weight="bold">3 · SePay webhook — POST /payments/sepay/webhook</text>
+<line x1="1235" y1="894" x2="281" y2="894" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="290" y="874" class="l">15. POST /payments/sepay/webhook</text>
+<text x="290" y="888" class="l">X-SePay-Signature (HMAC-SHA256) · X-SePay-Timestamp</text>
+<path d="M280,924 h34 v18 h-34" fill="none" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="322" y="922" class="l">16. verify HMAC on the raw body, timestamp ±300 s</text>
+<text x="322" y="936" class="l">else 401, nothing written</text>
+<line x1="280" y1="986" x2="469" y2="986" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="290" y="966" class="l">17. BEGIN · INSERT sepay_transactions</text>
+<text x="290" y="980" class="l">ON CONFLICT (sepay_id) DO NOTHING</text>
+<rect x="30" y="998" width="1266" height="478" fill="none" stroke="black"/><path d="M30,998 h46 v14 l-6,8 h-40 z" fill="white" stroke="black"/><text x="36" y="1013" font-size="12" font-weight="bold">alt</text>
+<text x="90" y="1014" font-size="12" font-style="italic">[sepay_id already recorded: a repeated webhook]</text>
+<line x1="280" y1="1040" x2="1234" y2="1040" stroke="black" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#open)"/>
+<text x="290" y="1034" class="l">18. 200 {&quot;success&quot;: true} · nothing changed · stop</text>
+<line x1="30" y1="1054" x2="1296" y2="1054" stroke="black" stroke-dasharray="6,4"/>
+<text x="38" y="1070" font-size="12" font-style="italic">[money out, another account, no or unknown payment code, wrong amount, booking already paid]</text>
+<line x1="280" y1="1108" x2="469" y2="1108" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="290" y="1088" class="l">19. record the outcome for reconciliation</text>
+<text x="290" y="1102" class="l">(a second transfer → payment REFUND_REQUIRED) · COMMIT</text>
+<line x1="280" y1="1136" x2="1234" y2="1136" stroke="black" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#open)"/>
+<text x="290" y="1130" class="l">20. 200 {&quot;success&quot;: true} · nothing settled · stop</text>
+<line x1="30" y1="1150" x2="1296" y2="1150" stroke="black" stroke-dasharray="6,4"/>
+<text x="38" y="1166" font-size="12" font-style="italic">[payment found, exact amount]</text>
+<line x1="280" y1="1204" x2="469" y2="1204" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="290" y="1184" class="l">21. lock payment → booking → seats</text>
+<text x="290" y="1198" class="l">FOR UPDATE (one global lock order)</text>
+<rect x="40" y="1216" width="760" height="220" fill="none" stroke="black"/><path d="M40,1216 h46 v14 l-6,8 h-40 z" fill="white" stroke="black"/><text x="46" y="1231" font-size="12" font-weight="bold">alt</text>
+<text x="100" y="1232" font-size="12" font-style="italic">[booking PENDING, or EXPIRED but every seat still free]</text>
+<line x1="280" y1="1286" x2="469" y2="1286" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="290" y="1252" class="l">22. payment SUCCESS · seats SOLD · booking CONFIRMED</text>
+<text x="290" y="1266" class="l">INSERT tickets ISSUED (one per seat)</text>
+<text x="290" y="1280" class="l">INSERT outbox booking.confirmed · COMMIT</text>
+<line x1="280" y1="1314" x2="91" y2="1314" stroke="black" stroke-width="1.1" marker-end="url(#open)"/>
+<text x="100" y="1308" class="l">23. seat:sold to the showtime room</text>
+<line x1="40" y1="1328" x2="800" y2="1328" stroke="black" stroke-dasharray="6,4"/>
+<text x="48" y="1344" font-size="12" font-style="italic">[booking EXPIRED and a seat already sold to another booking]</text>
+<line x1="280" y1="1396" x2="469" y2="1396" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="290" y="1362" class="l">24. payment SUCCESS · booking NEEDS_REVIEW (admin refunds)</text>
+<text x="290" y="1376" class="l">release its own HELD seats</text>
+<text x="290" y="1390" class="l">INSERT outbox booking.needs_review, seats.released · COMMIT</text>
+<line x1="280" y1="1424" x2="91" y2="1424" stroke="black" stroke-width="1.1" marker-end="url(#open)"/>
+<text x="100" y="1418" class="l">25. seat:released to the showtime room</text>
+<line x1="280" y1="1464" x2="1234" y2="1464" stroke="black" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#open)"/>
+<text x="290" y="1458" class="l">26. 200 {&quot;success&quot;: true}</text>
+<line x1="90" y1="1504" x2="279" y2="1504" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="100" y="1498" class="l">27. GET /bookings/:id (poll) → CONFIRMED with tickets, or NEEDS_REVIEW</text>
+<rect x="20" y="1520" width="1280" height="24" fill="#f3f3f3" stroke="black"/>
+<text x="30" y="1536" font-weight="bold">4 · Ticket delivery — worker, after the commit</text>
+<line x1="800" y1="1572" x2="471" y2="1572" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="480" y="1566" class="l">28. claim outbox events FOR UPDATE SKIP LOCKED</text>
+<line x1="800" y1="1614" x2="641" y2="1614" stroke="black" stroke-width="1.1" marker-end="url(#open)"/>
+<text x="650" y="1594" class="l">29. add jobs notify, generate-pdf</text>
+<text x="650" y="1608" class="l">(job id = event + step: never twice)</text>
+<line x1="640" y1="1642" x2="799" y2="1642" stroke="black" stroke-width="1.1" marker-end="url(#open)"/>
+<text x="650" y="1636" class="l">30. generate-pdf</text>
+<line x1="800" y1="1670" x2="944" y2="1670" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="810" y="1664" class="l">31. PUT tickets.pdf</text>
+<line x1="800" y1="1698" x2="641" y2="1698" stroke="black" stroke-width="1.1" marker-end="url(#open)"/>
+<text x="650" y="1692" class="l">32. add job send-email</text>
+<line x1="640" y1="1726" x2="799" y2="1726" stroke="black" stroke-width="1.1" marker-end="url(#open)"/>
+<text x="650" y="1720" class="l">33. send-email</text>
+<line x1="800" y1="1754" x2="944" y2="1754" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="810" y="1748" class="l">34. GET tickets.pdf</text>
+<line x1="800" y1="1782" x2="1089" y2="1782" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="810" y="1776" class="l">35. email with the PDF attached</text>
+<line x1="640" y1="1810" x2="799" y2="1810" stroke="black" stroke-width="1.1" marker-end="url(#open)"/>
+<text x="650" y="1804" class="l">36. notify</text>
+<line x1="800" y1="1838" x2="471" y2="1838" stroke="black" stroke-width="1.1" marker-end="url(#fill)"/>
+<text x="480" y="1832" class="l">37. INSERT notification</text>
+<line x1="800" y1="1866" x2="641" y2="1866" stroke="black" stroke-width="1.1" marker-end="url(#open)"/>
+<text x="650" y="1860" class="l">38. emit notification:new (Socket.IO Redis emitter)</text>
+<line x1="640" y1="1894" x2="281" y2="1894" stroke="black" stroke-width="1.1" marker-end="url(#open)"/>
+<text x="290" y="1888" class="l">39. adapter delivers it to every API instance</text>
+<line x1="280" y1="1922" x2="91" y2="1922" stroke="black" stroke-width="1.1" marker-end="url(#open)"/>
+<text x="100" y="1916" class="l">40. notification:new on the customer’s socket</text>
+<g font-size="12.5" fill="#333">
+<text x="20" y="1974">Solid arrow with filled head: call that waits for an answer · open head: asynchronous message · dashed: reply.</text>
+<text x="20" y="1992">booking.needs_review takes the same delivery path (notify + apology email); seats.released becomes broadcast-seats → seat:released. Defaults: HOLD_TTL_SECONDS = 600, PAYMENT_GRACE_SECONDS = 300.</text>
+</g>
+</svg>

@@ -6,7 +6,7 @@ import { bookingSchema } from './booking.js';
 import { adminShowtimeSchema } from './showtime.js';
 import { myTicketSchema } from './ticket.js';
 
-/** Counter staff area (`/staff/*`, UC-S01–S06, docs/STAFF_PLAN.md). */
+/** Counter staff area (`/staff/*`, UC-S01–S06, docs/product/staff.md). */
 
 /** Every role that has a screen in the staff area: it sells, checks tickets or reports seats. */
 export const STAFF_AREA_ROLES: readonly Role[] = [

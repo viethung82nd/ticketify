@@ -14,7 +14,7 @@ Dự án cá nhân full-stack (NestJS + React + PostgreSQL), làm từ đầu đ
 |---|---|
 | **Bài toán khó nhất** | Không bán trùng ghế khi hàng trăm người cùng bấm vào một ghế, kể cả khi thanh toán về trễ hoặc về hai lần |
 | **Kết quả đo được** | 500 request đồng thời giữ **một** ghế: đúng 1 thành công, 499 bị từ chối gọn, 0 lỗi 5xx, 10/10 lần chạy trên CI |
-| **Chịu tải** | 150 lượt/giây (~243 req/s) traffic hỗn hợp, 0 % lỗi, trên một laptop 4 lõi; 40 lần chạy tải, 0 ghế bán trùng ([báo cáo](docs/LOAD_TEST.md)) |
+| **Chịu tải** | 150 lượt/giây (~243 req/s) traffic hỗn hợp, 0 % lỗi, trên một laptop 4 lõi; 40 lần chạy tải, 0 ghế bán trùng ([báo cáo](docs/operations/load-test.md)) |
 | **Thanh toán thật (Test mode)** | Chuyển khoản VietQR qua SePay, webhook có xác thực chữ ký HMAC, xử lý báo trùng, về trễ, sai số tiền |
 | **Chất lượng** | Unit + integration test với Postgres/Redis thật (Testcontainers), E2E Playwright, CI chặn merge nếu coverage dưới 80 % (module lõi dưới 90 %) |
 | **Quy mô** | 20 module backend, 4 khu giao diện theo vai trò, 600+ commit, 100+ pull request |
@@ -26,7 +26,7 @@ Dự án cá nhân full-stack (NestJS + React + PostgreSQL), làm từ đầu đ
 - **Realtime & hệ phân tán**: Socket.IO với Redis adapter (chạy nhiều instance API), outbox pattern, chỉ phát sự kiện sau khi transaction commit.
 - **Frontend**: React 19, TypeScript, TanStack Query, Tailwind, shadcn/ui; sơ đồ ghế dùng được bằng bàn phím và trình đọc màn hình, đồng hồ đếm ngược theo giờ máy chủ.
 - **Kiểm thử & vận hành**: Jest, Testcontainers, Playwright, k6; GitHub Actions; kịch bản sự cố (kill worker giữa chừng, SMTP lỗi, storage chết) đều có test tự động.
-- **Bảo mật**: refresh token xoay vòng, chống IDOR (trả 404 thay vì 403), rate limit, helmet, `pnpm audit` sạch mức high/critical ([rà soát](docs/SECURITY_REVIEW.md)).
+- **Bảo mật**: refresh token xoay vòng, chống IDOR (trả 404 thay vì 403), rate limit, helmet, `pnpm audit` sạch mức high/critical ([rà soát](docs/operations/security-review.md)).
 - **Cách làm việc**: lập kế hoạch và lộ trình theo tuần ([PLAN](PLAN.md), [ROADMAP](ROADMAP.md)), conventional commits, mỗi tính năng một PR có review, ghi lại quyết định kỹ thuật và giới hạn đã biết.
 
 ## Tính năng theo vai trò
@@ -65,10 +65,10 @@ flowchart LR
   Pay[SePay] -- webhook --> API
 ```
 
-- **Giữ ghế**: một transaction khóa các ghế theo thứ tự cố định (không deadlock), ghế giữ có hạn; worker nhả ghế khi hết hạn. Sơ đồ chi tiết: [sequence-hold.md](docs/sequence-hold.md).
+- **Giữ ghế**: một transaction khóa các ghế theo thứ tự cố định (không deadlock), ghế giữ có hạn; worker nhả ghế khi hết hạn. Sơ đồ chi tiết: [sequence-hold.md](docs/architecture/sequence-hold.md).
 - **Thanh toán**: có thời gian ân hạn cho tiền về trễ; ca không tự xử lý được (ví dụ khách trả tiền khi ghế đã bán cho người khác) vào hàng đợi `NEEDS_REVIEW` cho admin.
 - **Gửi vé**: outbox trong DB, worker tạo PDF và gửi email; sống sót qua worker bị kill, SMTP lỗi, storage tạm chết.
-- Sơ đồ CSDL: [erd.md](docs/erd.md).
+- Sơ đồ CSDL: [erd.md](docs/architecture/erd.md).
 
 ## Công nghệ
 
@@ -103,7 +103,7 @@ pnpm db:deploy && pnpm db:seed
 pnpm dev                   # web: http://localhost:5173 · API docs: http://localhost:3000/docs
 ```
 
-Tài khoản mẫu và đầy đủ các bước (worker, SePay Test mode, test): **[Hướng dẫn kỹ thuật](docs/DEVELOPER_GUIDE.md)**.
+Tài khoản mẫu và đầy đủ các bước (worker, SePay Test mode, test): **[Hướng dẫn kỹ thuật](docs/development/developer-guide.md)**.
 
 ## Giới hạn đã biết
 
@@ -117,9 +117,9 @@ Ghi rõ để người đọc đánh giá đúng:
 
 ## Tài liệu
 
-- [Hướng dẫn kỹ thuật](docs/DEVELOPER_GUIDE.md): cài đặt, lệnh, đặc tả API
+- [Hướng dẫn kỹ thuật](docs/development/developer-guide.md): cài đặt, lệnh, đặc tả API
 - [Kế hoạch & thiết kế](PLAN.md) · [Lộ trình](ROADMAP.md) · [Quy ước đóng góp](CONTRIBUTING.md)
-- [Kết quả load test](docs/LOAD_TEST.md) · [Rà soát bảo mật](docs/SECURITY_REVIEW.md) · [Nhiều rạp](docs/MULTI_CINEMA.md)
+- [Kết quả load test](docs/operations/load-test.md) · [Rà soát bảo mật](docs/operations/security-review.md) · [Nhiều rạp](docs/product/multi-cinema.md)
 
 ---
 

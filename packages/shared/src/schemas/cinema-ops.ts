@@ -22,7 +22,7 @@ import { salesReportSchema } from './sales-report.js';
 
 /**
  * Cinema operations run by a cinema manager (UC-M01–M12,
- * docs/implementation/multi-cinema-architecture.md). Shared building blocks first; each use case
+ * docs/archive/implementation/multi-cinema-architecture.md). Shared building blocks first; each use case
  * adds its own section below.
  */
 

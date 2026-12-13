@@ -333,7 +333,7 @@ export class SepayPaymentService {
   /**
    * One line per recorded transaction. Money that came in but was not applied to a booking is an
    * error with a fixed `event` name, so it can be found and counted: a person must reconcile it
-   * (docs/SEPAY_SETUP.md "Đối soát"). Never the signature, a header or the whole payload.
+   * (docs/operations/sepay-setup.md "Đối soát"). Never the signature, a header or the whole payload.
    */
   private logRecorded(
     webhook: SepayWebhook,

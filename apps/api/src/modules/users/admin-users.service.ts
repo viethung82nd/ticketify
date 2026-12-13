@@ -176,7 +176,7 @@ export class AdminUsersService {
       }
       if (user.role === role) return this.view(tx, id);
       if (user.role === Role.ADMIN) await this.assertOtherAdmin(tx, id);
-      // Only a CINEMA_MANAGER may manage a cinema: unassign them first (docs/MULTI_CINEMA.md).
+      // Only a CINEMA_MANAGER may manage a cinema: unassign them first (docs/product/multi-cinema.md).
       // The assignment side locks this user row too (CinemasService.assignManager).
       const managed = await tx.cinemaManager.count({ where: { userId: id, unassignedAt: null } });
       if (managed > 0) {

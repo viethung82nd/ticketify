@@ -36,7 +36,7 @@ import {
 /**
  * The admin queue of NEEDS_REVIEW bookings (ROADMAP 3.8, PLAN §5 "Xử lý NEEDS_REVIEW"): listing
  * them, marking one handled with a required note, and the audit entry that records it. Also runs
- * the three checking queries of `docs/needs-review-queries.sql` verbatim against real data, so the
+ * the three checking queries of `docs/operations/needs-review-queries.sql` verbatim against real data, so the
  * documented SQL cannot drift from what works.
  *
  * Marking a booking handled refunds nothing and does not change its status; both are asserted.
@@ -50,7 +50,7 @@ const HOLD_MINUTES = (HOLD_TTL_SECONDS + PAYMENT_GRACE_SECONDS) / 60;
 const SEAT_PRICE = 90_000;
 /** Test-only merchant settings; never real secrets. */
 
-const QUERIES_FILE = join(__dirname, '../../../../../docs/needs-review-queries.sql');
+const QUERIES_FILE = join(__dirname, '../../../../../docs/operations/needs-review-queries.sql');
 
 /** The `-- name: x` blocks of the checking-queries file, as runnable SQL. */
 function documentedQueries(): Map<string, string> {
@@ -564,7 +564,7 @@ describe('Admin review queue — /admin/bookings (real Postgres + Redis)', () =>
 
   // ─── The documented checking queries ───
 
-  describe('docs/needs-review-queries.sql', () => {
+  describe('docs/operations/needs-review-queries.sql', () => {
     it('contains the three named queries', () => {
       expect([...queries.keys()]).toEqual(['refund-queue', 'double-success', 'refund-required']);
     });

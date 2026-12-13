@@ -339,7 +339,7 @@ export const reassignShowtimeResultSchema = z.object({
 });
 export type ReassignShowtimeResult = z.infer<typeof reassignShowtimeResultSchema>;
 
-// ─── Simple scheduling: ads before the film, bulk creation (docs/implementation/simple-scheduling.md) ───
+// ─── Simple scheduling: ads before the film, bulk creation (docs/product/scheduling.md) ───
 
 /** Ads/trailers before the film, in minutes, when nothing else is given (and for old showtimes). */
 export const DEFAULT_ADS_MINUTES = 15;

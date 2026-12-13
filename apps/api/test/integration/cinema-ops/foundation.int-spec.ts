@@ -4,8 +4,8 @@ import { bodyOf, errorOf } from '../../support/http';
 import { cinemaOpsHarness, NOW, PIN } from './harness';
 
 /**
- * Phase A (multi-cinema-architecture.md MC-3, MC-4, MC-5): staff tied to one cinema, suspension
- * and role changes effective at once, the manager PIN.
+ * Phase A (docs/archive/implementation/multi-cinema-architecture.md MC-3, MC-4, MC-5): staff
+ * tied to one cinema, suspension and role changes effective at once, the manager PIN.
  */
 describe('Cinema operations foundation (real Postgres + Redis)', () => {
   const h = cinemaOpsHarness();

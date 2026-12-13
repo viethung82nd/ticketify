@@ -92,7 +92,7 @@ enum SalesChannel {
   @@map("sales_channel")
 }
 
-/// Whether customers can book at a cinema (docs/MULTI_CINEMA.md).
+/// Whether customers can book at a cinema (docs/product/multi-cinema.md).
 enum CinemaStatus {
   ACTIVE
   INACTIVE
@@ -448,7 +448,7 @@ model MovieGenre {
   @@map("movie_genres")
 }
 
-/// A cinema location (docs/MULTI_CINEMA.md). Movies, prices, combos and vouchers are shared by
+/// A cinema location (docs/product/multi-cinema.md). Movies, prices, combos and vouchers are shared by
 /// every cinema; rooms (and through them showtimes and bookings) belong to exactly one.
 model Cinema {
   id             String       @id @default(uuid(7)) @db.Uuid
@@ -1143,7 +1143,7 @@ enum SepayTransactionOutcome {
   @@map("sepay_transaction_outcome")
 }
 
-/// Every bank transaction SePay's webhook reported, once (11/2026, docs/SEPAY_SETUP.md). The
+/// Every bank transaction SePay's webhook reported, once (11/2026, docs/operations/sepay-setup.md). The
 /// unique `sepay_id` is the webhook's own `id`, the same on every retry and replay, so a repeated
 /// delivery inserts nothing and settles nothing. Kept apart from `payments` because most rows here
 /// match no payment (another transfer to the account, a wrong amount, a second transfer) and are

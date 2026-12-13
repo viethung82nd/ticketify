@@ -2,7 +2,7 @@
 
 Ticketify quản lý nhiều rạp. Mỗi rạp có phòng, suất chiếu và đơn hàng riêng, và đúng một Quản lý rạp. Danh mục phim, bảng giá, combo và voucher vẫn dùng chung cho toàn hệ thống. Riêng tồn kho bắp nước tính theo từng rạp (bảng `product_stocks`, ROADMAP C.2): giữ ghế trừ kho của rạp có suất chiếu, bán tại quầy trừ kho của rạp nhân viên chọn.
 
-Thay cho D1 của `docs/USE_CASES_PLAN.md` ("một rạp, phạm vi nhân viên là danh sách phòng"). Các quyết định bên dưới do Claude tự quyết ngày 07/12/2026, **chờ duyệt** (xem "Đã chốt" trong `ROADMAP.md`).
+Thay cho D1 của `docs/product/use-cases.md` ("một rạp, phạm vi nhân viên là danh sách phòng"). Các quyết định bên dưới do Claude tự quyết ngày 07/12/2026, **chờ duyệt** (xem "Đã chốt" trong `ROADMAP.md`).
 
 ## Mô hình dữ liệu
 
@@ -44,7 +44,7 @@ Hoàn tác: các bước nằm ở đầu `migration.sql` (xóa trigger, ràng b
 | `ADMIN` | Mọi rạp: tạo, sửa, mở, tạm ngưng, giao, thay, gỡ quản lý; danh mục phim dùng chung; vào được trang quản lý của bất kỳ rạp nào |
 | `CINEMA_MANAGER` | Chỉ các rạp đang được giao: phòng và sơ đồ ghế, suất chiếu, đơn hàng, báo cáo. Không tạo rạp, không đổi trạng thái rạp, không giao quyền |
 | Khách (`USER`) | Xem rạp đang hoạt động, lọc lịch chiếu theo rạp, đặt vé, xem đơn của mình |
-| `POS_STAFF` | Từ 12/12/2026 (STAFF_PLAN S14): mọi phòng của rạp được giao (`cinema_staff`), không đọc `staff_room_scopes` |
+| `POS_STAFF` | Từ 12/12/2026 (docs/product/staff.md, S14): mọi phòng của rạp được giao (`cinema_staff`), không đọc `staff_room_scopes` |
 | `TICKET_CHECKER` | Phòng được chọn (`staff_room_scopes`), không chọn phòng nào = mọi phòng của rạp được giao |
 
 - Phạm vi nhân viên của `CINEMA_MANAGER` (quầy POS, soát vé, báo ghế hỏng) giờ là **mọi phòng của các rạp đang quản lý**, tính từ `cinema_managers` (`common/room-scope.ts`), không còn từ `staff_room_scopes`. Các dòng `staff_room_scopes` cũ của quản lý vẫn nằm trong DB nhưng không còn được đọc.
@@ -145,4 +145,4 @@ Báo cáo doanh thu toàn hệ thống (`/admin/reports`, 8.10) tính theo ngày
 - `test/integration/cinemas/multi-cinema.int-spec.ts`: tạo rạp, quy tắc một quản lý và audit; quản lý chỉ thấy rạp mình (id rạp khác, id phòng hoặc suất của rạp khác qua đường dẫn rạp mình, `cinemaId` trong body và query); mất quyền ngay khi bị thay; khách, `POS_STAFF`, `TICKET_CHECKER`, `STAFF` bị chặn ở route quản lý; khách duyệt và đặt vé theo rạp; rạp `INACTIVE` không nhận giữ ghế; số liệu báo cáo; trigger giữ rạp của phòng.
 - `test/integration/schema/db-constraints.int-spec.ts`: ba ràng buộc mới.
 - E2E (`apps/web/e2e`): luồng đặt vé và thanh toán chạy trên seed có hai rạp.
-- **Chưa đo lại** mục tiêu 1.000 người dùng đồng thời (`docs/LOAD_TEST.md`). Câu SQL giữ ghế có thêm một `JOIN rooms, cinemas` theo khóa chính; chưa có số đo.
+- **Chưa đo lại** mục tiêu 1.000 người dùng đồng thời (`docs/operations/load-test.md`). Câu SQL giữ ghế có thêm một `JOIN rooms, cinemas` theo khóa chính; chưa có số đo.

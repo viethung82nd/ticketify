@@ -74,7 +74,7 @@ const bookingNotFound = () =>
  *
  * **No refund happens here.** The money is returned by hand (bank transfer), or the customer
  * is called; this service only stores who did it, when, and what they wrote
- * (`audit_logs`). Automatic refunds are out of scope (docs/DEVELOPER_GUIDE.md).
+ * (`audit_logs`). Automatic refunds are out of scope (docs/development/developer-guide.md).
  */
 @Injectable()
 export class AdminReviewService {

@@ -28,7 +28,7 @@ Sau khi worker chạy (16:16:52 UTC): cả hai sự kiện `booking.confirmed` t
 ## Chưa kiểm
 
 - **Phát lại** (replay) từ lịch sử webhook của SePay: ngrok không ghi request nào sau 23:13:43, nên chưa thấy lần phát lại thật. Trường hợp giao lặp cùng `id` đã được kiểm trong `payment-sepay.int-spec.ts` (10 lần đồng thời + 1 lần gửi lại → 1 dòng sổ, 1 lần xác nhận).
-- Lịch gửi lại khi server lỗi, và giao dịch thật trên Live (chưa làm, xem `docs/SEPAY_SETUP.md` §11).
+- Lịch gửi lại khi server lỗi, và giao dịch thật trên Live (chưa làm, xem `docs/operations/sepay-setup.md` §11).
 
 Ghi chú: hai đơn và hai Payment SePay ở trên là dữ liệu test trong DB dev (Payment `SUCCESS`, vé `ISSUED`). Khi cần dọn, xóa theo mã đơn; `sepay_transactions` tham chiếu `payments` bằng FK `RESTRICT`, nên phải xóa các dòng sổ trước.
 

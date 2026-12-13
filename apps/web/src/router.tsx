@@ -89,7 +89,7 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    // Counter and door screens have their own frame (docs/STAFF_PLAN.md), like the admin area.
+    // Counter and door screens have their own frame (docs/product/staff.md), like the admin area.
     element: <RequireAuth roles={[...STAFF_AREA_ROLES]} />,
     children: [
       {
@@ -143,7 +143,7 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    // A cinema manager's area (docs/MULTI_CINEMA.md), in the admin frame. The room, showtime and
+    // A cinema manager's area (docs/product/multi-cinema.md), in the admin frame. The room, showtime and
     // booking screens are the admin's, sending requests to /manager/cinemas/:cinemaId instead
     // (features/cinemas/workspace.ts); the server checks the assignment on each request.
     element: <RequireAuth roles={[Role.CINEMA_MANAGER, Role.ADMIN]} />,

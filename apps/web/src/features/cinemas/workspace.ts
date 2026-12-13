@@ -1,7 +1,7 @@
 import { useParams } from 'react-router';
 
 /**
- * Where the room, showtime and booking screens send their requests and links (docs/MULTI_CINEMA.md).
+ * Where the room, showtime and booking screens send their requests and links (docs/product/multi-cinema.md).
  * Under `/manager/cinemas/:cinemaId/*` they run one cinema through the manager API, which the
  * server scopes to that cinema; anywhere else they are the platform admin's screens over `/admin`.
  */

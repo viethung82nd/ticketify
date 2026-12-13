@@ -46,7 +46,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
 
 /**
  * Roles that act only on the rooms of their scope (`staff_room_scopes`). A CINEMA_MANAGER is
- * scoped too, but by the cinemas they manage (`cinema_managers`, docs/MULTI_CINEMA.md).
+ * scoped too, but by the cinemas they manage (`cinema_managers`, docs/product/multi-cinema.md).
  */
 export const SCOPED_ROLES: readonly Role[] = [Role.POS_STAFF, Role.TICKET_CHECKER];
 

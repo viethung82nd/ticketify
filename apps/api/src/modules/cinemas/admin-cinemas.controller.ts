@@ -32,7 +32,7 @@ import {
 
 const uuid = new ParseUUIDPipe();
 
-/** Platform admin: every cinema, its status and its manager (docs/MULTI_CINEMA.md). */
+/** Platform admin: every cinema, its status and its manager (docs/product/multi-cinema.md). */
 @ApiTags('admin: cinemas')
 @ApiBearerAuth()
 @ApiForbiddenResponse({ description: 'FORBIDDEN: ADMIN only' })

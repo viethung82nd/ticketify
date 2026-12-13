@@ -2,10 +2,10 @@
 
 Web đặt vé xem phim **thời gian thực** cho một rạp: giữ ghế chống bán trùng bằng PostgreSQL, thanh toán chuyển khoản ngân hàng VietQR qua SePay (Test mode), vé PDF có QR, thông báo realtime.
 
-- Kế hoạch & thiết kế: [PLAN.md](../PLAN.md) · Lộ trình: [ROADMAP.md](../ROADMAP.md) · Quy ước: [CONTRIBUTING.md](../CONTRIBUTING.md)
-- Sơ đồ CSDL: [docs/erd.md](erd.md) · Ràng buộc SQL viết tay: [apps/api/prisma/README.md](../apps/api/prisma/README.md)
+- Kế hoạch & thiết kế: [PLAN.md](../../PLAN.md) · Lộ trình: [ROADMAP.md](../../ROADMAP.md) · Quy ước: [CONTRIBUTING.md](../../CONTRIBUTING.md)
+- Sơ đồ CSDL: [docs/architecture/erd.md](../architecture/erd.md) · Ràng buộc SQL viết tay: [apps/api/prisma/README.md](../../apps/api/prisma/README.md)
 
-> Tài liệu tham chiếu cho người phát triển: cài đặt, lệnh, đặc tả API và các quyết định kỹ thuật. Tổng quan dự án: [README](../README.md).
+> Tài liệu tham chiếu cho người phát triển: cài đặt, lệnh, đặc tả API và các quyết định kỹ thuật. Tổng quan dự án: [README](../../README.md).
 
 ## Công nghệ
 
@@ -44,7 +44,7 @@ pnpm --filter @ticketify/api dev:worker   # worker BullMQ: hết hạn giữ gh�
 | http://localhost:8025 | Mailpit (hộp thư dev) |
 | http://localhost:9001 | RustFS console (đăng nhập bằng `S3_ACCESS_KEY` / `S3_SECRET_KEY`) |
 
-Tài khoản seed: `admin@ticketify.local`, `staff@ticketify.local`, `user@ticketify.local`, mật khẩu lấy từ `SEED_*_PASSWORD` trong `.env` (chỉ dùng cho dev). Khu nhân viên rạp `/staff` (bán vé và bắp nước tại quầy, in vé, soát vé, khóa ghế hỏng; xem `docs/STAFF_PLAN.md`) có thêm `quay@ticketify.local` (thu ngân) và `soatve@ticketify.local` (soát vé), dùng `SEED_STAFF_PASSWORD`, trực mọi phòng của cả hai rạp. Seed có hai rạp (`MAIN` 3 phòng, `THUDUC` 1 phòng); quản lý rạp `quanly@ticketify.local` (Trung tâm) và `quanly.thuduc@ticketify.local` (Thủ Đức) đăng nhập vào `/manager`, cũng dùng `SEED_STAFF_PASSWORD`. Nhiều rạp, quản lý rạp và phân quyền theo rạp: `docs/MULTI_CINEMA.md`.
+Tài khoản seed: `admin@ticketify.local`, `staff@ticketify.local`, `user@ticketify.local`, mật khẩu lấy từ `SEED_*_PASSWORD` trong `.env` (chỉ dùng cho dev). Khu nhân viên rạp `/staff` (bán vé và bắp nước tại quầy, in vé, soát vé, khóa ghế hỏng; xem `docs/product/staff.md`) có thêm `quay@ticketify.local` (thu ngân) và `soatve@ticketify.local` (soát vé), dùng `SEED_STAFF_PASSWORD`, trực mọi phòng của cả hai rạp. Seed có hai rạp (`MAIN` 3 phòng, `THUDUC` 1 phòng); quản lý rạp `quanly@ticketify.local` (Trung tâm) và `quanly.thuduc@ticketify.local` (Thủ Đức) đăng nhập vào `/manager`, cũng dùng `SEED_STAFF_PASSWORD`. Nhiều rạp, quản lý rạp và phân quyền theo rạp: `docs/product/multi-cinema.md`.
 
 Seed không có phim tự tạo. Khi có `TMDB_READ_ACCESS_TOKEN` trong `.env`, seed nhập phim đang chiếu tại Việt Nam từ TMDB (như `import:tmdb`, kèm poster và ảnh nền lên RustFS) rồi xếp lịch chiếu cho các phim đó; không có token thì seed không có phim và không có suất chiếu (thêm phim ở `/admin/movies`, hoặc chạy `import:tmdb` rồi `db:seed` lại). Lỗi từ TMDB chỉ được báo một dòng, phần còn lại của seed vẫn chạy.
 
@@ -63,7 +63,7 @@ API **không khởi động** nếu biến môi trường thiếu hoặc sai: l�
 | `pnpm test:unit` | Unit test (không cần Docker) |
 | `pnpm test:integration` | Integration test với Postgres + Redis thật (Testcontainers) |
 | `pnpm --filter @ticketify/api test:coverage` | Unit + integration API trong một lần chạy, gộp coverage và kiểm ngưỡng (tổng ≥ 80 %, module lõi ≥ 90 %), như CI; báo cáo ở `apps/api/coverage/` |
-| `LOAD_DB=ticketify_load01 POOL_MAX=10 RATE=100 DURATION=2m load-tests/run.sh hot-showtime` | Load test k6 (Docker) trên DB tạm, xem [load-tests/README.md](../load-tests/README.md); kết quả đo thật: **[docs/LOAD_TEST.md](LOAD_TEST.md)** |
+| `LOAD_DB=ticketify_load01 POOL_MAX=10 RATE=100 DURATION=2m load-tests/run.sh hot-showtime` | Load test k6 (Docker) trên DB tạm, xem [load-tests/README.md](../../load-tests/README.md); kết quả đo thật: **[docs/operations/load-test.md](../operations/load-test.md)** |
 | `RUN_SCENARIO_TESTS=1 pnpm --filter @ticketify/api test:scenarios` | Kịch bản A, B và C (500 request giữ một ghế; nhóm ghế giao nhau; webhook SePay dưới tải), xem mục "Giữ ghế (API)" |
 | `pnpm build` | Build shared, API, web |
 | `pnpm db:migrate` | `prisma migrate dev` (tạo migration mới khi đổi schema) |
@@ -100,7 +100,7 @@ pnpm test:integration
 
 ## Rạp (API)
 
-Rạp, quản lý rạp, route `/admin/cinemas`, `/manager/cinemas/:cinemaId/…`, `GET /cinemas` và cách chặn truy cập chéo rạp: `docs/MULTI_CINEMA.md`. Lịch chiếu cho khách nhận thêm `cinemaId` (không bắt buộc).
+Rạp, quản lý rạp, route `/admin/cinemas`, `/manager/cinemas/:cinemaId/…`, `GET /cinemas` và cách chặn truy cập chéo rạp: `docs/product/multi-cinema.md`. Lịch chiếu cho khách nhận thêm `cinemaId` (không bắt buộc).
 
 ## Suất chiếu và lịch chiếu (API)
 
@@ -141,7 +141,7 @@ Rạp, quản lý rạp, route `/admin/cinemas`, `/manager/cinemas/:cinemaId/…
 - Đơn `CONFIRMED` hoặc `NEEDS_REVIEW` → `409 BOOKING_NOT_CANCELLABLE`. Đơn `PENDING` đã có `Payment` `SUCCESS` → `409 BOOKING_NOT_CANCELLABLE`; có `Payment` `PENDING` của cổng chuyển hướng cũ (dòng VNPay/MoMo trước khi gỡ) → `409 BOOKING_HAS_PAYMENT_IN_PROGRESS`, chờ kết quả rồi thử lại. `Payment` `FAILED`/`EXPIRED` không chặn. Chuyển khoản SePay đang chờ cũng không chặn (nó chỉ đóng khi tiền về hoặc đơn hết hạn): hủy đơn chuyển nó sang `EXPIRED` như khi hết hạn, tiền về muộn vẫn được ghi nhận (lấy lại ghế hoặc chờ kiểm tra). Cả hai trường hợp `409` không đổi gì. Đơn không tồn tại hoặc của người khác → `404 BOOKING_NOT_FOUND`, không phân biệt hai trường hợp; id sai định dạng → `400 VALIDATION_FAILED`.
 - Đơn bị hủy được lưu là `EXPIRED` (không đổi schema), nên hiện chưa phân biệt được "người dùng hủy" với "hết giờ". Muốn phân biệt cần thêm giá trị mới cho enum `BookingStatus`; đang chờ quyết định (ROADMAP "Quyết định chờ").
 - Thứ tự khóa giống `expireBooking`: dòng `bookings` `FOR UPDATE`, rồi các `showtime_seats` `HELD` của đơn `FOR UPDATE ORDER BY seat_id`. Job hết hạn đến sau gặp `SKIP LOCKED` → `skipped`; job `expire-booking` của đơn đã hủy vẫn chạy ở `holdUntil` và kết thúc `noop`.
-- Sequence diagram của giữ ghế, hết hạn và hủy: [docs/sequence-hold.md](sequence-hold.md).
+- Sequence diagram của giữ ghế, hết hạn và hủy: [docs/architecture/sequence-hold.md](../architecture/sequence-hold.md).
 
 **Ghi kết quả thanh toán** (`settlePayment`, PLAN §5): mọi khoản tiền vào (webhook SePay) đi qua cùng một lõi, một transaction, thứ tự khóa `payments` → `bookings` → `showtime_seats` (`ORDER BY seat_id`), giống mọi luồng khác:
 
@@ -158,7 +158,7 @@ Rạp, quản lý rạp, route `/admin/cinemas`, `/manager/cinemas/:cinemaId/…
 
 ### Chuyển khoản ngân hàng SePay (11/2026)
 
-Cổng thanh toán online duy nhất (VNPay và MoMo đã gỡ; enum và cột của chúng còn lại cho dòng cũ). Dùng sản phẩm **SePay Webhooks**: Ticketify tự hiện QR VietQR (số tài khoản, số tiền, nội dung = mã thanh toán), SePay báo biến động số dư bằng webhook ký HMAC-SHA256. Merchant ID/Secret Key của *cổng thanh toán* SePay **không** dùng. Cài đặt Test mode, tunnel, mô phỏng giao dịch, đối soát và lên production: **[docs/SEPAY_SETUP.md](SEPAY_SETUP.md)**. Kết quả ghi bằng cùng `settlePayment()` (cùng khóa, nhánh A/B/C, outbox).
+Cổng thanh toán online duy nhất (VNPay và MoMo đã gỡ; enum và cột của chúng còn lại cho dòng cũ). Dùng sản phẩm **SePay Webhooks**: Ticketify tự hiện QR VietQR (số tài khoản, số tiền, nội dung = mã thanh toán), SePay báo biến động số dư bằng webhook ký HMAC-SHA256. Merchant ID/Secret Key của *cổng thanh toán* SePay **không** dùng. Cài đặt Test mode, tunnel, mô phỏng giao dịch, đối soát và lên production: **[docs/operations/sepay-setup.md](../operations/sepay-setup.md)**. Kết quả ghi bằng cùng `settlePayment()` (cùng khóa, nhánh A/B/C, outbox).
 
 - `POST /payments/sepay` (đăng nhập, chủ đơn), body `{ bookingId }` → `201 { paymentId, provider: "SEPAY", amount, transferContent, qrCodeUrl, bankCode, accountNumber, accountHolder, expiresAt, reused }`. Một lần thử SePay đang mở mỗi đơn (`reused: true` khi gọi lại). `404 BOOKING_NOT_FOUND` (đơn của người khác), `409 BOOKING_NOT_PAYABLE` / `BOOKING_ALREADY_PAID`, `422 BOOKING_EXPIRED`, `429 TOO_MANY_ATTEMPTS`; `503 PAYMENT_NOT_CONFIGURED` khi thiếu `SEPAY_WEBHOOK_SECRET` / `SEPAY_BANK_ACCOUNT_NUMBER` / `SEPAY_BANK_CODE`.
 - `POST /payments/sepay/webhook` (công khai, SePay gọi, JSON): HMAC trên raw body + timestamp ±300 s → `401`; payload sai → `400`; chưa cấu hình → `503`; còn lại **`200 {"success": true}`**. Chỉ tiền **vào**, đúng tài khoản, đúng mã, **đúng số tiền** mới được áp vào đơn; mọi giao dịch (kể cả không khớp) được ghi một lần vào bảng `sepay_transactions` (`sepay_id` UNIQUE = chống trùng/song song) để đối soát và hoàn tiền tay.
@@ -174,7 +174,7 @@ Cổng thanh toán online duy nhất (VNPay và MoMo đã gỡ; enum và cột c
 - Nút **"Đã xử lý"** bắt buộc kèm ghi chú (1–1000 ký tự) và **không hoàn tiền, không đổi trạng thái đơn**: đơn vẫn `NEEDS_REVIEW`. Nó chỉ đặt `bookings.review_resolved_at`/`review_resolved_by` và ghi một dòng `audit_logs` (`booking.review_resolved`: ai, lúc nào, ghi chú, trạng thái trước/sau). `audit_logs` chỉ ghi thêm, không bao giờ sửa hay xóa.
 - Mỗi đơn chỉ đánh dấu được một lần; lần hai trả `409 REVIEW_ALREADY_RESOLVED` và ghi chú đầu được giữ nguyên. Hai admin bấm cùng lúc thì chỉ một người thắng (một `UPDATE` có điều kiện).
 - API: `GET /admin/bookings/needs-review?filter=open|resolved|all&page&pageSize`, `POST /admin/bookings/:id/resolve-review` với `{ note }`.
-- Ba truy vấn kiểm tra để chạy tay (hàng chờ hoàn tiền, đơn có hai `Payment` `SUCCESS` — phải rỗng, và `Payment` `REFUND_REQUIRED`): [docs/needs-review-queries.sql](needs-review-queries.sql), ví dụ `psql "$DATABASE_URL" -f docs/needs-review-queries.sql`. Lưu ý: đơn **trả hai lần** vẫn `CONFIRMED` nên **không** nằm trong hàng chờ, chỉ xuất hiện ở truy vấn thứ ba.
+- Ba truy vấn kiểm tra để chạy tay (hàng chờ hoàn tiền, đơn có hai `Payment` `SUCCESS` — phải rỗng, và `Payment` `REFUND_REQUIRED`): [docs/operations/needs-review-queries.sql](../operations/needs-review-queries.sql), ví dụ `psql "$DATABASE_URL" -f docs/operations/needs-review-queries.sql`. Lưu ý: đơn **trả hai lần** vẫn `CONFIRMED` nên **không** nằm trong hàng chờ, chỉ xuất hiện ở truy vấn thứ ba.
 
 **Kịch bản A, B và C** (PLAN §10, `apps/api/test/scenarios/`): chỉ chạy khi đặt `RUN_SCENARIO_TESTS=1`; không đặt thì mọi suite bị bỏ qua và không khởi động container nào.
 
@@ -251,7 +251,7 @@ docs/                ERD, tài liệu thiết kế
 
 ## SePay Test mode (việc làm tay)
 
-Bật Test mode trên `my.sepay.vn`, tạo tài khoản ngân hàng ảo, cấu hình "Cấu trúc mã thanh toán" (tiền tố `TKF`, hậu tố 8 chữ số), tạo webhook (Tiền vào, JSON, HMAC-SHA256, URL công khai `https://<tunnel>/payments/sepay/webhook`), điền `SEPAY_WEBHOOK_SECRET` / `SEPAY_BANK_ACCOUNT_NUMBER` / `SEPAY_BANK_CODE`, rồi "Mô phỏng giao dịch": xem **[docs/SEPAY_SETUP.md](SEPAY_SETUP.md)** §4–§7.
+Bật Test mode trên `my.sepay.vn`, tạo tài khoản ngân hàng ảo, cấu hình "Cấu trúc mã thanh toán" (tiền tố `TKF`, hậu tố 8 chữ số), tạo webhook (Tiền vào, JSON, HMAC-SHA256, URL công khai `https://<tunnel>/payments/sepay/webhook`), điền `SEPAY_WEBHOOK_SECRET` / `SEPAY_BANK_ACCOUNT_NUMBER` / `SEPAY_BANK_CODE`, rồi "Mô phỏng giao dịch": xem **[docs/operations/sepay-setup.md](../operations/sepay-setup.md)** §4–§7.
 
 ## Quyết định đáng chú ý
 

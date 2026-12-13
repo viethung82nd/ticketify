@@ -82,7 +82,7 @@ export const ADMIN_NAV: Nav = [
 
 const MANAGER_PATH = /^\/manager\/cinemas\/([^/]+)/;
 
-/** The sidebar of a cinema manager (docs/MULTI_CINEMA.md): one cinema's pages, or the picker. */
+/** The sidebar of a cinema manager (docs/product/multi-cinema.md): one cinema's pages, or the picker. */
 export function managerNav(cinemaId?: string): Nav {
   const mine = { to: '/manager', label: 'Rạp của tôi', icon: Store, end: true };
   if (!cinemaId) return [{ label: 'Quản lý rạp', items: [mine] }];

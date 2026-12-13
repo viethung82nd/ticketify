@@ -1,6 +1,6 @@
 -- Checking queries for bookings that were paid but lost their seats (ROADMAP 3.8,
 -- PLAN §5 "Xử lý NEEDS_REVIEW"). Read-only: run them by hand against any environment
--- (`psql "$DATABASE_URL" -f docs/needs-review-queries.sql`) or read them as the definition of
+-- (`psql "$DATABASE_URL" -f docs/operations/needs-review-queries.sql`) or read them as the definition of
 -- what the admin page at `/admin/review` shows.
 --
 -- No refund is automatic. The money goes back by bank transfer, by hand, or the customer is

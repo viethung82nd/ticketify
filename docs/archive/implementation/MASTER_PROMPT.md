@@ -13,7 +13,7 @@ Your mission is to implement ALL 12 Use Cases (UC-M01 through UC-M12), verify th
 This work normally runs UNATTENDED (the human may be asleep). Nobody will answer questions. Follow this decision policy instead of asking.
 
 ## 0.1 Decide yourself (never ask)
-- Ambiguous requirements: choose the safest, most conservative interpretation, then record the decision, the alternatives and the reason in `docs/implementation/multi-cinema-architecture.md` under "Decisions".
+- Ambiguous requirements: choose the safest, most conservative interpretation, then record the decision, the alternatives and the reason in `docs/archive/implementation/multi-cinema-architecture.md` under "Decisions".
 - Naming, structure, library choices within the existing stack, test strategy, UI layout.
 - Conflicts with existing business rules: document the conflict, choose the safest implementation, continue.
 
@@ -67,7 +67,7 @@ Reuse existing implementations wherever possible. Do not rewrite working modules
 
 # 2. SOURCE OF TRUTH — 12 USE CASES
 
-Business requirements: `docs/requirements/Ticketify_Multi_Cinema_Use_Cases.docx`.
+Business requirements: `docs/archive/requirements/Ticketify_Multi_Cinema_Use_Cases.docx`.
 
 If that file is missing, search the repo for it. If it cannot be found, use the summaries below as the requirements, record "requirements document not found" in the progress file, and continue. Where the document and these summaries differ, the document wins; log the difference.
 
@@ -385,9 +385,9 @@ Adjust only if repository dependencies require it. Do not omit any use case. Imp
 # 7. CONTEXT AND SESSION RECOVERY
 
 Maintain:
-- `docs/implementation/multi-cinema-progress.md`
-- `docs/implementation/multi-cinema-architecture.md`
-- `docs/implementation/multi-cinema-test-report.md`
+- `docs/archive/implementation/multi-cinema-progress.md`
+- `docs/archive/implementation/multi-cinema-architecture.md`
+- `docs/archive/implementation/multi-cinema-test-report.md`
 
 Progress file, per use case: Status (NOT_STARTED / IN_PROGRESS / BLOCKED / IMPLEMENTED / VERIFIED), implemented features, files changed, tests added, tests executed, actual results, remaining defects, unmet acceptance criteria.
 
@@ -430,7 +430,7 @@ A context limit or an ordinary test failure is NOT a reason to stop. Do not stop
 
 # 10. FINAL REPORT
 
-Write `docs/implementation/multi-cinema-final-report.md` containing:
+Write `docs/archive/implementation/multi-cinema-final-report.md` containing:
 1. Overall completion status.
 2. Status of all 12 use cases.
 3. Database changes and migration details.

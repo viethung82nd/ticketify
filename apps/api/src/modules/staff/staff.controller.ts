@@ -18,7 +18,7 @@ import { BOOKING_ID as UUID_ID } from './pos.controller';
 import { DoorSearchQueryDto } from './dto/pos.dto';
 import { StaffService } from './staff.service';
 
-/** The frame of the staff area (`/staff/*`, docs/STAFF_PLAN.md). */
+/** The frame of the staff area (`/staff/*`, docs/product/staff.md). */
 @ApiTags('staff')
 @ApiBearerAuth()
 @ApiForbiddenResponse({ description: 'FORBIDDEN: not a role of the staff area' })

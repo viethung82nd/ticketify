@@ -402,7 +402,7 @@ function CinemaRow({ cinema, onEdit }: { cinema: AdminCinema; onEdit: () => void
   );
 }
 
-/** `/admin/cinemas`: every cinema, its manager and status (docs/MULTI_CINEMA.md). */
+/** `/admin/cinemas`: every cinema, its manager and status (docs/product/multi-cinema.md). */
 export function AdminCinemasPage() {
   const { data, isPending, error, refetch } = useAdminCinemas();
   // `null`: no form; 'new': create; otherwise the cinema being edited.

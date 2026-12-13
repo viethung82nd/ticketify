@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="680" viewBox="0 0 920 680" font-family="Arial" font-size="13">
+<defs><marker id="open" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1,1 L11,6 L1,11" fill="none" stroke="black" stroke-width="1.2"/></marker></defs>
+<rect x="0" y="0" width="920" height="680" fill="white"/>
+
+<!-- Tiers -->
+<rect x="20" y="10" width="88" height="20" fill="#dbe8f7" stroke="black"/>
+<rect x="20" y="30" width="600" height="100" fill="#eef4fb" stroke="black"/>
+<text x="28" y="20" dominant-baseline="central" font-weight="bold">Client Tier</text>
+<rect x="20" y="185" width="124" height="20" fill="#d9eedf" stroke="black"/>
+<rect x="20" y="205" width="600" height="180" fill="#eef7f1" stroke="black"/>
+<text x="28" y="195" dominant-baseline="central" font-weight="bold">Application Tier</text>
+<rect x="20" y="415" width="160" height="20" fill="#f7e8c8" stroke="black"/>
+<rect x="20" y="435" width="600" height="180" fill="#fdf7ea" stroke="black"/>
+<text x="28" y="425" dominant-baseline="central" font-weight="bold">Data &amp; Messaging Tier</text>
+<rect x="650" y="10" width="70" height="20" fill="#e6e6e6" stroke="black"/>
+<rect x="650" y="30" width="250" height="320" fill="#f5f5f5" stroke="black"/>
+<text x="658" y="20" dominant-baseline="central" font-weight="bold">External</text>
+
+<!-- Dependencies -->
+<g fill="none" stroke="black" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#open)">
+<path d="M170,112 L170,228"/>
+<path d="M740,106 L740,148 L250,148 L250,228"/>
+<path d="M290,228 L290,170 L630,170 L630,208 L668,208"/>
+<path d="M600,300 L668,300"/>
+<path d="M190,358 L190,530"/>
+<path d="M250,358 L250,455"/>
+<path d="M380,358 L380,455" marker-start="url(#open)"/>
+<path d="M445,358 L445,530"/>
+<path d="M560,358 L560,455"/>
+</g>
+<g font-size="12.5" dominant-baseline="central">
+<rect x="64" y="148" width="100" height="32" fill="white"/><text x="68" y="157">REST /api (JWT)</text><text x="68" y="172">Socket.IO</text>
+<rect x="400" y="141" width="150" height="14" fill="white"/><text x="403" y="148">webhook · HMAC-SHA256</text>
+<rect x="300" y="163" width="128" height="14" fill="white"/><text x="303" y="170">movie import (HTTPS)</text>
+<rect x="610" y="284" width="36" height="14" fill="white"/><text x="612" y="290">SMTP</text>
+<rect x="102" y="395" width="82" height="14" fill="white"/><text x="104" y="402">Prisma (SQL)</text>
+<rect x="256" y="364" width="112" height="14" fill="white"/><text x="258" y="371">enqueue · pub/sub</text>
+<rect x="256" y="395" width="120" height="14" fill="white"/><text x="258" y="402">jobs ⇄ realtime emit</text>
+<rect x="451" y="364" width="98" height="14" fill="white"/><text x="453" y="371">Prisma · outbox</text>
+<rect x="566" y="395" width="74" height="14" fill="white"/><text x="568" y="402">ticket PDFs</text>
+</g>
+
+<!-- Client -->
+<rect x="40" y="48" width="420" height="64" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="440" y="54" width="13" height="11" fill="white" stroke="black"/><rect x="437" y="56" width="6" height="3" fill="white" stroke="black"/><rect x="437" y="60.5" width="6" height="3" fill="white" stroke="black"/>
+<g text-anchor="middle" dominant-baseline="central">
+<text x="250" y="70" font-weight="bold">React SPA (Vite)</text>
+<text x="250" y="92" font-size="12.5">customer · POS · door check-in · cinema manager · admin</text>
+</g>
+
+<!-- Application -->
+<rect x="40" y="228" width="260" height="130" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="280" y="234" width="13" height="11" fill="white" stroke="black"/><rect x="277" y="236" width="6" height="3" fill="white" stroke="black"/><rect x="277" y="240.5" width="6" height="3" fill="white" stroke="black"/>
+<g text-anchor="middle" dominant-baseline="central">
+<text x="170" y="246" font-size="12.5" font-style="italic">«subsystem»</text>
+<text x="170" y="263" font-weight="bold">NestJS API (main.ts)</text>
+<text x="170" y="280">auth · bookings · payment (SePay)</text>
+<text x="170" y="297">POS · door check-in</text>
+<text x="170" y="314">cinema management · movies</text>
+<text x="170" y="331">showtimes · reports</text>
+<text x="170" y="348">realtime gateway (Socket.IO)</text>
+</g>
+<rect x="340" y="228" width="260" height="130" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="580" y="234" width="13" height="11" fill="white" stroke="black"/><rect x="577" y="236" width="6" height="3" fill="white" stroke="black"/><rect x="577" y="240.5" width="6" height="3" fill="white" stroke="black"/>
+<g text-anchor="middle" dominant-baseline="central">
+<text x="470" y="246" font-size="12.5" font-style="italic">«subsystem»</text>
+<text x="470" y="263" font-weight="bold">Worker (main.worker.ts)</text>
+<text x="470" y="280">outbox relay</text>
+<text x="470" y="297">expire-booking (release seats)</text>
+<text x="470" y="314">delivery: notify · PDF · email</text>
+<text x="470" y="331">seat broadcast</text>
+</g>
+
+<!-- Data & messaging -->
+<g text-anchor="middle" dominant-baseline="central">
+<rect x="210" y="455" width="210" height="62" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="400" y="461" width="13" height="11" fill="white" stroke="black"/><rect x="397" y="463" width="6" height="3" fill="white" stroke="black"/><rect x="397" y="467.5" width="6" height="3" fill="white" stroke="black"/>
+<text x="315" y="471" font-weight="bold">Redis 7</text>
+<text x="315" y="488" font-size="12.5">BullMQ queues · pub/sub</text><text x="315" y="504" font-size="12.5">rate limit</text>
+
+<rect x="480" y="455" width="120" height="52" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="580" y="461" width="13" height="11" fill="white" stroke="black"/><rect x="577" y="463" width="6" height="3" fill="white" stroke="black"/><rect x="577" y="467.5" width="6" height="3" fill="white" stroke="black"/>
+<text x="530" y="473" font-weight="bold">RustFS (S3)</text>
+<text x="530" y="490" font-size="12.5">posters · tickets</text>
+
+<rect x="40" y="530" width="560" height="64" fill="#fbe3b0" stroke="black" stroke-width="2.6"/>
+<rect x="578" y="537" width="13" height="11" fill="white" stroke="black"/><rect x="575" y="539" width="6" height="3" fill="white" stroke="black"/><rect x="575" y="543.5" width="6" height="3" fill="white" stroke="black"/>
+<text x="320" y="551" font-weight="bold">PostgreSQL 16 — source of truth</text>
+<text x="320" y="573" font-size="12.5">seat locks · exclusion constraints · idempotency keys · outbox · audit log</text>
+</g>
+
+<!-- External -->
+<g text-anchor="middle" dominant-baseline="central">
+<rect x="670" y="50" width="210" height="56" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="860" y="56" width="13" height="11" fill="white" stroke="black"/><rect x="857" y="58" width="6" height="3" fill="white" stroke="black"/><rect x="857" y="62.5" width="6" height="3" fill="white" stroke="black"/>
+<text x="775" y="69" font-size="12.5" font-style="italic">«external»</text>
+<text x="775" y="87">SePay (test mode)</text>
+
+<rect x="670" y="180" width="210" height="56" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="860" y="186" width="13" height="11" fill="white" stroke="black"/><rect x="857" y="188" width="6" height="3" fill="white" stroke="black"/><rect x="857" y="192.5" width="6" height="3" fill="white" stroke="black"/>
+<text x="775" y="199" font-size="12.5" font-style="italic">«external»</text>
+<text x="775" y="217">TMDB</text>
+
+<rect x="670" y="272" width="210" height="56" fill="white" stroke="black" stroke-width="1.2"/>
+<rect x="860" y="278" width="13" height="11" fill="white" stroke="black"/><rect x="857" y="280" width="6" height="3" fill="white" stroke="black"/><rect x="857" y="284.5" width="6" height="3" fill="white" stroke="black"/>
+<text x="775" y="291" font-size="12.5" font-style="italic">«external»</text>
+<text x="775" y="309">SMTP (Mailpit in dev)</text>
+</g>
+
+<!-- Caption -->
+<g font-size="12.5" fill="#333">
+<text x="20" y="645">Runs locally with Docker Compose; SePay in test mode. Not a production / high-availability deployment.</text>
+<text x="20" y="663">The browser uploads posters and downloads ticket PDFs straight from S3 through presigned URLs issued by the API.</text>
+</g>
+</svg>

@@ -36,7 +36,7 @@ import { createTestRedis, type TestRedis } from '../../support/redis';
 // 12:20 in Hanoi on 05/11: showtimes below start later the same cinema day.
 const NOW = '2026-11-05T05:20:00.000Z';
 
-/** The staff area frame (docs/STAFF_PLAN.md M1): who gets in, and which rooms they see. */
+/** The staff area frame (docs/product/staff.md M1): who gets in, and which rooms they see. */
 describe('Staff area scope (real Postgres + Redis)', () => {
   let db: TestDatabase;
   let redis: TestRedis;

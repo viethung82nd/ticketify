@@ -1,6 +1,6 @@
 # Multi-Cinema Operations — final report
 
-Branch `feature/multi-cinema`, 12/12/2026. Requirements: `docs/requirements/Ticketify_Multi_Cinema_Use_Cases.docx`
+Branch `feature/multi-cinema`, 12/12/2026. Requirements: `docs/archive/requirements/Ticketify_Multi_Cinema_Use_Cases.docx`
 (UC-M01–M11) and `MASTER_PROMPT.md` (UC-M12 is not in the docx; its MASTER_PROMPT summary was used, MC-1).
 Details per use case: `multi-cinema-progress.md`. Every test command and its output: `multi-cinema-test-report.md`.
 Decisions: `multi-cinema-architecture.md` §3.
@@ -53,7 +53,7 @@ Ten migrations, all additive (no column dropped, no data rewritten), applied to 
 - `20261212180000_pos_shifts`: `pos_shifts`, `pos_shift_id` on payments / concession orders / refund requests, open-shift trigger.
 - `20261212190000_cinema_feedback`: `cinema_feedback` and its enums.
 
-`docs/erd.md` lists every new table and column (checked by `erd.int-spec`). One difference remains between
+`docs/architecture/erd.md` lists every new table and column (checked by `erd.int-spec`). One difference remains between
 the schema and the DB: `reconciliation_lines_payment_id_fkey` (ON DELETE SET NULL). It comes from
 `20261204090000_reconciliation` on main, not from this branch, and was left unchanged.
 

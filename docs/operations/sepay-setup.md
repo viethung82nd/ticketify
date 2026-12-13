@@ -36,7 +36,7 @@ Nguồn (đọc ngày 23/11/2026, `developer.sepay.vn/vi`): `sepay-webhooks/tich
 
 ### Điểm từng chưa chắc — kết quả kiểm bằng webhook thật (23/11/2026)
 
-Ba điểm đầu **đã được xác nhận** bằng webhook thật (docs/sepay-sandbox-check.md); điểm 4 không còn quan trọng.
+Ba điểm đầu **đã được xác nhận** bằng webhook thật (docs/operations/sepay-sandbox-check.md); điểm 4 không còn quan trọng.
 
 1. Tài liệu **không có test vector** cho HMAC. Unit test cố định cách đọc ở trên bằng một HMAC tính độc lập bằng `openssl` (`sepay/testing/sepay-sample.ts`). **Đã xác nhận**: webhook thật của Test mode qua bước kiểm (header `sha256=` + 64 hex, chuỗi `timestamp.body`).
 2. Trang Test mode (`tao-webhook`) ghi "Secret key không rời khỏi máy chủ SePay". **Đã xác nhận**: Secret Key chép được về server và dùng được.
@@ -172,7 +172,7 @@ Có thể dùng **SePay CLI** (`sepay webhook listen --webhook <xid> --forward l
    ```
    Kết quả mong đợi: `SETTLED`, Payment `SUCCESS`, `provider_transaction_id` = `id` SePay.
 5. Thử thêm các ca: chuyển sai số tiền (→ `AMOUNT_MISMATCH`, đơn vẫn chờ); "Phát lại" chính webhook đó trong lịch sử SePay (→ `200`, không có gì đổi, log "already received"); bấm "Gửi thử" của SePay (payload giả, `id` thường là 0 → `400 Invalid payload`, chuyện bình thường).
-6. Ghi kết quả (ngày, `sepay_id`, ảnh chụp **không** có secret) vào một file `docs/sepay-sandbox-check.md`. **Chỉ sau bước này** mới coi tích hợp SePay thật là đã kiểm chứng.
+6. Ghi kết quả (ngày, `sepay_id`, ảnh chụp **không** có secret) vào một file `docs/operations/sepay-sandbox-check.md`. **Chỉ sau bước này** mới coi tích hợp SePay thật là đã kiểm chứng.
 
 Có thể tự giả lập webhook mà không cần SePay, ví dụ để kiểm tunnel:
 
@@ -238,7 +238,7 @@ PostgreSQL không xóa được giá trị enum. `SEPAY` còn lại trong `payme
 
 ## 13. Giới hạn còn lại
 
-- Đã nhận webhook thật từ SePay **Test mode** (docs/sepay-sandbox-check.md); chưa kiểm phát lại từ dashboard và giao dịch Live.
+- Đã nhận webhook thật từ SePay **Test mode** (docs/operations/sepay-sandbox-check.md); chưa kiểm phát lại từ dashboard và giao dịch Live.
 - Không có đối soát tự động định kỳ với API giao dịch SePay (SePay khuyên 15–30 phút), và worker hết hạn không hỏi SePay trước khi cho đơn hết hạn: chuyển khoản muộn được xử lý theo nhánh B/C khi webhook đến.
 - Chỉ hỗ trợ webhook JSON và xác thực HMAC-SHA256 (không hỗ trợ API Key, OAuth 2.0, "Không xác thực").
 - Không có trang admin cho giao dịch chưa áp, chỉ có SQL + log; hoàn tiền làm tay.

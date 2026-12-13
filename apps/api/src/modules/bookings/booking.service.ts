@@ -398,7 +398,7 @@ export class BookingService {
     if (existing) return { kind: 'existing', ...existing };
 
     // 1. The showtime exists and can be booked (read without a lock; checked again after step 2).
-    // The cinema comes from the showtime's room, never from the request (docs/MULTI_CINEMA.md).
+    // The cinema comes from the showtime's room, never from the request (docs/product/multi-cinema.md).
     const [showtime] = await tx.$queryRaw<ShowtimeRow[]>`
       SELECT s.room_id, s.status::text AS status, s.starts_at, s.is_special,
              c.id AS cinema_id, c.status::text AS cinema_status

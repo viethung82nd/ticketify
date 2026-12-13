@@ -1,8 +1,8 @@
 # Multi-Cinema Operations — architecture and decisions
 
 Started 12/12/2026 on branch `feature/multi-cinema` (from `main` da6571e). Requirements:
-`docs/requirements/Ticketify_Multi_Cinema_Use_Cases.docx` (UC-M01–UC-M11) and
-`docs/implementation/MASTER_PROMPT.md` (UC-M12 and the acceptance criteria).
+`docs/archive/requirements/Ticketify_Multi_Cinema_Use_Cases.docx` (UC-M01–UC-M11) and
+`docs/archive/implementation/MASTER_PROMPT.md` (UC-M12 and the acceptance criteria).
 
 All decisions below were taken by Claude while the owner was away (MASTER_PROMPT §0.1). Each one
 is **chờ duyệt** (pending the owner's review).
@@ -11,7 +11,7 @@ is **chờ duyệt** (pending the owner's review).
 
 | Area | Already in the repo | Source |
 |---|---|---|
-| Cinemas, one active manager per cinema, rooms belong to one cinema | `cinemas`, `cinema_managers`, `rooms.cinema_id`, trigger `rooms_cinema_fixed` | `docs/MULTI_CINEMA.md`, migration `20261207120000_multi_cinema` |
+| Cinemas, one active manager per cinema, rooms belong to one cinema | `cinemas`, `cinema_managers`, `rooms.cinema_id`, trigger `rooms_cinema_fixed` | `docs/product/multi-cinema.md`, migration `20261207120000_multi_cinema` |
 | Cinema-scoped manager API | `/manager/cinemas/:cinemaId/*` behind `CinemaAccessGuard` (404 for other cinemas, re-checked from DB per request) | `modules/cinemas` |
 | Showtimes | create with locked prices and seat snapshot, exclusion constraint `showtimes_no_overlap` (cleaning time included in `ends_at`), cancel only without HELD/SOLD seats, preview with conflicts | `modules/showtimes` |
 | Seat layout per room, seat types, couple seats, room format (2D/3D/IMAX/4DX) | `seats`, `rooms.format`, `showtime_seats.seat_type` snapshot | UC-A02 |

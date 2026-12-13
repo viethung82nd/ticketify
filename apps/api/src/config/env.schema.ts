@@ -163,7 +163,7 @@ export const envSchema = z.object({
   SMTP_PORT: port,
   SMTP_FROM: z.string().min(1),
 
-  // SePay bank transfer (docs/SEPAY_SETUP.md): Ticketify shows a VietQR for the receiving account
+  // SePay bank transfer (docs/operations/sepay-setup.md): Ticketify shows a VietQR for the receiving account
   // and SePay's webhook reports the money. Optional: without the secret, the
   // account number or the bank, POST /payments/sepay answers 503 PAYMENT_NOT_CONFIGURED and the
   // webhook 503. SePay's payment-gateway Merchant ID / Secret Key are not used by this flow.

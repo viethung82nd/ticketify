@@ -2,12 +2,12 @@
 
 Báo cáo của ROADMAP 6.6. **Mọi con số ở đây đã đo thật** ngày 24/11/2026 bằng k6, trên một máy;
 mỗi số trỏ về thư mục kết quả thô (`summary.json` của k6, CPU, kiểm SQL). Cách chạy lại:
-[load-tests/README.md](../load-tests/README.md).
+[load-tests/README.md](../../load-tests/README.md).
 
 ## Tóm tắt
 
 - **Không bán trùng.** Sau **mọi** lần chạy (40 lần, kể cả 13 lần thăm dò), kiểm SQL
-  [`verify-no-duplicates.sql`](../load-tests/sql/verify-no-duplicates.sql) ra 0 vi phạm: không vé
+  [`verify-no-duplicates.sql`](../../load-tests/sql/verify-no-duplicates.sql) ra 0 vi phạm: không vé
   sống trùng ghế, không ghế thuộc hai đơn sống, không giữ ghế dở dang. Postgres ghi 0 deadlock, log
   API không có response 5xx nào.
 - Với `DATABASE_POOL_MAX=10` (mặc định production), 1 API + 1 worker, trên máy 4 lõi chung với k6
@@ -39,7 +39,7 @@ mỗi số trỏ về thư mục kết quả thô (`summary.json` của k6, CPU,
   số đo vì vậy thấp hơn khi tách máy, và độ trễ không gồm mạng thật. PLAN muốn tách máy phát tải;
   chưa làm được. CPU của k6 được đo ở mọi lần chạy hợp lệ: tối đa khoảng 0,9 lõi.
 - Hai lỗi của script k6 từng làm chính k6 thành nút thắt (5–6 lõi). 13 lần chạy khi đó nằm ở
-  [results/exploratory/](../load-tests/results/exploratory/README.md) và **không** dùng ở đây.
+  [results/exploratory/](../../load-tests/results/exploratory/README.md) và **không** dùng ở đây.
 - Mỗi mức tải chạy một lần (riêng suất hot 150 lượt/s sau 6.3 chạy ba lần và không đồng nhất, ghi
   cả ba). Không có khoảng tin cậy.
 - Token ký sẵn: không đo login. Không đo thanh toán, IPN, PDF, email (cần cổng thật và SMTP).
@@ -49,13 +49,13 @@ mỗi số trỏ về thư mục kết quả thô (`summary.json` của k6, CPU,
 
 | Kịch bản | Một lượt (iteration) |
 |---|---|
-| [`hot-showtime.js`](../load-tests/hot-showtime.js) | Một khách vào **một** suất 192 ghế: xem sơ đồ ghế, nếu còn ghế thì giữ 1–4 ghế liền nhau. Suất kín sau vài giây; phần lớn lượt sau đó là tải lại sơ đồ ghế. `409` (thua cuộc đua) không tính là lỗi |
-| [`mixed-traffic.js`](../load-tests/mixed-traffic.js) | Một khách làm một việc trên mọi suất tương lai: 35 % danh sách/tìm phim, 20 % chi tiết + ngày chiếu, 25 % lịch chiếu + sơ đồ ghế, 5 % "vé của tôi", 15 % giữ ghế (1/3 trong số đó hủy). Trung bình khoảng 1,6 request mỗi lượt |
-| [`seat-map.js`](../load-tests/seat-map.js) | Chỉ `GET /showtimes/:id/seats`, dùng để so trước/sau ở 6.3 |
+| [`hot-showtime.js`](../../load-tests/hot-showtime.js) | Một khách vào **một** suất 192 ghế: xem sơ đồ ghế, nếu còn ghế thì giữ 1–4 ghế liền nhau. Suất kín sau vài giây; phần lớn lượt sau đó là tải lại sơ đồ ghế. `409` (thua cuộc đua) không tính là lỗi |
+| [`mixed-traffic.js`](../../load-tests/mixed-traffic.js) | Một khách làm một việc trên mọi suất tương lai: 35 % danh sách/tìm phim, 20 % chi tiết + ngày chiếu, 25 % lịch chiếu + sơ đồ ghế, 5 % "vé của tôi", 15 % giữ ghế (1/3 trong số đó hủy). Trung bình khoảng 1,6 request mỗi lượt |
+| [`seat-map.js`](../../load-tests/seat-map.js) | Chỉ `GET /showtimes/:id/seats`, dùng để so trước/sau ở 6.3 |
 
 ## Kết quả 6.2 (trước tối ưu)
 
-Thô: [load-tests/results/](../load-tests/results/README.md). CPU là trung bình / đỉnh, % **một** lõi.
+Thô: [load-tests/results/](../../load-tests/results/README.md). CPU là trung bình / đỉnh, % **một** lõi.
 
 **Suất hot**
 
@@ -78,12 +78,12 @@ Thô: [load-tests/results/](../load-tests/results/README.md). CPU là trung bìn
 
 ## Tối ưu 6.3
 
-Chi tiết và file thô: [results/6.3-seat-map/README.md](../load-tests/results/6.3-seat-map/README.md).
+Chi tiết và file thô: [results/6.3-seat-map/README.md](../../load-tests/results/6.3-seat-map/README.md).
 
 - `EXPLAIN (ANALYZE, BUFFERS)` 9 nhóm truy vấn nóng
-  ([explain-hot-queries.txt](../load-tests/results/6.3-seat-map/explain-hot-queries.txt)): mọi truy
+  ([explain-hot-queries.txt](../../load-tests/results/6.3-seat-map/explain-hot-queries.txt)): mọi truy
   vấn công khai 0,01–0,9 ms. Báo cáo doanh thu admin 30 ngày 221 ms; partial index thử nghiệm
-  ([explain-revenue-index-trial.txt](../load-tests/results/6.3-seat-map/explain-revenue-index-trial.txt))
+  ([explain-revenue-index-trial.txt](../../load-tests/results/6.3-seat-map/explain-revenue-index-trial.txt))
   không cải thiện (188–228 ms), nên **không thêm index**.
 - Sơ đồ ghế: 5 câu Prisma → 1 câu SQL.
 

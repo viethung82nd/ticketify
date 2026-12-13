@@ -11,7 +11,7 @@ import { CinemasService } from './cinemas.service';
 import { ManagerCinemaController, ManagerCinemasController } from './manager-cinemas.controller';
 
 /**
- * Cinemas and their managers (docs/MULTI_CINEMA.md): the admin's cinema list, the public list,
+ * Cinemas and their managers (docs/product/multi-cinema.md): the admin's cinema list, the public list,
  * and the manager routes, which reuse the room, showtime and report services scoped to one cinema.
  */
 @Module({

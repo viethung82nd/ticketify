@@ -35,7 +35,7 @@
 ### Phase A foundation — IMPLEMENTED (API)
 
 - Features: `cinema_staff` (MC-3) with room scope = all rooms of the cinema; `StaffSessionGuard` (MC-4); manager PIN + `ManagerApprovalService` (MC-5, MC-6); `audit_logs.cinema_id` (MC-7).
-- Files: migration `20261212100000_cinema_ops_foundation`; `common/guards/staff-session.guard.ts`; `common/room-scope.ts`; `infra/audit/audit-log.ts`; `modules/cinema-ops/manager-approval.service.ts`; `modules/users/{me.controller,profile.service,dto/profile.dto}.ts`; `packages/shared/src/schemas/cinema-ops.ts`; `docs/erd.md`.
+- Files: migration `20261212100000_cinema_ops_foundation`; `common/guards/staff-session.guard.ts`; `common/room-scope.ts`; `infra/audit/audit-log.ts`; `modules/cinema-ops/manager-approval.service.ts`; `modules/users/{me.controller,profile.service,dto/profile.dto}.ts`; `packages/shared/src/schemas/cinema-ops.ts`; `docs/architecture/erd.md`.
 - Tests: `test/integration/cinema-ops/foundation.int-spec.ts` (12) — scope by cinema, new room in scope, one cinema per employee (DB), locked token → 401, demoted manager → 403, customers unaffected, PIN set rules, approve/deny (wrong PIN, other cinema, staff own PIN, other cinema's manager email), PIN not set → 409, locked approver, 5 wrong → 429, right PINs don't consume the limit.
 - Result: 12/12 passed.
 - Remaining: web form to set the PIN.

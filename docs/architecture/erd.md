@@ -1,8 +1,8 @@
 # ERD — Ticketify database
 
 Physical schema after all migrations (table and column names as they exist in PostgreSQL).
-Source of truth: [`apps/api/prisma/schema.prisma`](../apps/api/prisma/schema.prisma) + the raw-SQL migration
-described in [`apps/api/prisma/README.md`](../apps/api/prisma/README.md).
+Source of truth: [`apps/api/prisma/schema.prisma`](../../apps/api/prisma/schema.prisma) + the raw-SQL migration
+described in [`apps/api/prisma/README.md`](../../apps/api/prisma/README.md).
 
 > This file is checked by `apps/api/test/integration/schema/erd.int-spec.ts`: every table and column of the
 > migrated database must appear here, and nothing else. Update it together with the schema.
@@ -704,9 +704,9 @@ erDiagram
 
 - `showtime_seats` is the **only** place that decides who holds a seat (PLAN section 4); `bookings.hold_until` mirrors `held_until` for the expiry cron.
 - `booking_seats` and `tickets` reference `showtime_seats` through the composite key `(showtime_id, seat_id)`.
-- `sepay_transactions` has one row per bank transaction SePay reported (deduplicated by `sepay_id`), whether or not it settled a payment: it is the reconciliation record for bank transfers (docs/SEPAY_SETUP.md).
+- `sepay_transactions` has one row per bank transaction SePay reported (deduplicated by `sepay_id`), whether or not it settled a payment: it is the reconciliation record for bank transfers (docs/operations/sepay-setup.md).
 - `payments` has one row per payment attempt; `tickets` has one row per seat and is created in the same transaction that confirms the booking.
 - `outbox_events` and `notifications` are written by the API and consumed by the worker (phase 4).
 - `audit_logs` is append-only: one row per admin action taken by hand (ROADMAP 3.8). `bookings.review_resolved_at` is the current state, the log is the history; marking a NEEDS_REVIEW booking handled changes neither the booking status nor the payment, because refunds are manual.
 - `vouchers` has no usage counter: uses are counted from `voucher_usages` (`RESERVED` + `CONSUMED`) under `SELECT … FOR UPDATE` on the voucher (PLAN section 6). A voucher that any booking used cannot be deleted (`ON DELETE RESTRICT`); switch it off instead.
-- Counter sales (UC-S01–S06, docs/STAFF_PLAN.md): a counter booking is an ordinary booking with `channel = POS`, owned by the member of staff who sold it and paid by a `CASH` or `CARD_POS` payment. Snacks sold without a ticket are `concession_orders`; they take the stock of the cinema they are sold at directly. Product stock is counted per cinema in `product_stocks` (ROADMAP C.2): a hold takes it from the cinema of the showtime's room. A `BLOCKED` seat belongs to no booking and has an open `seat_incidents` row; while a room-wide incident (`showtime_id` NULL, UC-M03 long-term maintenance) is open, the trigger `showtime_seats_keep_maintenance` turns any release of that seat back to `BLOCKED`.
+- Counter sales (UC-S01–S06, docs/product/staff.md): a counter booking is an ordinary booking with `channel = POS`, owned by the member of staff who sold it and paid by a `CASH` or `CARD_POS` payment. Snacks sold without a ticket are `concession_orders`; they take the stock of the cinema they are sold at directly. Product stock is counted per cinema in `product_stocks` (ROADMAP C.2): a hold takes it from the cinema of the showtime's room. A `BLOCKED` seat belongs to no booking and has an open `seat_incidents` row; while a room-wide incident (`showtime_id` NULL, UC-M03 long-term maintenance) is open, the trigger `showtime_seats_keep_maintenance` turns any release of that seat back to `BLOCKED`.

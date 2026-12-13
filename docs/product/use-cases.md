@@ -32,7 +32,7 @@ Chủ dự án giao Claude tự quyết ngày 04/12/2026.
   - `trailerUrl` phải là https, host thuộc YouTube/Vimeo;
   - khi chuyển `ENDED` hoặc lùi `endDate` mà còn suất `SCHEDULED` có `startsAt > now`: trả `409 MOVIE_HAS_OPEN_SHOWTIMES { count, firstAt }`; nếu request có `force=true` thì lưu nhưng không tự hủy suất.
 - **Web:** form admin có các trường mới, khi gặp 409 thì hỏi xác nhận rồi gửi lại với `force`. Trang phim hiện trailer nhúng và thông tin mới.
-- **Test:** DTO, CHECK ở DB, 409 rồi `force`. Cập nhật `docs/erd.md`.
+- **Test:** DTO, CHECK ở DB, 409 rồi `force`. Cập nhật `docs/architecture/erd.md`.
 
 ### UC-A02 Thiết kế sơ đồ ghế
 - **Đã có:** `Room(rows, cols)`, `Seat(type, coupleGroup, isActive)` (`COUPLE` = Sweetbox), `PATCH /admin/rooms/:id/seats` kiểm tra cặp. Sơ đồ đang bị khóa (`409 ROOM_IN_USE`) khi phòng còn suất sắp chiếu.
@@ -132,7 +132,7 @@ Chủ dự án giao Claude tự quyết ngày 04/12/2026.
 - Mỗi UC chia 2–4 PR nhỏ hoặc một PR nhiều commit nhỏ (db → api → web → docs). Merge commit, chỉ merge khi CI xanh.
 - Migration chỉ thêm (expand-only).
 - Enum mới phải cập nhật `packages/shared`, rồi chạy `pnpm --filter @ticketify/shared build`.
-- Bảng hoặc cột mới phải thêm vào `docs/erd.md`.
+- Bảng hoặc cột mới phải thêm vào `docs/architecture/erd.md`.
 
 ## 6. Tiến độ
 
