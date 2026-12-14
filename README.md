@@ -14,7 +14,13 @@ amount.
 Solo full-stack project: NestJS, React, PostgreSQL, Redis. I did the requirements, data model, API,
 UI, tests, CI and load tests.
 
-> No public demo yet. Everything runs locally with Docker Compose. [Run it in about 10 minutes](#run-it-locally).
+> No hosted instance yet: watch the [demo video](#demo), or run it yourself. Everything runs locally with Docker Compose. [Run it in about 10 minutes](#run-it-locally).
+
+## Demo
+
+[![Ticketify demo](https://img.youtube.com/vi/lm-dDgaNa2Q/maxresdefault.jpg)](https://www.youtube.com/watch?v=lm-dDgaNa2Q)
+
+Watch on YouTube. The video is recorded by `pnpm demo:record` (see [Demo automation](#demo-automation)).
 
 ## Screenshots
 
@@ -117,6 +123,24 @@ because every hold and every payment is decided by row locks and constraints in 
 - Seat hold, expiry, cancel and lock order: [sequence-hold.md](docs/architecture/sequence-hold.md)
 - Database (47 tables): [erd.md](docs/architecture/erd.md), core tables: [erd-core.svg](docs/architecture/erd-core.svg)
 
+## Booking lifecycle and tickets
+
+```text
+booking  PENDING ──► CONFIRMED | EXPIRED | NEEDS_REVIEW      (later: REFUNDED, EXCHANGED)
+seat     AVAILABLE ──► HELD ──► SOLD          (HELD ──► AVAILABLE when a hold expires or is cancelled)
+ticket   ISSUED ──► CHECKED_IN | VOID
+```
+
+- **Hold:** one transaction marks the seats `HELD` and creates a `PENDING` booking, all or nothing.
+- **Confirm:** the SePay webhook (online) or a cash/card sale at the counter (POS) marks the seats
+  `SOLD`, the booking `CONFIRMED` and issues one ticket per seat, in one transaction.
+- **Expire or cancel:** a delayed BullMQ job (plus a sweep) or the customer ends the hold; the seats
+  go back to `AVAILABLE` and every open seat map hears it over Socket.IO.
+- **Tickets:** each carries a code signed with HMAC-SHA256, shown as a QR code. The worker renders
+  the PDF, stores it in S3-compatible storage and emails it. At the door the signature is checked
+  and a ticket gets in once (`ALREADY_USED` the second time). Only the booking's own account can
+  read its tickets; anyone else gets `404`.
+
 ## Tech stack
 
 | Area | Tools |
@@ -195,6 +219,26 @@ Every pull request runs lint, typecheck, unit tests, integration tests with the 
 build. Playwright runs when app code changes. The contention and failure scenarios (A–D, shutdown)
 have their own workflows on Linux. Measured results: [load-test.md](docs/operations/load-test.md).
 
+## Demo automation
+
+A separate Playwright runner drives the real app (API, worker, web build) through six journeys on
+its own database, checks every state it shows against the API, and records the demo video. No
+payment gateway is involved: a booking is confirmed by a cash sale at the counter.
+
+| Command | What it does |
+|---|---|
+| `pnpm demo:setup` | Create, migrate and seed the `ticketify_demo` database (TMDB token needed), snapshot it |
+| `pnpm demo:check` | Readiness of Postgres, Redis, storage, the snapshot, ffmpeg |
+| `pnpm demo:reset` | Restore the demo database from the snapshot, flush the demo Redis database |
+| `pnpm demo:run` | Run every scenario fast, without video |
+| `pnpm demo:record` | Run them recorded at 1080p with captions, then build the MP4s (needs `ffmpeg`) and `manifest.json` |
+| `pnpm demo:validate` | Check the artifacts: present, non-empty, scenarios passed, no secret in logs |
+
+Scenarios: discovery, customer booking (hold and cancel), two sessions racing for one seat (one
+wins, the other gets `409`, the hold expires and the seat is released live), the counter sale to a
+checked-in QR ticket, admin and cinema-manager scopes, and a technical segment. Details:
+[demo.md](docs/development/demo.md).
+
 ## Project structure
 
 ```text
@@ -205,6 +249,7 @@ apps/
     test/         integration tests and contention scenarios
   web/            React SPA: customer site, /staff, /manager, /admin
     e2e/          Playwright tests
+    demo/         Playwright demo runner: scenarios, recording, video composition
 packages/
   shared/         enums and zod schemas shared by api and web
 docs/             architecture, product rules, operations, development guide
