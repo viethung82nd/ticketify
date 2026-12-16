@@ -33,10 +33,9 @@ export const AuditAction = {
   CINEMA_MANAGER_REMOVED: 'cinema.manager_removed',
   /** An admin opened (ACTIVE) or closed (INACTIVE) a cinema. */
   CINEMA_STATUS_CHANGED: 'cinema.status_changed',
-  /** UC-M10: a manager created an employee of their cinema, changed one, or planned shifts. */
+  /** UC-M10: a manager created an employee of their cinema, or changed one. */
   STAFF_CREATED: 'staff.created',
   STAFF_UPDATED: 'staff.updated',
-  STAFF_SHIFTS_SET: 'staff.shifts_set',
   /** UC-M01: a showtime without bookings moved or its audio changed; cancelled; a day copied. */
   SHOWTIME_UPDATED: 'showtime.updated',
   SHOWTIME_CANCELLED: 'showtime.cancelled',

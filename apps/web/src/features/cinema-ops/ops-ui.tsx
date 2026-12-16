@@ -50,7 +50,6 @@ const MESSAGES: Record<string, string> = {
   [ApprovalErrorCode.TOO_MANY_ATTEMPTS]: 'Nhập sai PIN quá nhiều lần. Thử lại sau 15 phút.',
   [CinemaOpsErrorCode.STAFF_NOT_FOUND]: 'Nhân viên này không thuộc rạp.',
   [CinemaOpsErrorCode.ROLE_NOT_ALLOWED]: 'Quản lý rạp chỉ gán được vai trò bán vé hoặc soát vé.',
-  [CinemaOpsErrorCode.INVALID_SHIFTS]: 'Có ca nằm ngoài tuần đang xếp hoặc của nhân viên bị khóa.',
   [CinemaOpsErrorCode.ROOM_HAS_UPCOMING_SHOWTIMES]:
     'Phòng còn suất chiếu sắp tới trong khoảng này. Đổi phòng hoặc hủy các suất đó trước.',
   [CinemaOpsErrorCode.SEATS_HAVE_BOOKINGS]:

@@ -56,15 +56,12 @@ import {
   type ScheduleCopyResult,
   scheduleCopyResultSchema,
   type SeatMaintenanceRequest,
-  type SetWeekShiftsRequest,
   type TicketPrint,
   ticketPrintSchema,
   type UpdateEmployeeRequest,
   type UpdateFeedback,
   type UpdateRoomStatusRequest,
   type UpdateShowtimeRequest,
-  type WeekShifts,
-  weekShiftsSchema,
 } from '@ticketify/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -80,7 +77,6 @@ const list =
 export const opsKeys = {
   all: (cinemaId: string) => ['ops', cinemaId] as const,
   staff: (cinemaId: string) => ['ops', cinemaId, 'staff'] as const,
-  week: (cinemaId: string, weekStart: string) => ['ops', cinemaId, 'week', weekStart] as const,
   occupancy: (cinemaId: string, date: string) => ['ops', cinemaId, 'occupancy', date] as const,
   maintenance: (cinemaId: string, roomId: string) =>
     ['ops', cinemaId, 'maintenance', roomId] as const,
@@ -110,7 +106,7 @@ export function useOpsMutation<TArgs, TResult>(
   });
 }
 
-// ─── UC-M10 employees and weekly shifts ───
+// ─── UC-M10 employees ───
 
 export const listEmployees = async (cinemaId: string): Promise<CinemaEmployee[]> =>
   list(cinemaEmployeeSchema)((await apiClient.get<unknown>(`${m(cinemaId)}/staff`)).data);
@@ -125,20 +121,9 @@ export const lockEmployee = (cinemaId: string, userId: string, reason: string) =
   apiClient.post(`${m(cinemaId)}/staff/${userId}/lock`, { reason });
 export const unlockEmployee = (cinemaId: string, userId: string) =>
   apiClient.post(`${m(cinemaId)}/staff/${userId}/unlock`);
-export const getWeek = async (cinemaId: string, weekStart: string): Promise<WeekShifts> =>
-  weekShiftsSchema.parse(
-    (await apiClient.get<unknown>(`${m(cinemaId)}/shifts`, { params: { weekStart } })).data,
-  );
-export const setWeek = (cinemaId: string, body: SetWeekShiftsRequest) =>
-  apiClient.put(`${m(cinemaId)}/shifts`, body);
 
 export const useEmployees = (cinemaId: string) =>
   useQuery({ queryKey: opsKeys.staff(cinemaId), queryFn: () => listEmployees(cinemaId) });
-export const useWeek = (cinemaId: string, weekStart: string) =>
-  useQuery({
-    queryKey: opsKeys.week(cinemaId, weekStart),
-    queryFn: () => getWeek(cinemaId, weekStart),
-  });
 
 // ─── UC-M01 / M02 schedule ───
 

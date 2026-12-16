@@ -6,19 +6,14 @@ import {
   CinemaOpsErrorCode,
   Role,
   type StaffScope,
-  type StaffShiftEntry,
-  type WeekShifts,
 } from '@ticketify/shared';
 import request from 'supertest';
 import { roomsInScope } from '../../../src/common/room-scope';
 import { bodyOf, errorOf } from '../../support/http';
-import { cinemaOpsHarness, NOW } from './harness';
+import { cinemaOpsHarness } from './harness';
 
-/** Monday of the week after NOW (2026-12-01 is a Tuesday). */
-const WEEK = '2026-12-07';
-
-/** UC-M10: employees and shifts of a cinema, scoped to the manager's cinema. */
-describe('UC-M10 employees and shifts (real Postgres + Redis)', () => {
+/** UC-M10: employees of a cinema, scoped to the manager's cinema. */
+describe('UC-M10 employees (real Postgres + Redis)', () => {
   const h = cinemaOpsHarness();
 
   const employee = (overrides: Record<string, unknown> = {}) => ({
@@ -258,88 +253,5 @@ describe('UC-M10 employees and shifts (real Postgres + Redis)', () => {
       const res = await h.as(actor, 'post', `/manager/cinemas/${a.cinema.id}/staff`, employee());
       expect(res.status).toBe(403);
     }
-  });
-
-  describe('weekly shifts', () => {
-    it('plans a week, replaces it as a whole, and the employee sees their shifts', async () => {
-      const a = await h.cinemaWithManager();
-      const s1 = await h.staffOf(a.cinema.id);
-      const s2 = await h.staffOf(a.cinema.id, Role.TICKET_CHECKER);
-      const path = `/manager/cinemas/${a.cinema.id}/shifts`;
-      const first = await h.as(a.manager.id, 'put', path, {
-        weekStart: WEEK,
-        entries: [
-          { userId: s1.id, date: WEEK, slot: 'MORNING' },
-          { userId: s1.id, date: WEEK, slot: 'MORNING' },
-          { userId: s2.id, date: '2026-12-13', slot: 'EVENING' },
-        ],
-      });
-      expect(first.status).toBe(200);
-      expect(bodyOf<WeekShifts>(first).entries).toHaveLength(2);
-
-      const second = await h.as(a.manager.id, 'put', path, {
-        weekStart: WEEK,
-        entries: [{ userId: s2.id, date: '2026-12-08', slot: 'AFTERNOON' }],
-      });
-      expect(bodyOf<WeekShifts>(second).entries).toEqual([
-        { userId: s2.id, date: '2026-12-08', slot: 'AFTERNOON', fullName: s2.fullName },
-      ]);
-      const read = bodyOf<WeekShifts>(await h.as(a.manager.id, 'get', `${path}?weekStart=${WEEK}`));
-      expect(read.entries).toHaveLength(1);
-
-      const mine = bodyOf<StaffShiftEntry[]>(await h.as(s2.id, 'get', '/staff/my-shifts'));
-      expect(mine).toEqual([expect.objectContaining({ date: '2026-12-08', slot: 'AFTERNOON' })]);
-    });
-
-    it('refuses a day outside the week, a non-Monday, another cinema’s employee and a suspended one', async () => {
-      const a = await h.cinemaWithManager();
-      const b = await h.cinemaWithManager();
-      const mine = await h.staffOf(a.cinema.id);
-      const theirs = await h.staffOf(b.cinema.id);
-      const locked = await h.staffOf(a.cinema.id);
-      await h.ctx.db.prisma.user.update({
-        where: { id: locked.id },
-        data: { lockedAt: new Date(NOW), lockedReason: 'x' },
-      });
-      const path = `/manager/cinemas/${a.cinema.id}/shifts`;
-
-      const outside = await h.as(a.manager.id, 'put', path, {
-        weekStart: WEEK,
-        entries: [{ userId: mine.id, date: '2026-12-14', slot: 'MORNING' }],
-      });
-      expect(outside.status).toBe(422);
-      expect(errorOf(outside).code).toBe(CinemaOpsErrorCode.INVALID_SHIFTS);
-
-      const tuesday = await h.as(a.manager.id, 'put', path, {
-        weekStart: '2026-12-08',
-        entries: [],
-      });
-      expect(tuesday.status).toBe(400);
-
-      for (const userId of [theirs.id, locked.id]) {
-        const res = await h.as(a.manager.id, 'put', path, {
-          weekStart: WEEK,
-          entries: [{ userId, date: WEEK, slot: 'MORNING' }],
-        });
-        expect(res.status).toBe(422);
-      }
-      expect(await h.ctx.db.prisma.staffShift.count({ where: { cinemaId: a.cinema.id } })).toBe(0);
-    });
-
-    it('the database refuses a shift at a cinema the employee does not work for', async () => {
-      const a = await h.cinemaWithManager();
-      const b = await h.cinemaWithManager();
-      const staff = await h.staffOf(a.cinema.id);
-      await expect(
-        h.ctx.db.prisma.staffShift.create({
-          data: {
-            cinemaId: b.cinema.id,
-            userId: staff.id,
-            date: new Date('2026-12-07'),
-            slot: 'MORNING',
-          },
-        }),
-      ).rejects.toThrow();
-    });
   });
 });

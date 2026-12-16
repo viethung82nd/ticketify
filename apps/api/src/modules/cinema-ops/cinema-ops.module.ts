@@ -18,7 +18,7 @@ import {
 } from './feedback.controller';
 import { FeedbackService } from './feedback.service';
 import { PerformanceService } from './performance.service';
-import { ManagerStaffController, MyShiftsController } from './manager-staff.controller';
+import { ManagerStaffController } from './manager-staff.controller';
 import { ManagerApprovalService } from './manager-approval.service';
 import { ManagerRefundsController, StaffRefundsController } from './refunds.controller';
 import { RefundsService } from './refunds.service';
@@ -35,7 +35,6 @@ import { RoomOpsService } from './room-ops.service';
   imports: [CinemasModule, PricingModule, RealtimeModule, ReportsModule],
   controllers: [
     ManagerStaffController,
-    MyShiftsController,
     RoomOpsController,
     ManagerRefundsController,
     StaffRefundsController,

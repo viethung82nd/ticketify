@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { AUTH_LIMITS, PHONE_PATTERN, Role, ShiftSlot, STAFF_LIMITS } from '@ticketify/shared';
-import { Transform, Type } from 'class-transformer';
+import { AUTH_LIMITS, PHONE_PATTERN, Role, STAFF_LIMITS } from '@ticketify/shared';
+import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -13,10 +13,9 @@ import {
   Matches,
   MaxLength,
   ValidateIf,
-  ValidateNested,
 } from 'class-validator';
 import { normalizeEmailValue, trimNfcValue, trimValue } from '../../../common/dto/transforms';
-import { IsIsoDate, OptionalNotNull } from '../../../common/dto/validators';
+import { OptionalNotNull } from '../../../common/dto/validators';
 
 /**
  * Any role passes validation, so that asking for ADMIN or CINEMA_MANAGER is answered
@@ -90,39 +89,4 @@ export class LockEmployeeDto {
   @IsString()
   @Length(1, STAFF_LIMITS.lockReasonMax)
   reason: string;
-}
-
-export class ShiftEntryDto {
-  @ApiProperty()
-  @IsUUID()
-  userId: string;
-
-  @ApiProperty({ example: '2026-12-14' })
-  @IsIsoDate()
-  date: string;
-
-  @ApiProperty({ enum: ShiftSlot })
-  @IsIn(Object.values(ShiftSlot))
-  slot: ShiftSlot;
-}
-
-/** Mirrors `setWeekShiftsRequestSchema`. */
-export class SetWeekShiftsDto {
-  @ApiProperty({ example: '2026-12-14', description: 'A Monday' })
-  @IsIsoDate()
-  weekStart: string;
-
-  @ApiProperty({ type: [ShiftEntryDto] })
-  @IsArray()
-  @ArrayMaxSize(STAFF_LIMITS.weekEntriesMax)
-  @ValidateNested({ each: true })
-  @Type(() => ShiftEntryDto)
-  entries: ShiftEntryDto[];
-}
-
-export class WeekQueryDto {
-  @ApiPropertyOptional({ example: '2026-12-14', description: 'A Monday (default: this week)' })
-  @IsOptional()
-  @IsIsoDate()
-  weekStart?: string;
 }

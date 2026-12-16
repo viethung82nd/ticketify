@@ -1,13 +1,10 @@
 import {
-  addDays,
   type CinemaEmployee,
   type CreateEmployeeRequest,
   createEmployeeRequestSchema,
   MANAGEABLE_STAFF_ROLES,
   type ManageableStaffRole,
   Role,
-  ShiftSlot,
-  type StaffShiftEntry,
 } from '@ticketify/shared';
 import { type FormEvent, useState } from 'react';
 import { useParams } from 'react-router';
@@ -25,29 +22,13 @@ import {
   createEmployee,
   lockEmployee,
   setEmployeeRooms,
-  setWeek,
   unlockEmployee,
   updateEmployee,
   useEmployees,
   useOpsMutation,
-  useWeek,
 } from '@/features/cinema-ops/ops-api';
 import { Panel, td, th, useAction } from '@/features/cinema-ops/ops-ui';
 import { useRooms } from '@/features/rooms/use-rooms';
-import { cinemaToday } from '@/lib/cinema-time';
-
-const SLOT_LABELS: Record<ShiftSlot, string> = {
-  [ShiftSlot.MORNING]: 'Sáng',
-  [ShiftSlot.AFTERNOON]: 'Chiều',
-  [ShiftSlot.EVENING]: 'Tối',
-};
-const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-
-/** The Monday of the cinema week holding `date` (YYYY-MM-DD). */
-function mondayOf(date: string): string {
-  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
-  return addDays(date, -((day + 6) % 7));
-}
 
 function NewEmployeeForm({ cinemaId }: { cinemaId: string }) {
   const empty = {
@@ -283,125 +264,17 @@ function Employees({ cinemaId }: { cinemaId: string }) {
   );
 }
 
-const key = (entry: Pick<StaffShiftEntry, 'userId' | 'date' | 'slot'>) =>
-  `${entry.userId}|${entry.date}|${entry.slot}`;
-
-/** The week's roster: tick who works which slot of which day, then save the whole week. */
-function WeekRoster({ cinemaId }: { cinemaId: string }) {
-  const [weekStart, setWeekStart] = useState(() => mondayOf(cinemaToday()));
-  const { data: staff } = useEmployees(cinemaId);
-  const { data: week, error, refetch } = useWeek(cinemaId, weekStart);
-  const [edits, setEdits] = useState<Set<string> | null>(null);
-  const action = useAction();
-  const save = useOpsMutation(cinemaId, (entries: StaffShiftEntry[]) =>
-    setWeek(cinemaId, { weekStart, entries }),
-  );
-  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-  const chosen = edits ?? new Set(week?.entries.map(key));
-  const active = staff?.filter((person) => !person.lockedAt) ?? [];
-
-  const toggle = (k: string) => {
-    const next = new Set(chosen);
-    if (next.has(k)) next.delete(k);
-    else next.add(k);
-    setEdits(next);
-  };
-  const move = (weeks: number) => {
-    setEdits(null);
-    setWeekStart(addDays(weekStart, weeks * 7));
-  };
-  const submit = async () => {
-    const entries = [...chosen].map((k) => {
-      const [userId, date, slot] = k.split('|') as [string, string, ShiftSlot];
-      return { userId, date, slot };
-    });
-    if (await action.run(() => save.mutateAsync(entries))) {
-      setEdits(null);
-      toast({ tone: 'success', title: 'Đã lưu lịch ca tuần' });
-    }
-  };
-
-  if (error) return <ErrorState error={error} onRetry={() => void refetch()} />;
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="outline" onClick={() => move(-1)}>
-          Tuần trước
-        </Button>
-        <span className="text-sm text-cream tabular-nums">
-          {weekStart} → {days[6]}
-        </span>
-        <Button size="sm" variant="outline" onClick={() => move(1)}>
-          Tuần sau
-        </Button>
-        <Button
-          size="sm"
-          className="ml-auto"
-          disabled={!edits || action.busy}
-          onClick={() => void submit()}
-        >
-          Lưu lịch tuần
-        </Button>
-      </div>
-      <FormAlert message={action.error} />
-      <TableScroll label="Lịch ca tuần" busy={!week}>
-        <table className="w-full min-w-[900px] text-left text-sm">
-          <thead>
-            <tr>
-              <th className={th}>Nhân viên</th>
-              {days.map((day, i) => (
-                <th key={day} className={th}>
-                  {WEEKDAYS[i]} {day.slice(8)}/{day.slice(5, 7)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {active.map((person) => (
-              <tr key={person.id} className="border-t border-line/10">
-                <td className={`${td} text-cream`}>{person.fullName}</td>
-                {days.map((date) => (
-                  <td key={date} className={td}>
-                    <div className="flex flex-col gap-1">
-                      {Object.values(ShiftSlot).map((slot) => {
-                        const k = key({ userId: person.id, date, slot });
-                        return (
-                          <label key={slot} className="flex items-center gap-1.5 text-xs">
-                            <input
-                              type="checkbox"
-                              checked={chosen.has(k)}
-                              onChange={() => toggle(k)}
-                            />
-                            {SLOT_LABELS[slot]}
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </TableScroll>
-    </div>
-  );
-}
-
-/** `/manager/cinemas/:cinemaId/team` (UC-M10): the cinema's employees and their weekly shifts. */
+/** `/manager/cinemas/:cinemaId/team` (UC-M10): the cinema's employees and their accounts. */
 export function ManagerTeamPage() {
   const { cinemaId = '' } = useParams();
   return (
-    <AdminShell title="Nhân sự" description="Tài khoản nhân viên của rạp và lịch ca theo tuần.">
+    <AdminShell title="Nhân sự" description="Tài khoản nhân viên của rạp.">
       <div className="space-y-6 pb-10">
         <Panel title="Thêm nhân viên">
           <NewEmployeeForm cinemaId={cinemaId} />
         </Panel>
         <Panel title="Nhân viên">
           <Employees cinemaId={cinemaId} />
-        </Panel>
-        <Panel title="Lịch ca">
-          <WeekRoster cinemaId={cinemaId} />
         </Panel>
       </div>
     </AdminShell>

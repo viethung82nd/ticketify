@@ -9,7 +9,6 @@ import {
   Patch,
   Post,
   Put,
-  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -21,13 +20,7 @@ import {
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import {
-  type CinemaEmployee,
-  Role,
-  STAFF_AREA_ROLES,
-  type StaffShiftEntry,
-  type WeekShifts,
-} from '@ticketify/shared';
+import { type CinemaEmployee, Role } from '@ticketify/shared';
 import { type AuthUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CinemaAccessGuard } from '../cinemas/cinema-access.guard';
@@ -35,15 +28,13 @@ import {
   CreateEmployeeDto,
   LockEmployeeDto,
   SetRoomScopeDto,
-  SetWeekShiftsDto,
   UpdateEmployeeDto,
-  WeekQueryDto,
 } from './dto/staff.dto';
 import { EmployeesService } from './employees.service';
 
 const uuid = new ParseUUIDPipe();
 
-/** UC-M10: employees and weekly shifts of one cinema. */
+/** UC-M10: employees of one cinema. */
 @ApiTags('manager: staff')
 @ApiBearerAuth()
 @ApiForbiddenResponse({ description: 'FORBIDDEN, ROLE_NOT_ALLOWED (ADMIN / CINEMA_MANAGER asked)' })
@@ -113,39 +104,5 @@ export class ManagerStaffController {
     @Param('userId', uuid) userId: string,
   ): Promise<CinemaEmployee> {
     return this.employees.unlock(actor.id, cinemaId, userId);
-  }
-
-  @Get('shifts')
-  @ApiOkResponse({ description: 'Shifts of the week starting on weekStart (a Monday)' })
-  weekShifts(
-    @Param('cinemaId') cinemaId: string,
-    @Query() query: WeekQueryDto,
-  ): Promise<WeekShifts> {
-    return this.employees.weekShifts(cinemaId, query.weekStart);
-  }
-
-  @Put('shifts')
-  @ApiUnprocessableEntityResponse({ description: 'INVALID_SHIFTS' })
-  setWeekShifts(
-    @CurrentUser() actor: AuthUser,
-    @Param('cinemaId') cinemaId: string,
-    @Body() dto: SetWeekShiftsDto,
-  ): Promise<WeekShifts> {
-    return this.employees.setWeekShifts(actor.id, cinemaId, dto);
-  }
-}
-
-/** UC-M10: a member of staff sees their own shifts. */
-@ApiTags('staff')
-@ApiBearerAuth()
-@Roles(...STAFF_AREA_ROLES)
-@Controller('staff')
-export class MyShiftsController {
-  constructor(private readonly employees: EmployeesService) {}
-
-  @Get('my-shifts')
-  @ApiOkResponse({ description: 'The next 14 cinema days' })
-  mine(@CurrentUser() actor: AuthUser): Promise<StaffShiftEntry[]> {
-    return this.employees.myShifts(actor.id);
   }
 }

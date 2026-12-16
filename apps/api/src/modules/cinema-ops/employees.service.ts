@@ -1,29 +1,20 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
-  addDays,
   AdminUserErrorCode,
   AuthErrorCode,
   type CinemaEmployee,
   CinemaOpsErrorCode,
   MANAGEABLE_STAFF_ROLES,
   Role,
-  type WeekShifts,
 } from '@ticketify/shared';
-import { apiException, validationFailed } from '../../common/errors/api-error';
-import { formatIsoDate, parseIsoDate } from '../../common/calendar-date';
+import { apiException } from '../../common/errors/api-error';
 import type { Prisma } from '../../generated/prisma/client';
 import { AuditAction, AuditEntity, writeAuditLog } from '../../infra/audit/audit-log';
 import { ClockService } from '../../infra/clock/clock.service';
 import { isPrismaError, PrismaErrorCode } from '../../infra/prisma/prisma-errors';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { PasswordHasher } from '../auth/password/password-hasher';
-import { PricingService } from '../pricing/pricing.service';
-import type {
-  CreateEmployeeDto,
-  LockEmployeeDto,
-  SetWeekShiftsDto,
-  UpdateEmployeeDto,
-} from './dto/staff.dto';
+import type { CreateEmployeeDto, LockEmployeeDto, UpdateEmployeeDto } from './dto/staff.dto';
 
 type Tx = Prisma.TransactionClient;
 
@@ -78,9 +69,9 @@ const toView = (row: MemberRow): CinemaEmployee => ({
 });
 
 /**
- * UC-M10: the employees of one cinema and their weekly shifts. Every method takes the cinema from
+ * UC-M10: the employees of one cinema. Every method takes the cinema from
  * the path (CinemaAccessGuard); an employee of another cinema is 404 like a missing one. A manager
- * can only create, change, suspend and plan POS_STAFF and TICKET_CHECKER of their own cinema; the
+ * can only create, change and suspend POS_STAFF and TICKET_CHECKER of their own cinema; the
  * one-cinema-per-employee rule is the `cinema_staff` primary key.
  */
 @Injectable()
@@ -89,7 +80,6 @@ export class EmployeesService {
     private readonly prisma: PrismaService,
     private readonly clock: ClockService,
     private readonly hasher: PasswordHasher,
-    private readonly pricing: PricingService,
   ) {}
 
   async list(cinemaId: string): Promise<CinemaEmployee[]> {
@@ -317,115 +307,6 @@ export class EmployeesService {
     });
   }
 
-  // ─── Shifts ───
-
-  async weekShifts(cinemaId: string, weekStart?: string): Promise<WeekShifts> {
-    const start = weekStart ?? this.thisMonday();
-    this.assertMonday(start);
-    const rows = await this.prisma.staffShift.findMany({
-      where: {
-        cinemaId,
-        date: { gte: parseIsoDate(start), lte: parseIsoDate(addDays(start, 6)) },
-      },
-      select: { userId: true, date: true, slot: true, member: { select: { user: true } } },
-      orderBy: [{ date: 'asc' }, { slot: 'asc' }],
-    });
-    return {
-      weekStart: start,
-      entries: rows.map((row) => ({
-        userId: row.userId,
-        date: formatIsoDate(row.date),
-        slot: row.slot,
-        fullName: row.member.user.fullName,
-      })),
-    };
-  }
-
-  /** Replaces the cinema's shifts of that week, all or nothing. */
-  async setWeekShifts(
-    actorId: string,
-    cinemaId: string,
-    dto: SetWeekShiftsDto,
-  ): Promise<WeekShifts> {
-    this.assertMonday(dto.weekStart);
-    const last = addDays(dto.weekStart, 6);
-    const entries = [
-      ...new Map(dto.entries.map((e) => [`${e.userId}|${e.date}|${e.slot}`, e])).values(),
-    ];
-    const outside = entries.filter((e) => e.date < dto.weekStart || e.date > last);
-    if (outside.length > 0) {
-      throw apiException(
-        HttpStatus.UNPROCESSABLE_ENTITY,
-        CinemaOpsErrorCode.INVALID_SHIFTS,
-        'Every shift must fall in the week being planned',
-        { dates: [...new Set(outside.map((e) => e.date))] },
-      );
-    }
-    const now = this.clock.now();
-    await this.prisma.$transaction(async (tx) => {
-      // Serialises two managers planning the same cinema; the staff rows read below are stable.
-      await tx.$executeRaw`SELECT 1 FROM cinemas WHERE id = ${cinemaId}::uuid FOR NO KEY UPDATE`;
-      const userIds = [...new Set(entries.map((e) => e.userId))];
-      const members = await tx.cinemaStaff.findMany({
-        where: { cinemaId, userId: { in: userIds } },
-        select: { userId: true, user: { select: { lockedAt: true } } },
-      });
-      const usable = new Set(members.filter((m) => !m.user.lockedAt).map((m) => m.userId));
-      const refused = userIds.filter((id) => !usable.has(id));
-      if (refused.length > 0) {
-        throw apiException(
-          HttpStatus.UNPROCESSABLE_ENTITY,
-          CinemaOpsErrorCode.INVALID_SHIFTS,
-          'Shifts can only be given to unlocked employees of this cinema',
-          { userIds: refused },
-        );
-      }
-      const range = { gte: parseIsoDate(dto.weekStart), lte: parseIsoDate(last) };
-      const removed = await tx.staffShift.deleteMany({ where: { cinemaId, date: range } });
-      await tx.staffShift.createMany({
-        data: entries.map((e) => ({
-          cinemaId,
-          userId: e.userId,
-          date: parseIsoDate(e.date),
-          slot: e.slot,
-          createdById: actorId,
-          createdAt: now,
-        })),
-      });
-      await writeAuditLog(
-        tx,
-        {
-          action: AuditAction.STAFF_SHIFTS_SET,
-          entityType: AuditEntity.CINEMA,
-          entityId: cinemaId,
-          actorId,
-          cinemaId,
-          note: `week ${dto.weekStart}`,
-          before: { shifts: removed.count },
-          after: { shifts: entries.length },
-        },
-        now,
-      );
-    });
-    return this.weekShifts(cinemaId, dto.weekStart);
-  }
-
-  /** The signed-in employee's shifts from today for two weeks. */
-  async myShifts(userId: string): Promise<WeekShifts['entries']> {
-    const today = this.pricing.cinemaDay(this.clock.now()).date;
-    const rows = await this.prisma.staffShift.findMany({
-      where: { userId, date: { gte: parseIsoDate(today), lte: parseIsoDate(addDays(today, 13)) } },
-      select: { userId: true, date: true, slot: true, member: { select: { user: true } } },
-      orderBy: [{ date: 'asc' }, { slot: 'asc' }],
-    });
-    return rows.map((row) => ({
-      userId: row.userId,
-      date: formatIsoDate(row.date),
-      slot: row.slot,
-      fullName: row.member.user.fullName,
-    }));
-  }
-
   // ─── Helpers ───
 
   /** Locks the user row of an employee of this cinema; 404 otherwise (another cinema included). */
@@ -439,16 +320,5 @@ export class EmployeesService {
     // An admin may have promoted them since: a manager cannot touch a manager or an admin.
     if (!manageable(member.user.role)) throw roleNotAllowed();
     return member;
-  }
-
-  private thisMonday(): string {
-    const day = this.pricing.cinemaDay(this.clock.now());
-    return addDays(day.date, -((day.weekday + 6) % 7));
-  }
-
-  private assertMonday(date: string): void {
-    if (parseIsoDate(date).getUTCDay() !== 1) {
-      throw validationFailed([{ field: 'weekStart', messages: ['weekStart must be a Monday'] }]);
-    }
   }
 }

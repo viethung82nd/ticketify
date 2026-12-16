@@ -14,7 +14,6 @@ import {
   Role,
   RoomStatus,
   SalesChannel,
-  ShiftSlot,
   TicketStatus,
 } from '../enums.js';
 import { AUTH_LIMITS, PHONE_PATTERN } from './auth.js';
@@ -72,8 +71,6 @@ export const CinemaOpsErrorCode = {
   STAFF_NOT_FOUND: 'STAFF_NOT_FOUND',
   /** UC-M10: a manager may only give the roles POS_STAFF and TICKET_CHECKER. */
   ROLE_NOT_ALLOWED: 'ROLE_NOT_ALLOWED',
-  /** UC-M10: a shift outside the week being planned, or for a suspended employee. */
-  INVALID_SHIFTS: 'INVALID_SHIFTS',
   /** UC-M03 (MC-17): the room has scheduled showtimes still to come in that period. */
   ROOM_HAS_UPCOMING_SHOWTIMES: 'ROOM_HAS_UPCOMING_SHOWTIMES',
   /** UC-M03 3a: some seats are held or sold in showtimes to come; `details.affected`. */
@@ -81,13 +78,13 @@ export const CinemaOpsErrorCode = {
 } as const;
 export type CinemaOpsErrorCode = (typeof CinemaOpsErrorCode)[keyof typeof CinemaOpsErrorCode];
 
-// ─── UC-M10 employees and shifts ───
+// ─── UC-M10 employees ───
 
 /** The only roles a cinema manager can give (no ADMIN, no CINEMA_MANAGER: MC-26). */
 export const MANAGEABLE_STAFF_ROLES = [Role.POS_STAFF, Role.TICKET_CHECKER] as const;
 export type ManageableStaffRole = (typeof MANAGEABLE_STAFF_ROLES)[number];
 
-export const STAFF_LIMITS = { lockReasonMax: 200, weekEntriesMax: 300 } as const;
+export const STAFF_LIMITS = { lockReasonMax: 200 } as const;
 
 export const createEmployeeRequestSchema = z.object({
   email: z.email().max(AUTH_LIMITS.emailMax),
@@ -124,28 +121,6 @@ export const cinemaEmployeeSchema = z.object({
   assignedAt: z.string(),
 });
 export type CinemaEmployee = z.infer<typeof cinemaEmployeeSchema>;
-
-export const staffShiftSchema = z.object({
-  userId: z.uuid(),
-  /** Cinema calendar day, YYYY-MM-DD. */
-  date: z.iso.date(),
-  slot: z.enum(ShiftSlot),
-});
-export type StaffShiftEntry = z.infer<typeof staffShiftSchema>;
-
-/** `PUT …/shifts`: replaces every shift of the cinema in the week starting on `weekStart`. */
-export const setWeekShiftsRequestSchema = z.object({
-  /** A Monday. */
-  weekStart: z.iso.date(),
-  entries: z.array(staffShiftSchema).max(STAFF_LIMITS.weekEntriesMax),
-});
-export type SetWeekShiftsRequest = z.infer<typeof setWeekShiftsRequestSchema>;
-
-export const weekShiftsSchema = z.object({
-  weekStart: z.iso.date(),
-  entries: z.array(staffShiftSchema.extend({ fullName: z.string() })),
-});
-export type WeekShifts = z.infer<typeof weekShiftsSchema>;
 
 // ─── UC-M03 room status and long-term seat maintenance ───
 
