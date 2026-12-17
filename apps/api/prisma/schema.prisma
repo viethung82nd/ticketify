@@ -279,6 +279,7 @@ model User {
   cinemaStaff           CinemaStaff?           @relation("CinemaStaffMember")
   staffAssigned         CinemaStaff[]          @relation("CinemaStaffAssignedBy")
   shiftsCreated         StaffShift[]           @relation("StaffShiftCreatedBy")
+  shiftsCancelled       StaffShift[]           @relation("StaffShiftCancelledBy")
   refundsRequested      RefundRequest[]        @relation("RefundRequestedBy")
   refundsDecided        RefundRequest[]        @relation("RefundDecidedBy")
   exchangesApproved     BookingExchange[]
@@ -451,21 +452,27 @@ model MovieGenre {
 /// A cinema location (docs/product/multi-cinema.md). Movies, prices, combos and vouchers are shared by
 /// every cinema; rooms (and through them showtimes and bookings) belong to exactly one.
 model Cinema {
-  id             String       @id @default(uuid(7)) @db.Uuid
+  id                   String       @id @default(uuid(7)) @db.Uuid
   /// Short code, upper-case A–Z, 0–9 and '-', 2–20 characters (CHECK cinemas_code_check).
-  code           String       @unique
-  name           String
-  address        String
+  code                 String       @unique
+  name                 String
+  address              String
   /// ROADMAP C.4: the movie page groups cinemas by city.
-  city           String       @default("TP. Hồ Chí Minh")
-  phone          String?
-  email          String?
+  city                 String       @default("TP. Hồ Chí Minh")
+  phone                String?
+  email                String?
   /// INACTIVE: hidden from customers and no new holds; bookings already made are unaffected.
-  status         CinemaStatus @default(INACTIVE)
+  status               CinemaStatus @default(INACTIVE)
   /// Minutes after 00:00 of the cinema day (1440 = midnight, 1500 = 01:00). CHECK 600..1800.
-  closingMinutes Int          @default(1440) @map("closing_minutes")
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  closingMinutes       Int          @default(1440) @map("closing_minutes")
+  /// UC-M08: a till sells until its roster assignment's end_at + this many minutes (warning
+  /// from end_at), then only hands over. CHECK 0..240. No screen edits it yet.
+  overtimeGraceMinutes Int          @default(30) @map("overtime_grace_minutes")
+  /// UC-M10: most hours one employee may be rostered for on one cinema day (shifts added up by
+  /// their date). CHECK 1..24. No screen edits it yet.
+  maxDailyShiftHours   Int          @default(12) @map("max_daily_shift_hours")
+  createdAt            DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   rooms                 Room[]
   managers              CinemaManager[]
@@ -476,6 +483,8 @@ model Cinema {
   reprints              TicketReprint[]
   inventoryTransactions InventoryTransaction[]
   posShifts             PosShift[]
+  shiftTemplates        ShiftTemplate[]
+  counters              Counter[]
   feedback              CinemaFeedback[]
   fans                  User[]                 @relation("FavoriteCinema")
 
@@ -522,32 +531,84 @@ model CinemaStaff {
   @@map("cinema_staff")
 }
 
-/// Part of the cinema day a member of staff works (UC-M10).
-enum ShiftSlot {
-  MORNING
-  AFTERNOON
-  EVENING
+/// A shift of a cinema's day (UC-M10), on the cinema wall clock (CINEMA_TZ). An end_time not after
+/// start_time ends on the next day (Tối 18:00–01:00). Trigger cinemas_default_shift_templates gives
+/// every new cinema Sáng 08:00–14:00, Chiều 14:00–20:00, Tối 18:00–01:00.
+model ShiftTemplate {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  cinemaId  String   @map("cinema_id") @db.Uuid
+  name      String
+  startTime DateTime @map("start_time") @db.Time(0)
+  endTime   DateTime @map("end_time") @db.Time(0)
+  isActive  Boolean  @default(true) @map("is_active")
+  /// Counter staff (POS_STAFF) the shift needs; the roster grid marks fewer as short. 0: none
+  /// needed. CHECK 0..20. Display only, no screen edits it yet.
+  minCounterStaff Int @default(1) @map("min_counter_staff")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  @@map("shift_slot")
+  cinema      Cinema       @relation(fields: [cinemaId], references: [id], onDelete: Cascade)
+  assignments StaffShift[]
+
+  @@unique([cinemaId, name])
+  @@map("shift_templates")
 }
 
-/// One planned shift of a cinema's employee (UC-M10). The composite FK to cinema_staff keeps it at
-/// the cinema they work for. Informative: it does not gate sign-in (MC-27).
+/// A till counter of a cinema (UC-M08): Q01, Q02… (CHECK ^[A-Z0-9-]{1,10}$), unique in the
+/// cinema. Never deleted, only switched off. Trigger cinemas_default_counters gives every new
+/// cinema Q01 and Q02.
+model Counter {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  cinemaId  String   @map("cinema_id") @db.Uuid
+  code      String
+  name      String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  cinema    Cinema     @relation(fields: [cinemaId], references: [id], onDelete: Cascade)
+  posShifts PosShift[]
+
+  @@unique([cinemaId, code])
+  @@map("counters")
+}
+
+enum ShiftAssignmentStatus {
+  ACTIVE
+  CANCELLED
+
+  @@map("shift_assignment_status")
+}
+
+/// One employee rostered for one shift template on one cinema day (UC-M10). The composite FK to
+/// cinema_staff keeps it at the cinema they work for. start_at/end_at = date + the template's hours
+/// when it was planned. Never deleted by the roster: cancelling sets CANCELLED (CHECK: CANCELLED ⇔
+/// cancelled_at). One ACTIVE row per (user, date, shift): partial unique index staff_shifts_active_key
+/// (user_id, date, shift_id) WHERE status = 'ACTIVE', managed in SQL (migration
+/// 20261217100000_shift_templates; Prisma cannot declare a partial index), so CANCELLED rows of the
+/// same key pile up as history.
+/// A POS_STAFF opens a till only inside an ACTIVE one (pos_shifts.shift_assignment_id).
 model StaffShift {
-  id          String    @id @default(uuid(7)) @db.Uuid
-  cinemaId    String    @map("cinema_id") @db.Uuid
-  userId      String    @map("user_id") @db.Uuid
-  /// Cinema calendar day.
-  date        DateTime  @db.Date
-  slot        ShiftSlot
-  createdById String?   @map("created_by_id") @db.Uuid
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  id            String                @id @default(uuid(7)) @db.Uuid
+  cinemaId      String                @map("cinema_id") @db.Uuid
+  userId        String                @map("user_id") @db.Uuid
+  /// Cinema calendar day the shift starts on.
+  date          DateTime              @db.Date
+  shiftId       String                @map("shift_id") @db.Uuid
+  startAt       DateTime              @map("start_at") @db.Timestamptz(3)
+  endAt         DateTime              @map("end_at") @db.Timestamptz(3)
+  status        ShiftAssignmentStatus @default(ACTIVE)
+  createdById   String?               @map("created_by_id") @db.Uuid
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  cancelledById String?               @map("cancelled_by_id") @db.Uuid
+  cancelledAt   DateTime?             @map("cancelled_at") @db.Timestamptz(3)
 
-  member    CinemaStaff @relation(fields: [userId, cinemaId], references: [userId, cinemaId], onDelete: Cascade)
-  createdBy User?       @relation("StaffShiftCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  member      CinemaStaff   @relation(fields: [userId, cinemaId], references: [userId, cinemaId], onDelete: Cascade)
+  shift       ShiftTemplate @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  createdBy   User?         @relation("StaffShiftCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  cancelledBy User?         @relation("StaffShiftCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
+  posShifts   PosShift[]
 
-  @@unique([userId, date, slot])
   @@index([cinemaId, date])
+  @@index([userId, startAt])
   @@map("staff_shifts")
 }
 
@@ -1526,29 +1587,36 @@ enum PosShiftStatus {
 /// diff ≠ 0 ⇒ explanation; handover_variance = handover_cash − handover_expected.
 /// Trigger pos_shift_must_be_open on payments, concession_orders and refund_requests.
 model PosShift {
-  id               String         @id @default(uuid(7)) @db.Uuid
-  cinemaId         String         @map("cinema_id") @db.Uuid
-  staffId          String         @map("staff_id") @db.Uuid
-  status           PosShiftStatus @default(OPEN)
-  openingFloat     Int            @default(0) @map("opening_float")
-  openedAt         DateTime       @map("opened_at") @db.Timestamptz(3)
-  closeRequestedAt DateTime?      @map("close_requested_at") @db.Timestamptz(3)
-  closedAt         DateTime?      @map("closed_at") @db.Timestamptz(3)
-  closedById       String?        @map("closed_by_id") @db.Uuid
-  cashSales        Int?           @map("cash_sales")
-  cardSales        Int?           @map("card_sales")
-  cashRefunds      Int?           @map("cash_refunds")
-  cashSystem       Int?           @map("cash_system")
-  cashActual       Int?           @map("cash_actual")
-  diff             Int?
-  explanation      String?
+  id                String         @id @default(uuid(7)) @db.Uuid
+  cinemaId          String         @map("cinema_id") @db.Uuid
+  staffId           String         @map("staff_id") @db.Uuid
+  status            PosShiftStatus @default(OPEN)
+  openingFloat      Int            @default(0) @map("opening_float")
+  openedAt          DateTime       @map("opened_at") @db.Timestamptz(3)
+  closeRequestedAt  DateTime?      @map("close_requested_at") @db.Timestamptz(3)
+  closedAt          DateTime?      @map("closed_at") @db.Timestamptz(3)
+  closedById        String?        @map("closed_by_id") @db.Uuid
+  cashSales         Int?           @map("cash_sales")
+  cardSales         Int?           @map("card_sales")
+  cashRefunds       Int?           @map("cash_refunds")
+  cashSystem        Int?           @map("cash_system")
+  cashActual        Int?           @map("cash_actual")
+  diff              Int?
+  explanation       String?
   /// Counted notes: { "500000": 2, … }.
-  denominations    Json?
+  denominations     Json?
   /// The seller's own count when ending the shift (CLOSE_REQUESTED), and the system cash then.
-  handoverCash     Int?           @map("handover_cash")
-  handoverExpected Int?           @map("handover_expected")
-  handoverVariance Int?           @map("handover_variance")
-  handoverNote     String?        @map("handover_note")
+  handoverCash      Int?           @map("handover_cash")
+  handoverExpected  Int?           @map("handover_expected")
+  handoverVariance  Int?           @map("handover_variance")
+  handoverNote      String?        @map("handover_note")
+  /// The roster assignment a POS_STAFF opened it in; null for a manager or admin, or if removed.
+  shiftAssignmentId String?        @map("shift_assignment_id") @db.Uuid
+  /// The counter it was opened at; null before counters existed and for a till a card refund or
+  /// a card exchange opened by itself (cash needs a counter). One till OPEN or CLOSE_REQUESTED per
+  /// counter: partial unique index pos_shifts_counter_id_open_key, managed in SQL (migrations
+  /// 20261217110000_counters, 20261217120000_counter_held_until_closed).
+  counterId         String?        @map("counter_id") @db.Uuid
 
   cinema           Cinema            @relation(fields: [cinemaId], references: [id], onDelete: Restrict)
   staff            User              @relation("PosShiftStaff", fields: [staffId], references: [id], onDelete: Restrict)
@@ -1556,8 +1624,11 @@ model PosShift {
   payments         Payment[]
   concessionOrders ConcessionOrder[]
   refunds          RefundRequest[]
+  shiftAssignment  StaffShift?       @relation(fields: [shiftAssignmentId], references: [id], onDelete: SetNull)
+  counter          Counter?          @relation(fields: [counterId], references: [id], onDelete: Restrict)
 
   @@index([cinemaId, openedAt])
+  @@index([shiftAssignmentId])
   @@map("pos_shifts")
 }
 
