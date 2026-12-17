@@ -1,7 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { POS_SHIFT_LIMITS, PosShiftStatus } from '@ticketify/shared';
+import {
+  COUNTER_CODE_PATTERN,
+  COUNTER_LIMITS,
+  POS_SHIFT_LIMITS,
+  PosShiftStatus,
+} from '@ticketify/shared';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsObject,
@@ -9,11 +15,13 @@ import {
   IsString,
   IsUUID,
   Length,
+  Matches,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
 import { trimNfcValue } from '../../../common/dto/transforms';
+import { OptionalNotNull } from '../../../common/dto/validators';
 import { ManagerApprovalDto } from './refund.dto';
 
 /** Mirrors `openPosShiftSchema`. */
@@ -21,6 +29,10 @@ export class OpenPosShiftDto {
   @ApiProperty()
   @IsUUID()
   cinemaId: string;
+
+  @ApiProperty({ description: 'An active counter of that cinema with no till open' })
+  @IsUUID()
+  counterId: string;
 
   @ApiProperty({ example: 2_000_000 })
   @IsInt()
@@ -71,4 +83,48 @@ export class PosShiftListQueryDto {
   @IsOptional()
   @IsIn(Object.values(PosShiftStatus))
   status?: PosShiftStatus;
+
+  @ApiPropertyOptional({ description: 'Only the tills of this counter' })
+  @IsOptional()
+  @IsUUID()
+  counterId?: string;
+}
+
+export class TillOptionsQueryDto {
+  @ApiProperty()
+  @IsUUID()
+  cinemaId: string;
+}
+
+const upperTrim = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? value.trim().toUpperCase() : value;
+
+/** Mirrors `createCounterRequestSchema`. */
+export class CreateCounterDto {
+  @ApiProperty({ example: 'Q03', description: 'A–Z, 0–9, "-", 1–10 chars; upper-cased' })
+  @Transform(upperTrim)
+  @IsString()
+  @Matches(COUNTER_CODE_PATTERN)
+  code: string;
+
+  @ApiProperty({ example: 'Quầy 3', maxLength: COUNTER_LIMITS.nameMax })
+  @Transform(trimNfcValue)
+  @IsString()
+  @Length(1, COUNTER_LIMITS.nameMax)
+  name: string;
+}
+
+/** Mirrors `updateCounterRequestSchema`. */
+export class UpdateCounterDto {
+  @ApiPropertyOptional({ maxLength: COUNTER_LIMITS.nameMax })
+  @OptionalNotNull()
+  @Transform(trimNfcValue)
+  @IsString()
+  @Length(1, COUNTER_LIMITS.nameMax)
+  name?: string;
+
+  @ApiPropertyOptional()
+  @OptionalNotNull()
+  @IsBoolean()
+  isActive?: boolean;
 }

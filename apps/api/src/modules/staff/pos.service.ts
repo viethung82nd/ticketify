@@ -14,6 +14,7 @@ import { apiException } from '../../common/errors/api-error';
 import { assertRoomInScope, type ScopedActor } from '../../common/room-scope';
 import type { Prisma } from '../../generated/prisma/client';
 import { AuditAction, AuditEntity, writeAuditLog } from '../../infra/audit/audit-log';
+import { AppConfig } from '../../config/app-config.service';
 import { ClockService } from '../../infra/clock/clock.service';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { BookingService, type HoldResult } from '../bookings/booking.service';
@@ -84,6 +85,7 @@ export class PosService {
     private readonly seatEvents: SeatEvents,
     private readonly ticketCodes: TicketCodes,
     private readonly approvals: ManagerApprovalService,
+    private readonly config: AppConfig,
   ) {}
 
   async hold(actor: ScopedActor, input: PosHoldInput): Promise<HoldResult> {
@@ -96,7 +98,13 @@ export class PosService {
       await assertRoomInScope(this.prisma, actor, showtime.roomId);
       // No seat is held for a sale that could not be paid: the shift is checked again at checkout.
       await this.prisma.$transaction((tx) =>
-        requireOpenShift(tx, actor.id, showtime.room.cinemaId),
+        requireOpenShift(
+          tx,
+          actor.id,
+          showtime.room.cinemaId,
+          this.clock.now(),
+          this.config.get('CINEMA_TZ'),
+        ),
       );
     }
     return this.bookings.hold({
@@ -179,7 +187,13 @@ export class PosService {
     }
 
     // UC-M08: the money goes into this seller's open shift at the booking's cinema.
-    const posShiftId = await requireOpenShift(tx, actor.id, booking.cinema_id);
+    const posShiftId = await requireOpenShift(
+      tx,
+      actor.id,
+      booking.cinema_id,
+      now,
+      this.config.get('CINEMA_TZ'),
+    );
     const beforeSpecial = booking.subtotal - booking.discount;
     const special = request.managerDiscount?.amount ?? 0;
     if (special > beforeSpecial) {

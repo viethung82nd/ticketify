@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { AUTH_LIMITS, PHONE_PATTERN, Role, ShiftSlot, STAFF_LIMITS } from '@ticketify/shared';
+import { AUTH_LIMITS, PHONE_PATTERN, Role, STAFF_LIMITS } from '@ticketify/shared';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -16,7 +16,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { normalizeEmailValue, trimNfcValue, trimValue } from '../../../common/dto/transforms';
-import { IsIsoDate, OptionalNotNull } from '../../../common/dto/validators';
+import { IsIsoDate, IsIsoInstant, OptionalNotNull } from '../../../common/dto/validators';
 
 /**
  * Any role passes validation, so that asking for ADMIN or CINEMA_MANAGER is answered
@@ -92,32 +92,46 @@ export class LockEmployeeDto {
   reason: string;
 }
 
-export class ShiftEntryDto {
+export class ShiftChangeDto {
   @ApiProperty()
   @IsUUID()
   userId: string;
 
-  @ApiProperty({ example: '2026-12-14' })
+  @ApiProperty({ example: '2026-12-14', description: 'Cinema day the shift starts on' })
   @IsIsoDate()
   date: string;
 
-  @ApiProperty({ enum: ShiftSlot })
-  @IsIn(Object.values(ShiftSlot))
-  slot: ShiftSlot;
+  @ApiProperty({ description: 'A shift template of the cinema' })
+  @IsUUID()
+  shiftId: string;
 }
 
-/** Mirrors `setWeekShiftsRequestSchema`. */
-export class SetWeekShiftsDto {
+/** Mirrors `saveWeekShiftsRequestSchema`. */
+export class SaveWeekShiftsDto {
   @ApiProperty({ example: '2026-12-14', description: 'A Monday' })
   @IsIsoDate()
   weekStart: string;
 
-  @ApiProperty({ type: [ShiftEntryDto] })
+  @ApiProperty({ type: [ShiftChangeDto], description: 'Assignments to create (ACTIVE)' })
   @IsArray()
   @ArrayMaxSize(STAFF_LIMITS.weekEntriesMax)
   @ValidateNested({ each: true })
-  @Type(() => ShiftEntryDto)
-  entries: ShiftEntryDto[];
+  @Type(() => ShiftChangeDto)
+  add: ShiftChangeDto[];
+
+  @ApiProperty({ type: [ShiftChangeDto], description: 'ACTIVE assignments to cancel' })
+  @IsArray()
+  @ArrayMaxSize(STAFF_LIMITS.weekEntriesMax)
+  @ValidateNested({ each: true })
+  @Type(() => ShiftChangeDto)
+  cancel: ShiftChangeDto[];
+}
+
+/** Mirrors `extendShiftRequestSchema`. */
+export class ExtendShiftDto {
+  @ApiProperty({ example: '2026-12-17T13:30:00.000Z', description: 'Later than the current end' })
+  @IsIsoInstant()
+  endAt: string;
 }
 
 export class WeekQueryDto {

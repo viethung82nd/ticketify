@@ -33,9 +33,10 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CinemaAccessGuard } from '../cinemas/cinema-access.guard';
 import {
   CreateEmployeeDto,
+  ExtendShiftDto,
   LockEmployeeDto,
+  SaveWeekShiftsDto,
   SetRoomScopeDto,
-  SetWeekShiftsDto,
   UpdateEmployeeDto,
   WeekQueryDto,
 } from './dto/staff.dto';
@@ -96,6 +97,9 @@ export class ManagerStaffController {
   @Post('staff/:userId/lock')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ description: 'Suspended at once: POS and check-in refused from now on' })
+  @ApiConflictResponse({
+    description: 'STAFF_TILL_OPEN: a till is still open; shifts to come cancelled',
+  })
   lock(
     @CurrentUser() actor: AuthUser,
     @Param('cinemaId') cinemaId: string,
@@ -116,7 +120,10 @@ export class ManagerStaffController {
   }
 
   @Get('shifts')
-  @ApiOkResponse({ description: 'Shifts of the week starting on weekStart (a Monday)' })
+  @ApiOkResponse({
+    description:
+      'Shift templates and ACTIVE assignments of the week starting on weekStart (a Monday)',
+  })
   weekShifts(
     @Param('cinemaId') cinemaId: string,
     @Query() query: WeekQueryDto,
@@ -124,14 +131,34 @@ export class ManagerStaffController {
     return this.employees.weekShifts(cinemaId, query.weekStart);
   }
 
-  @Put('shifts')
-  @ApiUnprocessableEntityResponse({ description: 'INVALID_SHIFTS' })
-  setWeekShifts(
+  @Patch('shifts')
+  @Roles(Role.CINEMA_MANAGER)
+  @ApiOkResponse({ description: 'Adds and cancels assignments of one week, all or nothing' })
+  @ApiUnprocessableEntityResponse({
+    description: 'INVALID_SHIFTS: details.errors lists each refused change (ShiftChangeIssue)',
+  })
+  saveWeekShifts(
     @CurrentUser() actor: AuthUser,
     @Param('cinemaId') cinemaId: string,
-    @Body() dto: SetWeekShiftsDto,
+    @Body() dto: SaveWeekShiftsDto,
   ): Promise<WeekShifts> {
-    return this.employees.setWeekShifts(actor.id, cinemaId, dto);
+    return this.employees.saveWeekShifts(actor.id, cinemaId, dto);
+  }
+
+  @Patch('shifts/:assignmentId')
+  @Roles(Role.CINEMA_MANAGER)
+  @ApiOkResponse({ description: 'A started assignment ends later; its till sells on until then' })
+  @ApiNotFoundResponse({ description: 'SHIFT_ASSIGNMENT_NOT_FOUND (none ACTIVE at this cinema)' })
+  @ApiUnprocessableEntityResponse({
+    description: 'SHIFT_EXTENSION_REFUSED: not started, not later, or over another shift',
+  })
+  extendShift(
+    @CurrentUser() actor: AuthUser,
+    @Param('cinemaId') cinemaId: string,
+    @Param('assignmentId', uuid) assignmentId: string,
+    @Body() dto: ExtendShiftDto,
+  ): Promise<StaffShiftEntry> {
+    return this.employees.extendShift(actor.id, cinemaId, assignmentId, dto.endAt);
   }
 }
 

@@ -20,13 +20,14 @@ import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import { apiException } from '../../common/errors/api-error';
 import type { Prisma } from '../../generated/prisma/client';
 import { AuditAction, AuditEntity, writeAuditLog } from '../../infra/audit/audit-log';
+import { AppConfig } from '../../config/app-config.service';
 import { ClockService } from '../../infra/clock/clock.service';
 import { OutboxEventType, writeOutboxEvent } from '../../infra/outbox/outbox-events';
 import { BookingChange } from '../../infra/outbox/outbox-payloads';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { bookingCode } from '../bookings/booking-rules';
 import { TicketCodes } from '../payment/seat-settlement';
-import { openShiftOf } from './pos-shift-link';
+import { cashTillOf, openShiftOf } from './pos-shift-link';
 import { SeatEvents } from '../realtime/seat-events';
 import { ManagerApprovalService } from './manager-approval.service';
 
@@ -85,6 +86,7 @@ export class ExchangesService {
     private readonly approvals: ManagerApprovalService,
     private readonly ticketCodes: TicketCodes,
     private readonly seatEvents: SeatEvents,
+    private readonly config: AppConfig,
   ) {}
 
   async exchange(actor: AuthUser, cinemaId: string, dto: ExchangeRequest): Promise<ExchangeResult> {
@@ -324,8 +326,19 @@ export class ExchangesService {
             provider: dto.paymentMethod!,
             txnRef: `EXC-${created.code}`,
             amount: toCollect,
-            // UC-M08: collected at the counter by whoever made the exchange.
-            posShiftId: await openShiftOf(tx, actor.id, cinemaId, now),
+            // UC-M08: collected at the counter by whoever made the exchange; cash only into
+            // their till at a counter.
+            posShiftId:
+              dto.paymentMethod === PaymentProvider.CASH
+                ? await cashTillOf(
+                    tx,
+                    actor.id,
+                    cinemaId,
+                    now,
+                    this.config.get('CINEMA_TZ'),
+                    'Thu tiền mặt cần một ca quầy đang mở. Hãy mở ca tại một quầy rồi thử lại.',
+                  )
+                : await openShiftOf(tx, actor.id, cinemaId, now, this.config.get('CINEMA_TZ')),
             status: PaymentStatus.SUCCESS,
             processedAt: now,
             rawPayload: {
