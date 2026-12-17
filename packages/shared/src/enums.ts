@@ -266,13 +266,12 @@ export const ReconciliationLineStatus = {
 } as const;
 export type ReconciliationLineStatus = ValueOf<typeof ReconciliationLineStatus>;
 
-/** Part of the cinema day a member of staff works (UC-M10). */
-export const ShiftSlot = {
-  MORNING: 'MORNING',
-  AFTERNOON: 'AFTERNOON',
-  EVENING: 'EVENING',
+/** UC-M10: a shift assignment is never deleted; cancelling keeps the row. */
+export const ShiftAssignmentStatus = {
+  ACTIVE: 'ACTIVE',
+  CANCELLED: 'CANCELLED',
 } as const;
-export type ShiftSlot = ValueOf<typeof ShiftSlot>;
+export type ShiftAssignmentStatus = ValueOf<typeof ShiftAssignmentStatus>;
 
 /** MC-19: subtitles or dubbing of a showtime (its format is the room's). */
 export const ShowtimeAudio = {

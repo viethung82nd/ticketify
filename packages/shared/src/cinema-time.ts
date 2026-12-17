@@ -142,3 +142,44 @@ export function cinemaDayRange(date: string, timeZone: string): { from: Date; to
     to: cinemaInstantOf(addDays(date, 1), '00:00', timeZone),
   };
 }
+
+/** A half-open span of time `[startAt, endAt)`. */
+export interface TimeWindow {
+  startAt: Date;
+  endAt: Date;
+}
+
+/**
+ * The time a shift template (`HH:mm`–`HH:mm` on the wall clock) covers when worked on cinema day
+ * `date`. An end not after the start is on the next day: Tối 18:00–01:00 ends at 01:00 tomorrow.
+ */
+export function shiftWindowOf(
+  date: string,
+  startTime: string,
+  endTime: string,
+  timeZone: string,
+): TimeWindow {
+  return {
+    startAt: cinemaInstantOf(date, startTime, timeZone),
+    endAt: cinemaInstantOf(endTime > startTime ? date : addDays(date, 1), endTime, timeZone),
+  };
+}
+
+/** Two windows share some time: `a.start < b.end && a.end > b.start` (touching ends do not). */
+export const windowsOverlap = (a: TimeWindow, b: TimeWindow): boolean =>
+  a.startAt < b.endAt && a.endAt > b.startAt;
+
+/**
+ * UC-M08: where a run of back-to-back shifts that starts with `first` ends. A shift of `others`
+ * (in any order) joins the run when it starts no later than the run's end so far (no break):
+ * Sáng 08–14 then Chiều 14–20 end at 20:00, Sáng then 16–22 at 14:00. The one returned is the
+ * shift with that end, `first` when none joins: the one to extend.
+ */
+export function shiftChainEnd<T extends TimeWindow>(first: T, others: readonly T[]): T {
+  let last = first;
+  for (const next of [...others].sort((a, b) => a.startAt.getTime() - b.startAt.getTime())) {
+    if (next.startAt > last.endAt) break;
+    if (next.endAt > last.endAt) last = next;
+  }
+  return last;
+}
