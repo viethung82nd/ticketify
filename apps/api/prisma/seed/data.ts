@@ -27,6 +27,20 @@ export const USERS: SeedUser[] = [
     role: 'POS_STAFF',
     passwordEnv: 'SEED_STAFF_PASSWORD',
   },
+  // A second cashier for the evening shift: Chiều and Tối overlap 18:00–20:00 (SEED_ROSTER).
+  {
+    email: 'quay.toi@ticketify.local',
+    fullName: 'Thu ngân ca tối',
+    role: 'POS_STAFF',
+    passwordEnv: 'SEED_STAFF_PASSWORD',
+  },
+  // Dev and test only (the seed refuses NODE_ENV=production): rostered for "Ca test", all day.
+  {
+    email: 'quay.test@ticketify.local',
+    fullName: 'Thu ngân test',
+    role: 'POS_STAFF',
+    passwordEnv: 'SEED_STAFF_PASSWORD',
+  },
   {
     email: 'soatve@ticketify.local',
     fullName: 'Nhân viên cửa',
@@ -53,6 +67,25 @@ export const USERS: SeedUser[] = [
     passwordEnv: 'SEED_USER_PASSWORD',
   },
 ];
+
+/**
+ * UC-M10, dev and test only: a shift covering the whole day (but 23:59–00:00), created by the seed
+ * at the cinema of each cashier rostered for it, never by a migration. It overlaps every other
+ * shift, so only quay.test@ has it.
+ */
+export const SEED_TEST_SHIFT = { name: 'Ca test', start: '00:00', end: '23:59' } as const;
+
+/**
+ * UC-M10: the seed cashiers' shifts (template names) every day from yesterday to 14 days ahead:
+ * quay@ and quay.toi@ open a till from 08:00 to 01:00 as a real cinema would; quay.test@ at any
+ * hour (SEED_TEST_SHIFT), for testing out of those hours.
+ */
+export const SEED_ROSTER: Record<string, string[]> = {
+  'quay@ticketify.local': ['Sáng', 'Chiều'],
+  'quay.toi@ticketify.local': ['Tối'],
+  'quay.test@ticketify.local': [SEED_TEST_SHIFT.name],
+};
+export const SEED_ROSTER_DAYS_AHEAD = 14;
 
 /** Prices in VND per seat (a couple seat is two seats sharing a coupleGroup). */
 export const SEAT_PRICES: Record<SeatType, Record<DayType, number>> = {

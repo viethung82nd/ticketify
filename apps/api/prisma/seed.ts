@@ -7,7 +7,15 @@
  */
 import { hash } from '@node-rs/argon2';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { cinemaDateOf, TMDB_IMPORT_LIMITS } from '@ticketify/shared';
+import {
+  addDays,
+  cinemaDateOf,
+  cinemaDayRange,
+  shiftWindowOf,
+  type TimeWindow,
+  TMDB_IMPORT_LIMITS,
+  windowsOverlap,
+} from '@ticketify/shared';
 import { config as loadEnv } from 'dotenv';
 import { buildTmdbImport } from '../scripts/tmdb-standalone';
 import { validateEnv } from '../src/config/env.schema';
@@ -23,6 +31,9 @@ import {
   PRODUCTS,
   ROOMS,
   SEAT_PRICES,
+  SEED_ROSTER,
+  SEED_ROSTER_DAYS_AHEAD,
+  SEED_TEST_SHIFT,
   type SeedRoom,
   USERS,
 } from './seed/data';
@@ -80,6 +91,69 @@ async function seedStaffScopes(
     data: checkers.flatMap((user) => rooms.map((room) => ({ userId: user.id, roomId: room.id }))),
     skipDuplicates: true,
   });
+}
+
+/**
+ * UC-M10: the seed cashiers are rostered per SEED_ROSTER (quay@ Sáng + Chiều, quay.toi@ Tối,
+ * quay.test@ "Ca test", a template the seed adds at that cashier's cinema) at
+ * the cinema they work for (STAFF_CINEMA_CODE unless an admin moved them) from yesterday (its Tối covers 00:00–01:00 today) to
+ * SEED_ROSTER_DAYS_AHEAD days ahead, so a till opens before any manager plans. A shift that would
+ * overlap an ACTIVE assignment of that cashier (an earlier run, or the manager's own plan) is
+ * skipped: running the seed again adds only the new days.
+ */
+async function seedRoster(prisma: PrismaClient, now: Date, timeZone: string): Promise<void> {
+  const today = cinemaDateOf(now, timeZone);
+  const days = Array.from({ length: SEED_ROSTER_DAYS_AHEAD + 2 }, (_, d) => addDays(today, d - 1));
+  const cashiers = await prisma.cinemaStaff.findMany({
+    where: { user: { email: { in: Object.keys(SEED_ROSTER) } } },
+    select: { userId: true, cinemaId: true, user: { select: { email: true } } },
+  });
+  // Dev and test only: this seed refuses NODE_ENV=production (seed/env.ts).
+  const time = (hhmm: string) => new Date(`1970-01-01T${hhmm}:00.000Z`);
+  for (const { cinemaId, user } of cashiers) {
+    if (!SEED_ROSTER[user.email]?.includes(SEED_TEST_SHIFT.name)) continue;
+    await prisma.shiftTemplate.upsert({
+      where: { cinemaId_name: { cinemaId, name: SEED_TEST_SHIFT.name } },
+      update: {},
+      create: {
+        cinemaId,
+        name: SEED_TEST_SHIFT.name,
+        startTime: time(SEED_TEST_SHIFT.start),
+        endTime: time(SEED_TEST_SHIFT.end),
+      },
+    });
+  }
+  const templates = await prisma.shiftTemplate.findMany({
+    where: { cinemaId: { in: cashiers.map((c) => c.cinemaId) }, isActive: true },
+  });
+  const planned: (TimeWindow & { userId: string })[] = await prisma.staffShift.findMany({
+    where: {
+      userId: { in: cashiers.map((c) => c.userId) },
+      status: 'ACTIVE',
+      endAt: { gt: cinemaDayRange(days[0]!, timeZone).from },
+    },
+    select: { userId: true, startAt: true, endAt: true },
+  });
+  const hhmm = (time: Date) => time.toISOString().slice(11, 16);
+  const data = [];
+  for (const { userId, cinemaId, user } of cashiers) {
+    for (const date of days) {
+      for (const name of SEED_ROSTER[user.email] ?? []) {
+        const template = templates.find((t) => t.cinemaId === cinemaId && t.name === name);
+        if (!template) continue;
+        const window = shiftWindowOf(
+          date,
+          hhmm(template.startTime),
+          hhmm(template.endTime),
+          timeZone,
+        );
+        if (planned.some((p) => p.userId === userId && windowsOverlap(p, window))) continue;
+        planned.push({ userId, ...window });
+        data.push({ cinemaId, userId, shiftId: template.id, date: new Date(date), ...window });
+      }
+    }
+  }
+  await prisma.staffShift.createMany({ data });
 }
 
 async function seedPrices(prisma: PrismaClient): Promise<void> {
@@ -239,6 +313,10 @@ async function main(): Promise<void> {
     await seedRooms(prisma, cinemaIds);
     await seedConcessions(prisma, cinemaIds);
     await seedStaffScopes(prisma, cinemaIds);
+    // A standalone script has no ClockService: the plan starts from the real now.
+    // eslint-disable-next-line no-restricted-syntax
+    const now = new Date();
+    await seedRoster(prisma, now, env.CINEMA_TZ);
     await seedGenres(prisma);
     const imported = await importTmdbMovies();
     // The demo plays every imported movie still on show: open them for scheduling (simple scheduling).
@@ -247,9 +325,7 @@ async function main(): Promise<void> {
       data: { scheduleOpen: true },
     });
     const showtimes = await seedShowtimes(prisma, {
-      // A standalone script has no ClockService: the plan starts from the real now.
-      // eslint-disable-next-line no-restricted-syntax
-      now: new Date(),
+      now,
       timeZone: env.CINEMA_TZ,
       cleanupMinutes: env.SHOWTIME_CLEANUP_MINUTES,
       rooms: ROOMS.map((room) => room.name),

@@ -30,13 +30,31 @@ export const DEMO = {
   holdTtlSeconds: Number(env('DEMO_HOLD_TTL_SECONDS', '30')),
 } as const;
 
+/**
+ * UC-M10: a till opens only inside a roster assignment. The seed rosters quay@ 08:00–20:00,
+ * quay.toi@ 18:00–01:00 and, for any other hour, quay.test@ on "Ca test" (SEED_ROSTER): the
+ * cashier on shift when the run starts.
+ */
+function cashierOnShift(): string {
+  const hour = Number(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      hourCycle: 'h23',
+      // eslint-disable-next-line no-restricted-syntax -- the demo runs on the real clock
+    }).format(new Date()),
+  );
+  if (hour >= 8 && hour < 20) return 'quay@ticketify.local';
+  return hour >= 20 || hour < 1 ? 'quay.toi@ticketify.local' : 'quay.test@ticketify.local';
+}
+
 /** Seeded accounts the scenarios sign in with (prisma/seed/data.ts, plus the demo's second customer). */
 export const DEMO_ACCOUNTS = {
   customerA: { email: 'user@ticketify.local', fullName: 'Khách hàng mẫu' },
   customerB: { email: 'khach.b@ticketify.local', fullName: 'Khách hàng B' },
   admin: { email: 'admin@ticketify.local' },
   manager: { email: 'quanly@ticketify.local' },
-  cashier: { email: 'quay@ticketify.local' },
+  cashier: { email: cashierOnShift() },
   doorStaff: { email: 'soatve@ticketify.local' },
 } as const;
 
