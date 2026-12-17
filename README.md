@@ -183,11 +183,18 @@ On a fresh clone, `pnpm install` took about 1.5 minutes and the seed (with TMDB)
 | Role | Email | Password | Start at |
 |---|---|---|---|
 | Customer | `user@ticketify.local` | `dev-user-password` | `/` |
-| Counter staff | `quay@ticketify.local` | `dev-staff-password` | `/staff/pos` |
+| Counter staff (Sáng 08:00–14:00, Chiều 14:00–20:00) | `quay@ticketify.local` | `dev-staff-password` | `/staff/pos` |
+| Counter staff (Tối 18:00–01:00) | `quay.toi@ticketify.local` | `dev-staff-password` | `/staff/pos` |
+| Counter staff, any hour ("Ca test", dev only) | `quay.test@ticketify.local` | `dev-staff-password` | `/staff/pos` |
 | Door staff | `soatve@ticketify.local` | `dev-staff-password` | `/staff/check-in` |
 | Cinema manager (central) | `quanly@ticketify.local` | `dev-staff-password` | `/manager` |
 | Cinema manager (Thủ Đức) | `quanly.thuduc@ticketify.local` | `dev-staff-password` | `/manager` |
 | Admin | `admin@ticketify.local` | `dev-admin-password` | `/admin` |
+
+A cashier opens a till only inside a rostered shift. The seed rosters the counter accounts from
+yesterday to 14 days ahead: re-run the seed before a demo. To test the counter outside the real
+shifts (01:00–08:00 cinema time), sign in as `quay.test@`: the dev seed gives it "Ca test"
+00:00–23:59 every day.
 
 **Movies come from TMDB.** The seed creates no fictional movies. With a free
 [TMDB read access token](https://www.themoviedb.org/settings/api) in `TMDB_READ_ACCESS_TOKEN`, the

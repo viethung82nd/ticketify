@@ -34,7 +34,11 @@ pnpm demo:validate
 ```
 
 Run `pnpm demo:setup` again when `demo:check` says the showtimes ran out (the seed plans 7 days
-from the day it runs). Each `demo:run`/`demo:record` starts from `demo:reset`; the Playwright runs
+from the day it runs), and before a demo day: a cashier opens a till only inside a rostered shift,
+and the seed rosters the counter accounts from yesterday to 14 days ahead. Scenario 04 signs the
+cashier in by the hour (cinema time): `quay@` from 08:00 to 20:00, `quay.toi@` (Tối 18:00–01:00)
+until 01:00, and `quay.test@` ("Ca test" 00:00–23:59, a dev-seed shift) from 01:00 to 08:00. To
+try the counter by hand out of hours, sign in as `quay.test@` too. Each `demo:run`/`demo:record` starts from `demo:reset`; the Playwright runs
 start their own API (port 3200), worker and web build (port 4273), so stop nothing else.
 
 Run a single scenario: `pnpm demo:reset` then
