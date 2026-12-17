@@ -349,7 +349,14 @@ describe('Price rules (UC-A06, real Postgres + Redis)', () => {
     expect(online.status).toBe(201);
     expect(bodyOf<Booking>(online).total).toBe(45_000);
     // The counter sells inside an open shift (UC-M08), an admin's too.
-    await admin('post', '/staff/pos-shifts', { cinemaId: wednesday.cinema.id, openingFloat: 0 });
+    const till = await db.prisma.counter.findFirstOrThrow({
+      where: { cinemaId: wednesday.cinema.id, code: 'Q01' },
+    });
+    await admin('post', '/staff/pos-shifts', {
+      cinemaId: wednesday.cinema.id,
+      counterId: till.id,
+      openingFloat: 0,
+    });
     const counter = await admin('post', '/staff/pos/bookings', {
       showtimeId: wednesday.id,
       seatIds: [second],

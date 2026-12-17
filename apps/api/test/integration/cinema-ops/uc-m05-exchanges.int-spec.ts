@@ -1,4 +1,4 @@
-import { ExchangeErrorCode, type ExchangeResult, Role } from '@ticketify/shared';
+import { ExchangeErrorCode, type ExchangeResult, PosShiftErrorCode, Role } from '@ticketify/shared';
 import { bodyOf, errorOf } from '../../support/http';
 import { cinemaOpsHarness, NOW, PIN, PRICE } from './harness';
 
@@ -122,6 +122,19 @@ describe('UC-M05 exchange (real Postgres + Redis)', () => {
       'CONFIRMED',
     );
 
+    // Cash goes into a drawer: the manager needs a till open at a counter.
+    const noTill = await a.exchange({ ...body, paymentMethod: 'CASH', cashReceived: 50_000 });
+    expect(noTill.status).toBe(409);
+    expect(errorOf(noTill)).toMatchObject({
+      code: PosShiftErrorCode.CASH_TILL_REQUIRED,
+      message: 'Thu tiền mặt cần một ca quầy đang mở. Hãy mở ca tại một quầy rồi thử lại.',
+    });
+    expect((await prisma().booking.findUniqueOrThrow({ where: { id: oldId } })).status).toBe(
+      'CONFIRMED',
+    );
+    expect(await prisma().posShift.count({ where: { staffId: a.manager.id } })).toBe(0);
+    expect((await h.openCounterTill(a.manager.id, a.cinema.id)).status).toBe(201);
+
     const res = await a.exchange({ ...body, paymentMethod: 'CASH', cashReceived: 50_000 });
     expect(res.status).toBe(200);
     const result = bodyOf<ExchangeResult>(res);
@@ -130,13 +143,14 @@ describe('UC-M05 exchange (real Postgres + Redis)', () => {
       where: { bookingId: result.newBooking!.id },
     });
     expect(payment).toMatchObject({ provider: 'CASH', status: 'SUCCESS', amount: 30_000 });
-    // UC-M08: collected by the manager who made the exchange, into their own till (opened with
-    // no float), never into the seller's.
+    // UC-M08: collected by the manager who made the exchange, into their own till at Q01,
+    // never into the seller's.
     const managerShift = await prisma().posShift.findFirstOrThrow({
       where: { staffId: a.manager.id, status: 'OPEN' },
+      include: { counter: true },
     });
     expect(payment.posShiftId).toBe(managerShift.id);
-    expect(managerShift.openingFloat).toBe(0);
+    expect(managerShift.counter?.code).toBe('Q01');
     expect(
       await prisma().payment.count({
         where: { posShift: { staffId: a.cashier.id }, bookingId: result.newBooking!.id },
@@ -150,6 +164,34 @@ describe('UC-M05 exchange (real Postgres + Redis)', () => {
       `/manager/cinemas/${a.cinema.id}/reports?from=2026-12-03&to=2026-12-03`,
     );
     expect(report.body).toMatchObject({ revenue: PRICE + 30_000, confirmedBookings: 1 });
+  });
+
+  it('Δ > 0 by card: into the manager’s till, opened by itself without a counter', async () => {
+    const a = await setup();
+    await prisma().showtimeSeat.updateMany({
+      where: { showtimeId: a.second.id, seatId: a.seat(a.second, 'B1') },
+      data: { price: PRICE + 30_000 },
+    });
+    const oldId = await h.posSale(a.cashier.id, a.first.id, [a.seat(a.first, 'A1')]);
+    const res = await a.exchange({
+      bookingCode: await a.codeOf(oldId),
+      showtimeId: a.second.id,
+      seatIds: [a.seat(a.second, 'B1')],
+      managerPin: PIN,
+      paymentMethod: 'CARD_POS',
+    });
+    expect(res.status).toBe(200);
+    const payment = await prisma().payment.findFirstOrThrow({
+      where: { bookingId: bodyOf<ExchangeResult>(res).newBooking!.id },
+      include: { posShift: true },
+    });
+    expect(payment).toMatchObject({ provider: 'CARD_POS', amount: 30_000 });
+    expect(payment.posShift).toMatchObject({
+      staffId: a.manager.id,
+      status: 'OPEN',
+      openingFloat: 0,
+      counterId: null,
+    });
   });
 
   it('Δ < 0: the value is kept, nothing given back', async () => {

@@ -31,7 +31,7 @@ describe('UC-M04 refund approval (real Postgres + Redis)', () => {
       h.as(a.manager.id, method, `${base}${path}`, body);
     const codeOf = async (bookingId: string) =>
       (await prisma().booking.findUniqueOrThrow({ where: { id: bookingId } })).code;
-    return { ...a, movie, show, cashier, manager, codeOf };
+    return { ...a, managerId: a.manager.id, movie, show, cashier, manager, codeOf };
   }
 
   it('counter booking: requested by POS, approved with the PIN → REFUNDED, tickets VOID, seats free, cash back', async () => {
@@ -172,6 +172,8 @@ describe('UC-M04 refund approval (real Postgres + Redis)', () => {
     const a = await setup();
     const b1 = await h.posSale(a.cashier.id, a.show.id, [a.show.seats[0]!.seatId]);
     const b2 = await h.posSale(a.cashier.id, a.show.id, [a.show.seats[1]!.seatId]);
+    // Cash goes back from the manager's own till at a counter.
+    expect((await h.openCounterTill(a.managerId, a.cinema.id)).status).toBe(201);
     h.clock.set(new Date(at('2026-12-03', '19:30')));
 
     const refused = await a.manager('post', '/refunds', {

@@ -153,19 +153,60 @@ export function cinemaOpsHarness(options: { env?: () => Promise<Record<string, s
     return bodyOf<AdminRoom>(res);
   }
 
+  let tills = 0;
+
+  /** `POST /staff/pos-shifts` for `staffId` at counter `code` (Q01, Q02 exist in every cinema). */
+  async function openCounterTill(staffId: string, cinemaId: string, code = 'Q01') {
+    const counter = await ctx.db.prisma.counter.findFirstOrThrow({ where: { cinemaId, code } });
+    return as(staffId, 'post', '/staff/pos-shifts', {
+      cinemaId,
+      counterId: counter.id,
+      openingFloat: 0,
+    });
+  }
   /**
    * A member of staff working for `cinemaId` (cinema_staff, MC-3). A POS_STAFF has their counter
-   * shift open there (nothing sells without one, UC-M08) unless `shift` is false.
+   * shift open there (nothing sells without one, UC-M08) unless `shift` is false, at a counter of
+   * its own (cash only moves through a till at a counter), so Q01 and Q02 stay free for the tests.
    */
   async function staffOf(cinemaId: string, role: Role = Role.POS_STAFF, { shift = true } = {}) {
     const user = await newUser(role);
     await ctx.db.prisma.cinemaStaff.create({ data: { userId: user.id, cinemaId } });
     if (role === Role.POS_STAFF && shift) {
+      tills += 1;
+      const counter = await ctx.db.prisma.counter.create({
+        data: { cinemaId, code: `T${tills}`, name: `Quầy thử ${tills}` },
+      });
       await ctx.db.prisma.posShift.create({
-        data: { cinemaId, staffId: user.id, openedAt: new Date('2026-12-01T00:00:00.000Z') },
+        data: {
+          cinemaId,
+          staffId: user.id,
+          counterId: counter.id,
+          openedAt: new Date('2026-12-01T00:00:00.000Z'),
+        },
       });
     }
     return user;
+  }
+
+  /**
+   * UC-M10: rosters `userId` at `cinemaId` for the default morning shift (Sáng 08:00–14:00) of
+   * `date`, by default NOW's cinema day (NOW is 10:00 there), so a POS_STAFF may open a till.
+   */
+  async function rosterNow(cinemaId: string, userId: string, date = '2026-12-01') {
+    const morning = await ctx.db.prisma.shiftTemplate.findFirstOrThrow({
+      where: { cinemaId, name: 'Sáng' },
+    });
+    return ctx.db.prisma.staffShift.create({
+      data: {
+        cinemaId,
+        userId,
+        shiftId: morning.id,
+        date: new Date(date),
+        startAt: new Date(`${date}T01:00:00.000Z`),
+        endAt: new Date(`${date}T07:00:00.000Z`),
+      },
+    });
   }
 
   async function movie(
@@ -288,6 +329,8 @@ export function cinemaOpsHarness(options: { env?: () => Promise<Record<string, s
     cinemaWithManager,
     addRoom,
     staffOf,
+    rosterNow,
+    openCounterTill,
     movie,
     showtime,
     posSale,
