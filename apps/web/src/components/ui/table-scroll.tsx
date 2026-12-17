@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 
 /**
  * Frame of a wide table that scrolls sideways on a narrow screen (ROADMAP 5.6).
@@ -13,10 +14,12 @@ import type { ReactNode } from 'react';
 export function TableScroll({
   label,
   busy,
+  className,
   children,
 }: {
   label: string;
   busy?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   return (
@@ -25,7 +28,10 @@ export function TableScroll({
       aria-label={label}
       aria-busy={busy}
       tabIndex={0}
-      className="relative overflow-x-auto rounded-2xl border border-line/10 bg-surface shadow-card outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className={cn(
+        'relative overflow-x-auto rounded-2xl border border-line/10 bg-surface shadow-card outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        className,
+      )}
     >
       {children}
     </div>

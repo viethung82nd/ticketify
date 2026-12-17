@@ -2,6 +2,7 @@ import {
   formatVnd,
   type PosCheckoutResult,
   PosShiftStatus,
+  type PosShiftView,
   type StaffShowtime,
 } from '@ticketify/shared';
 import { useQueryClient } from '@tanstack/react-query';
@@ -14,7 +15,8 @@ import { PosShowtimePicker } from '@/components/staff/pos-showtime-picker';
 import { PosTicketSale } from '@/components/staff/pos-ticket-sale';
 import { Button } from '@/components/ui/button';
 import { useMyTills } from '@/features/cinema-ops/ops-api';
-import { cinemaToday } from '@/lib/cinema-time';
+import { tillClock, useNow } from '@/features/cinema-ops/ops-ui';
+import { cinemaTime, cinemaToday } from '@/lib/cinema-time';
 import { useFocusOnMount } from '@/lib/focus';
 import { usePageTitle } from '@/lib/page-title';
 import { cn } from '@/lib/utils';
@@ -114,6 +116,41 @@ function ShiftNotice({ onOpen }: { onOpen: () => void }) {
 }
 
 /**
+ * UC-M08: the shift's end has passed. In the grace a fixed bar asks to hand over; after it the API
+ * refuses sales (POS_SHIFT_OVERTIME), so the sale tabs give way to the hand-over button only.
+ */
+function OvertimeBar({
+  till,
+  over,
+  onClose,
+}: {
+  till: PosShiftView;
+  over: boolean;
+  onClose: () => void;
+}) {
+  const marks = `Ca của bạn hết giờ lúc ${cinemaTime(till.shiftEnd!.endAt)}, `;
+  const until = cinemaTime(till.sellUntil!);
+  return (
+    <div
+      role="alert"
+      className={cn(
+        'sticky top-0 z-20 mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm text-cream',
+        over ? 'border-destructive/60 bg-destructive/15' : 'border-amber-300/60 bg-amber-300/15',
+      )}
+    >
+      <p className="flex-1">
+        {over
+          ? `${marks}đã khóa bán từ ${until}. Hãy kết ca hoặc nhờ quản lý gia hạn.`
+          : `${marks}sẽ khóa bán từ ${until}. Vui lòng kết ca.`}
+      </p>
+      <Button className="h-11 rounded-xl" onClick={onClose}>
+        Chốt ca
+      </Button>
+    </div>
+  );
+}
+
+/**
  * `/staff/pos`: the counter. Every tab stays mounted, so a cart in progress survives a quick
  * look-up in another tab.
  */
@@ -121,7 +158,13 @@ export function PosPage() {
   usePageTitle('Bán vé tại quầy');
   const [tab, setTab] = useState<Tab>('tickets');
   const tills = useMyTills();
+  const now = useNow();
   const noShift = tills.data?.every((till) => till.status !== PosShiftStatus.OPEN) ?? false;
+  const openTill = tills.data?.find((till) => till.status === PosShiftStatus.OPEN);
+  // A reload (a sale refused for overtime reloads the tills) re-reads the clock at once.
+  const clock = openTill ? tillClock(openTill, Math.max(now, tills.dataUpdatedAt)) : 'ON';
+  // Past end + grace nothing sells: the sale tabs are locked, the hand-over stays.
+  const locked = (id: Tab) => clock === 'OVER' && (id === 'tickets' || id === 'snacks');
   const panels: Record<Tab, ReactNode> = {
     tickets: <TicketsTab />,
     snacks: <PosConcessions />,
@@ -160,13 +203,22 @@ export function PosPage() {
         ))}
       </div>
       {tab !== 'till' && tab !== 'lookup' && <ShiftNotice onOpen={() => setTab('till')} />}
+      {openTill && clock !== 'ON' && (
+        <OvertimeBar till={openTill} over={clock === 'OVER'} onClose={() => setTab('till')} />
+      )}
+      {locked(tab) && (
+        <p className="mx-auto max-w-lg p-6 text-center text-muted-foreground">
+          Đã khóa bán vé và bắp nước. Bấm Chốt ca để kết ca; quản lý có thể gia hạn ca nếu cần bán
+          tiếp.
+        </p>
+      )}
       {TABS.map(({ id }) => (
         <div
           key={id}
           id={`panel-${id}`}
           role="tabpanel"
           aria-labelledby={`tab-${id}`}
-          hidden={tab !== id}
+          hidden={tab !== id || locked(id)}
         >
           {panels[id]}
         </div>

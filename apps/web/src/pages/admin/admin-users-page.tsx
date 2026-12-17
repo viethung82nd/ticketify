@@ -6,6 +6,7 @@ import {
   AdminUserType,
   AuthErrorCode,
   CinemaErrorCode,
+  CinemaOpsErrorCode,
   createEmployeeRequestSchema,
   MANAGEABLE_STAFF_ROLES,
   type ManageableStaffRole,
@@ -57,8 +58,12 @@ const ERRORS: Record<string, string> = {
   [CinemaErrorCode.NOT_A_CINEMA_MANAGER]: 'Chỉ tài khoản quản lý rạp chưa bị khóa mới nhận rạp.',
   [AuthErrorCode.EMAIL_TAKEN]: 'Email này đã có tài khoản.',
 };
-const messageOf = (error: unknown) =>
-  ERRORS[apiErrorOf(error)?.code ?? ''] ?? 'Không lưu được. Vui lòng thử lại.';
+const messageOf = (error: unknown) => {
+  const apiError = apiErrorOf(error);
+  // Its message names the counter the employee still has open (UC-M10).
+  if (apiError?.code === CinemaOpsErrorCode.STAFF_TILL_OPEN) return apiError.message;
+  return ERRORS[apiError?.code ?? ''] ?? 'Không lưu được. Vui lòng thử lại.';
+};
 
 const TIER_LABELS: Record<MemberTier, string> = {
   [MemberTier.MEMBER]: 'Thành viên',

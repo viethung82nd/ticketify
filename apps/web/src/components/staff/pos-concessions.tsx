@@ -13,6 +13,7 @@ import { useCinemas } from '@/features/cinemas/cinemas-api';
 import { useCombos } from '@/features/combos/combos-api';
 import { CATEGORY_LABELS, groupByCategory } from '@/features/combos/categories';
 import { cashOf } from '@/features/staff/cash';
+import { useOvertimeRefusal } from '@/features/cinema-ops/ops-api';
 import { sellConcessions } from '@/features/staff/pos-api';
 import { useStaffScope } from '@/features/staff/staff-api';
 import { usePrintJob } from '@/features/staff/use-print';
@@ -63,6 +64,7 @@ export function PosConcessions() {
   const [printing, print] = usePrintJob<ConcessionOrder>();
   const key = useRef<string | null>(null);
   const client = useQueryClient();
+  const overtime = useOvertimeRefusal();
 
   const list = combos.data ?? [];
   const lines = list.filter((combo) => (quantities[combo.id] ?? 0) > 0);
@@ -94,7 +96,7 @@ export function PosConcessions() {
       void combos.refetch();
       void client.invalidateQueries({ queryKey: ['staff', 'tills'] });
     } catch (failure) {
-      setError(errorText(failure));
+      setError(overtime(failure) ?? errorText(failure));
       void combos.refetch();
     } finally {
       setBusy(false);

@@ -15,6 +15,10 @@ import {
   type CinemaPerformance,
   cinemaPerformanceSchema,
   type ClosePosShift,
+  type Counter,
+  counterSchema,
+  type CreateCounterRequest,
+  type ExtendShiftRequest,
   type CopyScheduleRequest,
   type CreateEmployeeRequest,
   type CreateFeedback,
@@ -38,9 +42,14 @@ import {
   paymentIssueSchema,
   type PaymentQueryResult,
   paymentQueryResultSchema,
+  PosShiftErrorCode,
   type PosShiftStatus,
   type PosShiftView,
   posShiftSchema,
+  staffShiftSchema,
+  type TillOptions,
+  tillOptionsSchema,
+  type UpdateCounterRequest,
   type PublicFeedback,
   publicFeedbackSchema,
   type ReassignShowtimeResult,
@@ -56,7 +65,7 @@ import {
   type ScheduleCopyResult,
   scheduleCopyResultSchema,
   type SeatMaintenanceRequest,
-  type SetWeekShiftsRequest,
+  type SaveWeekShiftsRequest,
   type TicketPrint,
   ticketPrintSchema,
   type UpdateEmployeeRequest,
@@ -69,6 +78,7 @@ import {
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { apiClient } from '@/lib/api-client';
+import { apiErrorOf } from '@/lib/api-error';
 
 /** Every manager route of the cinema operations (UC-M01–M12) sits under this path. */
 const m = (cinemaId: string) => `/manager/cinemas/${cinemaId}`;
@@ -90,8 +100,9 @@ export const opsKeys = {
   issues: (cinemaId: string, q: string) => ['ops', cinemaId, 'issues', q] as const,
   inventory: (cinemaId: string) => ['ops', cinemaId, 'inventory'] as const,
   history: (cinemaId: string) => ['ops', cinemaId, 'inventory-history'] as const,
-  shifts: (cinemaId: string, status?: PosShiftStatus) =>
-    ['ops', cinemaId, 'pos-shifts', status ?? 'all'] as const,
+  shifts: (cinemaId: string, status?: PosShiftStatus, counterId?: string) =>
+    ['ops', cinemaId, 'pos-shifts', status ?? 'all', counterId ?? 'all'] as const,
+  counters: (cinemaId: string) => ['ops', cinemaId, 'counters'] as const,
   performance: (cinemaId: string, query: PerformanceQuery) =>
     ['ops', cinemaId, 'performance', query] as const,
   feedback: (cinemaId: string, filter: FeedbackFilter) =>
@@ -129,8 +140,12 @@ export const getWeek = async (cinemaId: string, weekStart: string): Promise<Week
   weekShiftsSchema.parse(
     (await apiClient.get<unknown>(`${m(cinemaId)}/shifts`, { params: { weekStart } })).data,
   );
-export const setWeek = (cinemaId: string, body: SetWeekShiftsRequest) =>
-  apiClient.put(`${m(cinemaId)}/shifts`, body);
+/** CINEMA_MANAGER only: what changed in one week, all or nothing; the week as saved. */
+export const saveWeek = async (
+  cinemaId: string,
+  body: SaveWeekShiftsRequest,
+): Promise<WeekShifts> =>
+  weekShiftsSchema.parse((await apiClient.patch<unknown>(`${m(cinemaId)}/shifts`, body)).data);
 
 export const useEmployees = (cinemaId: string) =>
   useQuery({ queryKey: opsKeys.staff(cinemaId), queryFn: () => listEmployees(cinemaId) });
@@ -292,17 +307,59 @@ export const useInventoryHistory = (cinemaId: string) =>
 export const listShifts = async (
   cinemaId: string,
   status?: PosShiftStatus,
+  counterId?: string,
 ): Promise<PosShiftView[]> =>
   list(posShiftSchema)(
-    (await apiClient.get<unknown>(`${m(cinemaId)}/pos-shifts`, { params: { status } })).data,
+    (
+      await apiClient.get<unknown>(`${m(cinemaId)}/pos-shifts`, {
+        params: { status, counterId },
+      })
+    ).data,
   );
 export const closeShift = (cinemaId: string, shiftId: string, body: ClosePosShift) =>
   apiClient.post(`${m(cinemaId)}/pos-shifts/${shiftId}/close`, body);
-export const useShifts = (cinemaId: string, status?: PosShiftStatus) =>
+export const useShifts = (cinemaId: string, status?: PosShiftStatus, counterId?: string) =>
   useQuery({
-    queryKey: opsKeys.shifts(cinemaId, status),
-    queryFn: () => listShifts(cinemaId, status),
+    queryKey: opsKeys.shifts(cinemaId, status, counterId),
+    queryFn: () => listShifts(cinemaId, status, counterId),
   });
+export interface ExtendableAssignment {
+  id: string;
+  endAt: string;
+}
+
+/** `minutes` after the assignment's end, or after now if that is already past. */
+export const extendedEnd = (endAt: string, minutes: number): string =>
+  new Date(Math.max(Date.parse(endAt), Date.now()) + minutes * 60_000).toISOString();
+
+const overtimeDetailsSchema = z.object({ assignmentId: z.uuid(), endAt: z.iso.datetime() });
+
+/** The assignment behind a refund refused because the asker's till is past its overtime limit. */
+export function overtimeAssignmentOf(error: unknown): ExtendableAssignment | null {
+  const apiError = apiErrorOf(error);
+  if (apiError?.code !== PosShiftErrorCode.POS_SHIFT_OVERTIME) return null;
+  const details = overtimeDetailsSchema.safeParse(apiError.details);
+  return details.success ? { id: details.data.assignmentId, endAt: details.data.endAt } : null;
+}
+
+/** CINEMA_MANAGER only: a started assignment ends later; its till sells on until then. */
+export const extendShift = async (
+  cinemaId: string,
+  assignmentId: string,
+  body: ExtendShiftRequest,
+) =>
+  staffShiftSchema.parse(
+    (await apiClient.patch<unknown>(`${m(cinemaId)}/shifts/${assignmentId}`, body)).data,
+  );
+
+export const listCounters = async (cinemaId: string): Promise<Counter[]> =>
+  list(counterSchema)((await apiClient.get<unknown>(`${m(cinemaId)}/counters`)).data);
+export const createCounter = (cinemaId: string, body: CreateCounterRequest) =>
+  apiClient.post(`${m(cinemaId)}/counters`, body);
+export const updateCounter = (cinemaId: string, counterId: string, body: UpdateCounterRequest) =>
+  apiClient.patch(`${m(cinemaId)}/counters/${counterId}`, body);
+export const useCounters = (cinemaId: string) =>
+  useQuery({ queryKey: opsKeys.counters(cinemaId), queryFn: () => listCounters(cinemaId) });
 
 // ─── UC-M11 performance report ───
 
@@ -402,4 +459,30 @@ export const listMyTills = async (): Promise<PosShiftView[]> =>
 export const openTill = (body: OpenPosShift) => apiClient.post('/staff/pos-shifts', body);
 export const handOverTill = (shiftId: string, body: HandOverPosShift) =>
   apiClient.post(`/staff/pos-shifts/${shiftId}/request-close`, body);
-export const useMyTills = () => useQuery({ queryKey: ['staff', 'tills'], queryFn: listMyTills });
+/** Polled: the counter screen follows the shift's end (a manager may extend it meanwhile). */
+export const useMyTills = () =>
+  useQuery({ queryKey: ['staff', 'tills'], queryFn: listMyTills, refetchInterval: 60_000 });
+/**
+ * UC-M08: a counter sale refused past the till's overtime limit. Returns what to tell the cashier
+ * (the API's message names both marks) and reloads their tills at once, so the counter screen
+ * locks the sale tabs without waiting for the poll; null for any other error.
+ */
+export function useOvertimeRefusal(): (error: unknown) => string | null {
+  const client = useQueryClient();
+  return (error) => {
+    const apiError = apiErrorOf(error);
+    if (apiError?.code !== PosShiftErrorCode.POS_SHIFT_OVERTIME) return null;
+    void client.invalidateQueries({ queryKey: ['staff', 'tills'] });
+    return apiError.message;
+  };
+}
+export const getTillOptions = async (cinemaId: string): Promise<TillOptions> =>
+  tillOptionsSchema.parse(
+    (await apiClient.get<unknown>('/staff/pos-shifts/options', { params: { cinemaId } })).data,
+  );
+export const useTillOptions = (cinemaId: string) =>
+  useQuery({
+    queryKey: ['staff', 'till-options', cinemaId],
+    queryFn: () => getTillOptions(cinemaId),
+    enabled: cinemaId !== '',
+  });

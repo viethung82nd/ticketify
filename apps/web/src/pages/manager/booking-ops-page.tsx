@@ -5,6 +5,7 @@ import {
   RefundReason,
   RefundStatus,
   type RefundRequestView,
+  Role,
 } from '@ticketify/shared';
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
@@ -17,9 +18,13 @@ import { Select } from '@/components/ui/select';
 import { TableScroll } from '@/components/ui/table-scroll';
 import { toast } from '@/components/ui/toast-store';
 import { FormAlert } from '@/features/auth/auth-card';
+import { useAuthStore } from '@/features/auth/auth-store';
+import { ExtendShiftButtons } from '@/features/cinema-ops/extend-shift';
 import {
   approveRefund,
+  type ExtendableAssignment,
   exchangeBooking,
+  overtimeAssignmentOf,
   refundNow,
   rejectRefund,
   useBookingCase,
@@ -53,18 +58,27 @@ function RefundDecision({ cinemaId, request }: { cinemaId: string; request: Refu
   const [pin, setPin] = useState('');
   const [exception, setException] = useState('');
   const [note, setNote] = useState('');
+  // The asker's till is past its overtime limit: the manager may extend their shift right here.
+  const [overtime, setOvertime] = useState<ExtendableAssignment | null>(null);
+  const canExtend = useAuthStore((state) => state.user?.role === Role.CINEMA_MANAGER);
   const action = useAction();
   const mutate = useOpsMutation(cinemaId, (fn: () => Promise<unknown>) => fn());
   const approve = async (event: FormEvent) => {
     event.preventDefault();
-    const ok = await action.run(() =>
-      mutate.mutateAsync(() =>
-        approveRefund(cinemaId, request.id, {
-          managerPin: pin,
-          exceptionReason: exception.trim() || undefined,
-        }),
-      ),
-    );
+    setOvertime(null);
+    const ok = await action.run(async () => {
+      try {
+        return await mutate.mutateAsync(() =>
+          approveRefund(cinemaId, request.id, {
+            managerPin: pin,
+            exceptionReason: exception.trim() || undefined,
+          }),
+        );
+      } catch (error) {
+        setOvertime(overtimeAssignmentOf(error));
+        throw error;
+      }
+    });
     setPin('');
     if (ok) toast({ tone: 'success', title: `Đã duyệt hoàn tiền ${request.booking.code}` });
   };
@@ -106,6 +120,17 @@ function RefundDecision({ cinemaId, request }: { cinemaId: string; request: Refu
         </Button>
       </div>
       <FormAlert message={action.error} />
+      {overtime && canExtend && (
+        <ExtendShiftButtons
+          cinemaId={cinemaId}
+          assignment={overtime}
+          choices={2}
+          onExtended={() => {
+            setOvertime(null);
+            action.setError(null);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -382,8 +407,15 @@ function Exchange({ cinemaId, booking }: { cinemaId: string; booking: BookingCas
           <p>
             Giá cũ {vnd(quote.oldValue)} · giá mới {vnd(quote.newValue)} · cần thu{' '}
             <strong className="text-cream">{vnd(quote.toCollect)}</strong>
-            {quote.delta < 0 && ' (không hoàn phần chênh)'}
           </p>
+          {quote.delta < 0 && (
+            <p
+              role="status"
+              className="rounded-xl border border-amber-300/60 bg-amber-300/15 p-3 text-cream"
+            >
+              Vé mới rẻ hơn {vnd(-quote.delta)}. Phần chênh lệch sẽ không được hoàn lại.
+            </p>
+          )}
           {quote.orphanSeatLabels.length > 0 && (
             <label className="block space-y-1">
               <span className="block text-muted-foreground">
