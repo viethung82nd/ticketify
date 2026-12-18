@@ -69,7 +69,7 @@ apps/web/demo/scenarios/01…06-*.spec.ts
 | 06 | Technical slides from the code and measured results | — | — |
 
 Scenarios use different movies (01/02/03) so none sees another's seats; each run starts from
-`pnpm demo:reset`.
+`pnpm demo:restore` (named `demo:reset` until the live demo data took that name).
 
 ## 6. Environment
 
@@ -101,7 +101,7 @@ clips, and writes `manifest.json` with each artifact's size and each scenario's 
 
 ## 9. Acceptance criteria
 
-- `demo:setup`, `demo:reset` repeatable; unsafe targets refused.
+- `demo:setup`, `demo:restore` repeatable; unsafe targets refused.
 - `demo:run` and `demo:record`: every scenario passes with its facts verified on the API.
 - `manifest.json` lists every artifact with a non-zero size; videos generated, or blocked with the
   reason.

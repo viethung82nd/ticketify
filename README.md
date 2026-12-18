@@ -236,7 +236,7 @@ payment gateway is involved: a booking is confirmed by a cash sale at the counte
 |---|---|
 | `pnpm demo:setup` | Create, migrate and seed the `ticketify_demo` database (TMDB token needed), snapshot it |
 | `pnpm demo:check` | Readiness of Postgres, Redis, storage, the snapshot, ffmpeg |
-| `pnpm demo:reset` | Restore the demo database from the snapshot, flush the demo Redis database |
+| `pnpm demo:restore` | Restore the demo database from the snapshot, flush the demo Redis database |
 | `pnpm demo:run` | Run every scenario fast, without video |
 | `pnpm demo:record` | Run them recorded at 1080p with captions, then build the MP4s (needs `ffmpeg`) and `manifest.json` |
 | `pnpm demo:validate` | Check the artifacts: present, non-empty, scenarios passed, no secret in logs |
