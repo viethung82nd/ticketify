@@ -11,7 +11,8 @@ import type { PrismaService } from '../../../infra/prisma/prisma.service';
 import type { SeatEvents } from '../../realtime/seat-events';
 import { TicketCodes } from '../seat-settlement';
 import { mockTx, writes } from '../testing/mock-tx';
-import type { SepayConfig, SepaySettings } from './sepay.config';
+import { testConfig } from '../../../config/testing/test-config';
+import { SepayConfig, type SepaySettings } from './sepay.config';
 import { type SepayDelivery, SepayPaymentService } from './sepay-payment.service';
 import { signSepayWebhook } from './sepay-webhook.validator';
 import { sepaySample, sepaySampleBody } from './testing/sepay-sample';
@@ -25,12 +26,16 @@ const LEDGER_ID = '01a17e75-7100-7679-b8b1-0000000000d1';
 const AMOUNT = 180_000;
 const CODE = 'TKF04817263';
 
+const DEMO_SECRET = 'unit-test-demo-sepay-secret-0123';
+
 const settings: SepaySettings = {
   webhookSecret: sepaySample.secret,
+  demoWebhookSecret: null,
   accountNumber: sepaySample.accountNumber,
   bankCode: sepaySample.bankCode,
   accountHolder: 'CONG TY TICKETIFY',
   paymentCodePrefix: sepaySample.prefix,
+  demoMode: false,
 };
 
 beforeEach(() => {
@@ -46,6 +51,10 @@ interface SetupOptions {
   configured?: boolean;
   /** `false`: the ledger insert finds the SePay id already there (a repeated delivery). */
   ledgerInserted?: boolean;
+  /** DEMO_SEPAY_WEBHOOK_SECRET as SepayConfig gives it (null unless DEMO_MODE). */
+  demoWebhookSecret?: string | null;
+  /** E-mail of the customer whose payment the transfer names (the demo-order lookup). */
+  ownerEmail?: string;
 }
 
 function setup(options: SetupOptions = {}) {
@@ -66,9 +75,18 @@ function setup(options: SetupOptions = {}) {
       }),
     },
   });
-  const prisma = { $transaction: jest.fn((work: (t: typeof tx) => unknown) => work(tx)) };
+  const prisma = {
+    $transaction: jest.fn((work: (t: typeof tx) => unknown) => work(tx)),
+    $queryRaw: jest.fn(() =>
+      Promise.resolve(options.ownerEmail ? [{ email: options.ownerEmail }] : []),
+    ),
+  };
   const config = {
-    settings: jest.fn(() => (options.configured === false ? null : settings)),
+    settings: jest.fn(() =>
+      options.configured === false
+        ? null
+        : { ...settings, demoWebhookSecret: options.demoWebhookSecret ?? null },
+    ),
   };
   const seatEvents = { sold: jest.fn(), released: jest.fn() };
   const service = new SepayPaymentService(
@@ -383,5 +401,93 @@ describe('SepayPaymentService.webhook', () => {
       expect.any(String),
     );
     expect(JSON.stringify(error.mock.calls)).not.toContain(sepaySample.secret);
+  });
+});
+
+describe('SepayPaymentService.webhook, demo signature', () => {
+  /** The sample delivery signed with the demo secret. */
+  const demoDelivery = () => {
+    const body = sepaySampleBody();
+    const rawBody = Buffer.from(JSON.stringify(body));
+    return delivery(body, {
+      headers: {
+        'x-sepay-timestamp': sepaySample.timestamp,
+        'x-sepay-signature': signSepayWebhook(DEMO_SECRET, sepaySample.timestamp, rawBody),
+      },
+    });
+  };
+
+  it('answers 401 when DEMO_MODE is off (no demo secret), and writes nothing', async () => {
+    const { service, prisma } = setup({ ownerEmail: 'khach001@demo.local' });
+    expect(await service.webhook(demoDelivery())).toEqual({
+      status: 401,
+      reason: 'Invalid signature',
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a real customer', 'khach@example.com'],
+    ['no payment of that code', undefined],
+  ])('answers 401 for an order of %s, and writes nothing', async (_label, ownerEmail) => {
+    const { service, prisma } = setup({ demoWebhookSecret: DEMO_SECRET, ownerEmail });
+    expect(await service.webhook(demoDelivery())).toEqual({
+      status: 401,
+      reason: 'Invalid signature',
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('answers 401 for a demo-signed transfer naming no payment code', async () => {
+    const body = { ...sepaySampleBody(), code: null, content: 'chuyen tien' };
+    const rawBody = Buffer.from(JSON.stringify(body));
+    const { service, prisma } = setup({ demoWebhookSecret: DEMO_SECRET });
+    const result = await service.webhook(
+      delivery(body, {
+        headers: {
+          'x-sepay-timestamp': sepaySample.timestamp,
+          'x-sepay-signature': signSepayWebhook(DEMO_SECRET, sepaySample.timestamp, rawBody),
+        },
+      }),
+    );
+    expect(result.status).toBe(401);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('settles an order of a demo customer', async () => {
+    const { service, prisma } = setup({
+      demoWebhookSecret: DEMO_SECRET,
+      ownerEmail: 'khach001@demo.local',
+      txRows: [[]],
+    });
+    expect((await service.webhook(demoDelivery())).status).toBe(200);
+    expect(prisma.$transaction).toHaveBeenCalled();
+  });
+
+  it('still takes the real secret for any order, without the demo lookup', async () => {
+    const { service, prisma } = setup({ demoWebhookSecret: DEMO_SECRET, txRows: [[]] });
+    expect((await service.webhook(delivery())).status).toBe(200);
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+});
+
+describe('SepayConfig demo secret', () => {
+  const sepayEnv = {
+    SEPAY_WEBHOOK_SECRET: sepaySample.secret,
+    SEPAY_BANK_ACCOUNT_NUMBER: sepaySample.accountNumber,
+    SEPAY_BANK_CODE: sepaySample.bankCode,
+  };
+  const demoSecretOf = (env: Record<string, string>) =>
+    new SepayConfig(testConfig({ ...sepayEnv, ...env })).settings()?.demoWebhookSecret;
+
+  it('is given only with DEMO_MODE=true, and never when it is the real secret', () => {
+    expect(demoSecretOf({ DEMO_MODE: 'true', DEMO_SEPAY_WEBHOOK_SECRET: DEMO_SECRET })).toBe(
+      DEMO_SECRET,
+    );
+    expect(demoSecretOf({ DEMO_MODE: 'false', DEMO_SEPAY_WEBHOOK_SECRET: DEMO_SECRET })).toBeNull();
+    expect(demoSecretOf({ DEMO_SEPAY_WEBHOOK_SECRET: DEMO_SECRET })).toBeNull();
+    expect(
+      demoSecretOf({ DEMO_MODE: 'true', DEMO_SEPAY_WEBHOOK_SECRET: sepaySample.secret }),
+    ).toBeNull();
   });
 });

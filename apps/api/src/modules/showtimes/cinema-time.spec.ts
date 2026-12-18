@@ -4,8 +4,11 @@ import {
   cinemaDayRange,
   cinemaInstantOf,
   cinemaTimeOf,
+  shiftChainEnd,
+  shiftWindowOf,
   toCinemaIso,
   utcOffsetMinutes,
+  windowsOverlap,
 } from '@ticketify/shared';
 import { FakeClock } from '../../infra/clock/testing/fake-clock';
 
@@ -58,5 +61,35 @@ describe('cinema time helpers (@ticketify/shared)', () => {
     expect(addDays('2026-10-31', 1)).toBe('2026-11-01');
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2026-11-01', -1)).toBe('2026-10-31');
+  });
+
+  it('places a roster shift on the wall clock; an end not after the start is the next day', () => {
+    const evening = shiftWindowOf('2026-12-13', '18:00', '01:00', VN);
+    expect(evening.startAt.toISOString()).toBe('2026-12-13T11:00:00.000Z');
+    expect(evening.endAt.toISOString()).toBe('2026-12-13T18:00:00.000Z');
+    const afternoon = shiftWindowOf('2026-12-13', '14:00', '20:00', VN);
+    const morning = shiftWindowOf('2026-12-13', '08:00', '14:00', VN);
+    const nextNight = shiftWindowOf('2026-12-14', '00:00', '06:00', VN);
+    expect(windowsOverlap(afternoon, evening)).toBe(true);
+    expect(windowsOverlap(evening, nextNight)).toBe(true);
+    // Touching ends do not overlap.
+    expect(windowsOverlap(morning, afternoon)).toBe(false);
+    expect(windowsOverlap(morning, evening)).toBe(false);
+  });
+
+  it('ends a run of back-to-back shifts at the last one that starts before the run ends', () => {
+    const day = (start: string, end: string) => shiftWindowOf('2026-12-13', start, end, VN);
+    const morning = day('08:00', '14:00');
+    const afternoon = day('14:00', '20:00');
+    expect(shiftChainEnd(morning, [afternoon])).toBe(afternoon);
+    // A break: the run stops at 14:00.
+    expect(shiftChainEnd(morning, [day('16:00', '22:00')])).toBe(morning);
+    // Across midnight, and the others in any order.
+    const night = day('20:00', '01:00');
+    expect(shiftChainEnd(morning, [night, afternoon])).toBe(night);
+    // Overlapping (Chiều + Tối) joins too; one inside the run does not end it.
+    const evening = day('18:00', '01:00');
+    expect(shiftChainEnd(afternoon, [day('15:00', '16:00'), evening])).toBe(evening);
+    expect(shiftChainEnd(morning, [])).toBe(morning);
   });
 });

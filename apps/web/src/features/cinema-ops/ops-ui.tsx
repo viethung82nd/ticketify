@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- shortcut: helpers live beside the small form components; split into ops-format.ts when the file grows */
 import {
+  addDays,
   AdminUserErrorCode,
   ApprovalErrorCode,
   CinemaOpsErrorCode,
@@ -10,19 +11,21 @@ import {
   InventoryErrorCode,
   PaymentIssueErrorCode,
   PosShiftErrorCode,
+  type PosShiftView,
   RefundReason,
   RefundErrorCode,
   ReprintErrorCode,
   ShowtimeErrorCode,
+  type TillAssignment,
 } from '@ticketify/shared';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { FormAlert } from '@/features/auth/auth-card';
 import { catalogErrorMessage } from '@/features/catalog/catalog-errors';
 import { apiErrorOf } from '@/lib/api-error';
-import { cinemaDate, cinemaTime } from '@/lib/cinema-time';
+import { cinemaDate, cinemaTime, cinemaToday } from '@/lib/cinema-time';
 
 export const vnd = (amount: number) => `${formatVnd(amount)} ₫`;
 export const when = (iso: string) =>
@@ -50,7 +53,8 @@ const MESSAGES: Record<string, string> = {
   [ApprovalErrorCode.TOO_MANY_ATTEMPTS]: 'Nhập sai PIN quá nhiều lần. Thử lại sau 15 phút.',
   [CinemaOpsErrorCode.STAFF_NOT_FOUND]: 'Nhân viên này không thuộc rạp.',
   [CinemaOpsErrorCode.ROLE_NOT_ALLOWED]: 'Quản lý rạp chỉ gán được vai trò bán vé hoặc soát vé.',
-  [CinemaOpsErrorCode.INVALID_SHIFTS]: 'Có ca nằm ngoài tuần đang xếp hoặc của nhân viên bị khóa.',
+  [CinemaOpsErrorCode.INVALID_SHIFTS]:
+    'Chưa lưu gì: một số thay đổi bị từ chối (các ô viền đỏ). Sửa lại rồi lưu lần nữa.',
   [CinemaOpsErrorCode.ROOM_HAS_UPCOMING_SHOWTIMES]:
     'Phòng còn suất chiếu sắp tới trong khoảng này. Đổi phòng hoặc hủy các suất đó trước.',
   [CinemaOpsErrorCode.SEATS_HAVE_BOOKINGS]:
@@ -84,10 +88,19 @@ const MESSAGES: Record<string, string> = {
     'Máy chủ chưa cấu hình tài khoản sandbox của cổng.',
   [PosShiftErrorCode.POS_SHIFT_NOT_FOUND]: 'Không tìm thấy ca quầy.',
   [PosShiftErrorCode.POS_SHIFT_ALREADY_OPEN]: 'Bạn đang có một ca mở ở rạp này.',
+  [PosShiftErrorCode.SHIFT_ASSIGNMENT_REQUIRED]:
+    'Bạn chưa được xếp ca ở rạp này vào giờ này. Nhờ quản lý xếp ca rồi mở lại.',
   [PosShiftErrorCode.POS_SHIFT_NOT_OPEN]: 'Ca này đã đóng.',
   [PosShiftErrorCode.POS_SHIFT_DIFF_NEEDS_EXPLANATION]:
     'Tiền đếm được lệch với hệ thống: ghi giải trình.',
   [PosShiftErrorCode.POS_SHIFT_DENOMINATIONS_MISMATCH]: 'Tổng các mệnh giá khác số tiền thực tế.',
+  [PosShiftErrorCode.COUNTER_NOT_FOUND]: 'Không tìm thấy quầy này ở rạp. Hãy tải lại trang.',
+  [PosShiftErrorCode.COUNTER_INACTIVE]: 'Quầy này đang tạm ngừng. Chọn quầy khác.',
+  [PosShiftErrorCode.COUNTER_IN_USE]:
+    'Quầy đang có ca chưa chốt. Chốt hoặc đóng hộ ca đó trước khi tắt quầy.',
+  [PosShiftErrorCode.COUNTER_CODE_TAKEN]: 'Rạp đã có quầy mang mã này.',
+  [CinemaOpsErrorCode.SHIFT_ASSIGNMENT_NOT_FOUND]:
+    'Phân công này không còn hiệu lực. Hãy tải lại trang.',
   [FeedbackErrorCode.FEEDBACK_NOT_FOUND]: 'Không tìm thấy góp ý.',
   [FeedbackErrorCode.FEEDBACK_NOT_ALLOWED]:
     'Chỉ góp ý được cho đơn của bạn, đã thanh toán, sau giờ chiếu.',
@@ -95,10 +108,60 @@ const MESSAGES: Record<string, string> = {
   [FeedbackErrorCode.FEEDBACK_LOCKED]: 'Góp ý đang bị ẩn hoặc đã đóng, không thao tác được.',
 };
 
+/**
+ * Errors whose API message is already the Vietnamese sentence to show: it names a counter, a
+ * person or a time.
+ */
+const WORDED_BY_API = new Set<string>([
+  CinemaOpsErrorCode.STAFF_TILL_OPEN,
+  CinemaOpsErrorCode.SHIFT_EXTENSION_REFUSED,
+  PosShiftErrorCode.COUNTER_BUSY,
+  PosShiftErrorCode.POS_SHIFT_OVERTIME,
+  PosShiftErrorCode.CASH_TILL_REQUIRED,
+]);
+
 /** Vietnamese message for a cinema operation failure; falls back to the catalog's messages. */
 export function opsErrorMessage(error: unknown): string {
-  const code = apiErrorOf(error)?.code;
-  return (code && MESSAGES[code]) ?? catalogErrorMessage(error);
+  const apiError = apiErrorOf(error);
+  if (apiError && WORDED_BY_API.has(apiError.code)) return apiError.message;
+  return (apiError && MESSAGES[apiError.code]) ?? catalogErrorMessage(error);
+}
+
+/**
+ * UC-M08: where a till stands against the end of its shift (`shiftEnd`, back-to-back assignments
+ * included) at `now` (ms): ON before it, GRACE from it to `sellUntil` (the screen warns), OVER
+ * after it (the API refuses sales). A till without an assignment is always ON. Display only: the
+ * API decides.
+ */
+export function tillClock(
+  till: Pick<PosShiftView, 'shiftEnd' | 'sellUntil'>,
+  now: number,
+): 'ON' | 'GRACE' | 'OVER' {
+  if (!till.shiftEnd || !till.sellUntil) return 'ON';
+  if (now > Date.parse(till.sellUntil)) return 'OVER';
+  return now >= Date.parse(till.shiftEnd.endAt) ? 'GRACE' : 'ON';
+}
+
+/** "Ca Chiều 14:00–20:00 hôm nay": a roster assignment as staff and managers read it. */
+export function assignmentLabel(assignment: TillAssignment): string {
+  const today = cinemaToday();
+  const day =
+    assignment.date === today
+      ? 'hôm nay'
+      : assignment.date === addDays(today, -1)
+        ? 'hôm qua'
+        : `ngày ${assignment.date.slice(8)}/${assignment.date.slice(5, 7)}`;
+  return `Ca ${assignment.shiftName} ${cinemaTime(assignment.startAt)}–${cinemaTime(assignment.endAt)} ${day}`;
+}
+
+/** The current time in ms, ticking every `everyMs`, for screens that follow a deadline. */
+export function useNow(everyMs = 15_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), everyMs);
+    return () => clearInterval(timer);
+  }, [everyMs]);
+  return now;
 }
 
 export const opsErrorDetails = (error: unknown) =>

@@ -203,6 +203,47 @@ export const envSchema = z.object({
     .string()
     .regex(/^[A-Z]{2,5}$/, { error: 'must be 2–5 upper-case letters' })
     .default('TKF'),
+
+  // Demo data (docs/development/demo.md): main.demo.ts refuses to run unless DEMO_MODE=true,
+  // NODE_ENV is not production and DATABASE_URL is a local database named in DEMO_DATABASES
+  // (src/modules/demo/demo-guard.ts). The API shows the demo cinemas only with DEMO_MODE=true.
+  DEMO_MODE: booleanString.default(false),
+  /** Demo cinemas the demo tools keep (DEMO-01..DEMO-0N, src/modules/demo/config.ts). */
+  DEMO_CINEMA_COUNT: z.coerce.number().int().min(1).max(9).default(4),
+  /** Comma-separated database names the demo tools may write to; blank = ticketify,ticketify_demo. */
+  DEMO_DATABASES: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0),
+    ),
+  /** Seed of the demo PRNG: the same seed makes the same history. */
+  DEMO_RANDOM_SEED: z.coerce.number().int().nonnegative().default(20261218),
+  /** The daily demo job deletes demo data older than this many days. */
+  DEMO_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
+  /** The demo worker also simulates customers and staff in real time. */
+  DEMO_SIMULATOR: booleanString.default(false),
+  /** Minutes between two simulator rounds. */
+  DEMO_SIM_INTERVAL: z.coerce.number().int().min(1).max(60).default(5),
+  /** PIN of the demo branch managers (quanly.demo-0N@demo.local), who approve demo tills and refunds. */
+  DEMO_MANAGER_PIN: z.preprocess(
+    blankAsUndefined,
+    z
+      .string()
+      .regex(/^\d{6}$/, { error: 'must be 6 digits' })
+      .optional(),
+  ),
+  /**
+   * Secret the demo tools sign their SePay webhooks with. Accepted only with DEMO_MODE=true and for
+   * an order of a @demo.local customer; must differ from SEPAY_WEBHOOK_SECRET.
+   */
+  DEMO_SEPAY_WEBHOOK_SECRET: z.preprocess(
+    blankAsUndefined,
+    z.string().min(16, { error: 'must be at least 16 characters' }).optional(),
+  ),
 });
 
 export type Env = z.infer<typeof envSchema>;

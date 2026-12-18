@@ -4,9 +4,11 @@
  *
  *   pnpm demo:check   readiness: services up, demo database seeded and fresh, ffmpeg
  *   pnpm demo:setup   create + migrate + seed the demo database, then snapshot it as a template
- *   pnpm demo:reset   drop the demo database, clone it back from the template, flush demo Redis
+ *   pnpm demo:restore drop the demo database, clone it back from the template, flush demo Redis
  *
- * setup and reset refuse to run unless the target is plainly the local demo (prisma/demo/guard.ts)
+ * (pnpm demo:reset is the demo DATA reset of src/main.demo.ts, not this.)
+ *
+ * setup and restore refuse to run unless the target is plainly the local demo (prisma/demo/guard.ts)
  * and `--confirm-demo` is passed. The seed is the dev seed (prisma/seed.ts: cinemas, rooms,
  * prices, combos, staff, TMDB movies, a week of showtimes) run against the demo database with the
  * demo password, plus a second customer and an empty "Phòng Demo" for a show that starts soon.
@@ -200,7 +202,7 @@ async function setup(t: DemoTarget): Promise<void> {
   );
 }
 
-async function reset(t: DemoTarget): Promise<void> {
+async function restore(t: DemoTarget): Promise<void> {
   await admin(async (pg) => {
     if (!(await exists(pg, t.template))) {
       throw new Error(`No snapshot ${t.template}: run pnpm demo:setup first.`);
@@ -221,7 +223,7 @@ async function reset(t: DemoTarget): Promise<void> {
   await flushRedis(t.redisDb);
   // shortcut: ticket PDFs of earlier runs stay in the demo bucket (keyed by booking id, never
   // reused); add a prefix cleanup if the bucket ever grows enough to matter.
-  console.log(`Demo database reset from ${t.template}; Redis database ${t.redisDb} flushed.`);
+  console.log(`Demo database restored from ${t.template}; Redis database ${t.redisDb} flushed.`);
 }
 
 type Check = { name: string; ok: boolean; detail: string; required: boolean };
@@ -314,14 +316,14 @@ async function main(): Promise<void> {
     if (!(await check())) process.exit(1);
     return;
   }
-  if (command !== 'setup' && command !== 'reset') {
-    throw new Error('Usage: demo.ts check | setup --confirm-demo | reset --confirm-demo');
+  if (command !== 'setup' && command !== 'restore') {
+    throw new Error('Usage: demo.ts check | setup --confirm-demo | restore --confirm-demo');
   }
   const t = target();
   if (!flags.includes('--confirm-demo')) {
     throw new UnsafeDemoTarget(`${command} drops and recreates ${t.database}: pass --confirm-demo`);
   }
-  await (command === 'setup' ? setup(t) : reset(t));
+  await (command === 'setup' ? setup(t) : restore(t));
 }
 
 main().catch((error: unknown) => {

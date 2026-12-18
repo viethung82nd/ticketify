@@ -13,6 +13,7 @@ import {
 import { apiException } from '../../common/errors/api-error';
 import { roomsInScope, type ScopedActor } from '../../common/room-scope';
 import type { Prisma } from '../../generated/prisma/client';
+import { AppConfig } from '../../config/app-config.service';
 import { ClockService } from '../../infra/clock/clock.service';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { bookingCode } from '../bookings/booking-rules';
@@ -67,6 +68,7 @@ export class ConcessionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: ClockService,
+    private readonly config: AppConfig,
   ) {}
 
   /** Same key and same request: the order made the first time. Same key, other request: 422. */
@@ -173,8 +175,16 @@ export class ConcessionsService {
     }
 
     // UC-M08: checked before any stock moves; the money goes into this seller's open shift.
-    const posShiftId = await requireOpenShift(tx, staffId, request.cinemaId);
-    const short = await takeStock(tx, request.cinemaId, await stockNeedsOf(tx, request.items), now);
+    const posShiftId = await requireOpenShift(
+      tx,
+      staffId,
+      request.cinemaId,
+      now,
+      this.config.get('CINEMA_TZ'),
+    );
+    const code = bookingCode();
+    const needs = await stockNeedsOf(tx, request.items);
+    const short = await takeStock(tx, request.cinemaId, needs, now, code);
     if (short.length > 0) {
       throw apiException(
         HttpStatus.CONFLICT,
@@ -186,7 +196,7 @@ export class ConcessionsService {
 
     return tx.concessionOrder.create({
       data: {
-        code: bookingCode(),
+        code,
         staffId,
         cinemaId: request.cinemaId,
         idempotencyKey,

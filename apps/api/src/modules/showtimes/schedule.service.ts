@@ -1,7 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   type AgeRating,
-  CinemaStatus,
   type SeatType,
   type ShowtimeSeatStatus,
   seatLabel,
@@ -15,7 +14,9 @@ import {
 } from '@ticketify/shared';
 import { apiException } from '../../common/errors/api-error';
 import { ClockService } from '../../infra/clock/clock.service';
+import { AppConfig } from '../../config/app-config.service';
 import { PrismaService } from '../../infra/prisma/prisma.service';
+import { customerSees, shownCinema } from '../cinemas/shown-cinema';
 import { PricingService } from '../pricing/pricing.service';
 import { publicSeatStatus } from './showtime-rules';
 
@@ -50,6 +51,7 @@ interface SeatMapRow {
   cinema_code: string;
   cinema_name: string;
   cinema_address: string;
+  cinema_is_demo: boolean;
   room_id: string;
   room_name: string;
   room_rows: number;
@@ -77,6 +79,7 @@ export class ScheduleService {
     private readonly prisma: PrismaService,
     private readonly clock: ClockService,
     private readonly pricing: PricingService,
+    private readonly config: AppConfig,
   ) {}
 
   /**
@@ -109,6 +112,7 @@ export class ScheduleService {
       FROM showtimes s
       JOIN rooms r ON r.id = s.room_id
       JOIN cinemas c ON c.id = r.cinema_id AND c.status = 'ACTIVE'
+        AND (NOT c.is_demo OR ${this.config.get('DEMO_MODE')})
       LEFT JOIN showtime_seats ss ON ss.showtime_id = s.id
       LEFT JOIN seats seat ON seat.id = ss.seat_id
       WHERE s.movie_id = ${movieId}::uuid
@@ -142,7 +146,7 @@ export class ScheduleService {
         movieId,
         status: ShowtimeStatus.SCHEDULED,
         startsAt: { gt: onSaleOnlineAfter(this.clock.now()) },
-        room: { cinemaId, cinema: { status: CinemaStatus.ACTIVE } },
+        room: { cinemaId, cinema: shownCinema(this.config.get('DEMO_MODE')) },
       },
       select: { startsAt: true },
       orderBy: { startsAt: 'asc' },
@@ -170,7 +174,7 @@ export class ScheduleService {
              m.duration AS movie_duration, m.age_rating::text AS movie_age_rating,
              r.id AS room_id, r.name AS room_name, r.rows AS room_rows, r.cols AS room_cols,
              c.id AS cinema_id, c.code AS cinema_code, c.name AS cinema_name,
-             c.address AS cinema_address,
+             c.address AS cinema_address, c.is_demo AS cinema_is_demo,
              seat.id AS seat_id, seat.row AS seat_row, seat.number AS seat_number,
              -- The showtime's own copy of the layout (UC-A02); a seat it does not sell (no row)
              -- shows the room's current type and is unavailable.
@@ -189,7 +193,11 @@ export class ScheduleService {
       WHERE s.id = ${id}::uuid
       ORDER BY seat.row, seat.number`;
     const head = rows[0];
-    if (!head || head.status === ShowtimeStatus.CANCELLED) {
+    if (
+      !head ||
+      head.status === ShowtimeStatus.CANCELLED ||
+      !customerSees({ isDemo: head.cinema_is_demo }, this.config.get('DEMO_MODE'))
+    ) {
       throw apiException(
         HttpStatus.NOT_FOUND,
         ShowtimeErrorCode.SHOWTIME_NOT_FOUND,

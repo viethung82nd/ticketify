@@ -3,11 +3,13 @@
  * so it can run any number of times.  Run: pnpm db:seed
  *
  * Movies are real ones from TMDB "now playing", imported only when TMDB_READ_ACCESS_TOKEN is
- * set; without it the seed creates no movie and no showtime.
+ * set; without it the seed creates no movie and no showtime. Every date is relative to now on the
+ * cinema clock: showtimes today → +14 days, rosters yesterday → +14 days (the demo data of
+ * docs/development/demo.md is made by main.demo.ts, not here).
  */
 import { hash } from '@node-rs/argon2';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { cinemaDateOf, TMDB_IMPORT_LIMITS } from '@ticketify/shared';
+import { TMDB_IMPORT_LIMITS } from '@ticketify/shared';
 import { config as loadEnv } from 'dotenv';
 import { buildTmdbImport } from '../scripts/tmdb-standalone';
 import { validateEnv } from '../src/config/env.schema';
@@ -23,11 +25,14 @@ import {
   PRODUCTS,
   ROOMS,
   SEAT_PRICES,
+  SEED_ROSTER,
+  SEED_TEST_SHIFT,
   type SeedRoom,
   USERS,
 } from './seed/data';
 import { loadSeedEnv, type SeedEnv } from './seed/env';
-import { seedShowtimes } from './seed/showtimes';
+import { rosterShifts } from '../src/modules/demo/roster';
+import { plannedMovies, scheduleShowtimes } from '../src/modules/demo/showtime-plan';
 
 loadEnv({ path: ['.env', '../../.env'], quiet: true });
 
@@ -79,6 +84,43 @@ async function seedStaffScopes(
   await prisma.staffRoomScope.createMany({
     data: checkers.flatMap((user) => rooms.map((room) => ({ userId: user.id, roomId: room.id }))),
     skipDuplicates: true,
+  });
+}
+
+/**
+ * UC-M10: the seed cashiers are rostered per SEED_ROSTER (quay@ Sáng + Chiều, quay.toi@ Tối,
+ * quay.test@ "Ca test", a template the seed adds at that cashier's cinema) at
+ * the cinema they work for (STAFF_CINEMA_CODE unless an admin moved them) from yesterday to
+ * ROSTER_DAYS_AHEAD days ahead (rosterShifts), so a till opens before any manager plans; running
+ * the seed again adds only the new days.
+ */
+async function seedRoster(prisma: PrismaClient, now: Date, timeZone: string): Promise<void> {
+  const cashiers = await prisma.cinemaStaff.findMany({
+    where: { user: { email: { in: Object.keys(SEED_ROSTER) } } },
+    select: { userId: true, cinemaId: true, user: { select: { email: true } } },
+  });
+  const time = (hhmm: string) => new Date(`1970-01-01T${hhmm}:00.000Z`);
+  for (const { cinemaId, user } of cashiers) {
+    if (!SEED_ROSTER[user.email]?.includes(SEED_TEST_SHIFT.name)) continue;
+    await prisma.shiftTemplate.upsert({
+      where: { cinemaId_name: { cinemaId, name: SEED_TEST_SHIFT.name } },
+      update: {},
+      create: {
+        cinemaId,
+        name: SEED_TEST_SHIFT.name,
+        startTime: time(SEED_TEST_SHIFT.start),
+        endTime: time(SEED_TEST_SHIFT.end),
+      },
+    });
+  }
+  await rosterShifts(prisma, {
+    now,
+    timeZone,
+    lines: cashiers.map(({ userId, cinemaId, user }) => ({
+      userId,
+      cinemaId,
+      shifts: SEED_ROSTER[user.email] ?? [],
+    })),
   });
 }
 
@@ -217,16 +259,6 @@ async function importTmdbMovies(): Promise<string> {
   }
 }
 
-/** The imported movies still on show or coming: the ones the week of showtimes is made of. */
-async function plannedMovies(prisma: PrismaClient) {
-  const movies = await prisma.movie.findMany({
-    where: { tmdbId: { not: null }, status: { not: 'ENDED' } },
-    select: { slug: true, duration: true, releaseDate: true, status: true },
-  });
-  // A release date is stored as midnight UTC of its day.
-  return movies.map((movie) => ({ ...movie, releaseDate: cinemaDateOf(movie.releaseDate, 'UTC') }));
-}
-
 async function main(): Promise<void> {
   const env = loadSeedEnv(process.env);
   const prisma = new PrismaClient({
@@ -239,6 +271,10 @@ async function main(): Promise<void> {
     await seedRooms(prisma, cinemaIds);
     await seedConcessions(prisma, cinemaIds);
     await seedStaffScopes(prisma, cinemaIds);
+    // A standalone script has no ClockService: the plan starts from the real now.
+    // eslint-disable-next-line no-restricted-syntax
+    const now = new Date();
+    await seedRoster(prisma, now, env.CINEMA_TZ);
     await seedGenres(prisma);
     const imported = await importTmdbMovies();
     // The demo plays every imported movie still on show: open them for scheduling (simple scheduling).
@@ -246,13 +282,10 @@ async function main(): Promise<void> {
       where: { tmdbId: { not: null }, status: { not: 'ENDED' } },
       data: { scheduleOpen: true },
     });
-    const showtimes = await seedShowtimes(prisma, {
-      // A standalone script has no ClockService: the plan starts from the real now.
-      // eslint-disable-next-line no-restricted-syntax
-      now: new Date(),
+    const showtimes = await scheduleShowtimes(prisma, {
+      now,
       timeZone: env.CINEMA_TZ,
       cleanupMinutes: env.SHOWTIME_CLEANUP_MINUTES,
-      rooms: ROOMS.map((room) => room.name),
       movies: await plannedMovies(prisma),
     });
 
@@ -264,7 +297,7 @@ async function main(): Promise<void> {
     ]);
     console.log(
       `Seed done: ${users} users, ${seats} seats, ${prices} prices, ${movies} movies; ` +
-        `${imported}; ${showtimes}`,
+        `${imported}; ${showtimes.created} showtimes created, ${showtimes.skipped} skipped`,
     );
   } finally {
     await prisma.$disconnect();

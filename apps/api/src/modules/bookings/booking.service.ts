@@ -33,6 +33,7 @@ import {
   voucherTermsRefusal,
 } from '../vouchers/voucher-rules';
 import { releaseVoucherUse } from '../vouchers/voucher-usages';
+import { customerSees } from '../cinemas/shown-cinema';
 import { recordStock, releaseStock, stockNeedsOf, takeStock } from '../combos/combo-stock';
 import { BookingExpirationQueue } from './booking-expiration-queue';
 import {
@@ -262,6 +263,7 @@ interface ShowtimeRow {
   starts_at: Date;
   cinema_id: string;
   cinema_status: CinemaStatus;
+  cinema_is_demo: boolean;
   is_special: boolean;
 }
 
@@ -331,7 +333,7 @@ export class BookingService {
     private readonly expirations: BookingExpirationQueue,
     private readonly views: BookingViews,
     private readonly seatEvents: SeatEvents,
-    config: AppConfig,
+    private readonly config: AppConfig,
   ) {
     this.holdTtlSeconds = config.get('HOLD_TTL_SECONDS');
     this.paymentGraceSeconds = config.get('PAYMENT_GRACE_SECONDS');
@@ -401,11 +403,19 @@ export class BookingService {
     // The cinema comes from the showtime's room, never from the request (docs/product/multi-cinema.md).
     const [showtime] = await tx.$queryRaw<ShowtimeRow[]>`
       SELECT s.room_id, s.status::text AS status, s.starts_at, s.is_special,
-             c.id AS cinema_id, c.status::text AS cinema_status
+             c.id AS cinema_id, c.status::text AS cinema_status, c.is_demo AS cinema_is_demo
       FROM showtimes s JOIN rooms r ON r.id = s.room_id JOIN cinemas c ON c.id = r.cinema_id
       WHERE s.id = ${showtimeId}::uuid`;
     if (!showtime) throw showtimeNotFound();
     const channel = input.channel ?? SalesChannel.WEB;
+    // Online only: the counter of a demo cinema is staff, not a customer (shown-cinema.ts).
+    const demoMode = this.config.get('DEMO_MODE');
+    if (
+      channel === SalesChannel.WEB &&
+      !customerSees({ isDemo: showtime.cinema_is_demo }, demoMode)
+    ) {
+      throw showtimeNotFound();
+    }
     const early = showtimeRefusal(
       { status: showtime.status, startsAt: showtime.starts_at },
       now,
@@ -482,7 +492,8 @@ export class BookingService {
     //     The stock is the showtime's cinema's (ROADMAP C.2). A short product refuses the hold and
     //     the rollback puts back what was taken.
     const stockNeeds = await stockNeedsOf(tx, combos);
-    const short = await takeStock(tx, showtime.cinema_id, stockNeeds, now);
+    const code = bookingCode();
+    const short = await takeStock(tx, showtime.cinema_id, stockNeeds, now, code);
     if (short.length > 0) throw comboOutOfStock(short);
 
     // 7. Voucher (ROADMAP 5.2): locked, checked and counted last, so a hold refused for its seats
@@ -501,7 +512,7 @@ export class BookingService {
     //      makes the booking insert fail on unique(user_id, idempotency_key) — see hold().
     const booking = await tx.booking.create({
       data: {
-        code: bookingCode(),
+        code,
         userId,
         showtimeId,
         status: BookingStatus.PENDING,

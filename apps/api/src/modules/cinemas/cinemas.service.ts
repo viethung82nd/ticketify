@@ -13,6 +13,7 @@ import {
   Role,
 } from '@ticketify/shared';
 import { apiException } from '../../common/errors/api-error';
+import { AppConfig } from '../../config/app-config.service';
 import type { Prisma } from '../../generated/prisma/client';
 import { AuditAction, AuditEntity, writeAuditLog } from '../../infra/audit/audit-log';
 import { ClockService } from '../../infra/clock/clock.service';
@@ -21,6 +22,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service';
 import { toPriceRuleView } from '../pricing/price-rules.service';
 import { PricingService } from '../pricing/pricing.service';
 import type { CreateCinemaDto, UpdateCinemaDto } from './dto/cinema.dto';
+import { shownCinema } from './shown-cinema';
 
 type Tx = Prisma.TransactionClient;
 
@@ -103,20 +105,23 @@ export class CinemasService {
     private readonly prisma: PrismaService,
     private readonly clock: ClockService,
     private readonly pricing: PricingService,
+    private readonly config: AppConfig,
   ) {}
 
   // ─── Public ───
 
-  /** ACTIVE cinemas, by name. */
+  /** ACTIVE cinemas, by name (demo cinemas only with DEMO_MODE). */
   async listActive(): Promise<PublicCinema[]> {
-    const rows = await this.prisma.cinema.findMany({ where: { status: CinemaStatus.ACTIVE } });
+    const rows = await this.prisma.cinema.findMany({
+      where: shownCinema(this.config.get('DEMO_MODE')),
+    });
     return rows.map(toPublic).sort((a, b) => byName.compare(a.name, b.name));
   }
 
-  /** An INACTIVE cinema is not shown to customers: 404 like a missing one. */
+  /** An INACTIVE cinema (or a demo one without DEMO_MODE) is not shown: 404 like a missing one. */
   async getActive(id: string): Promise<PublicCinema> {
     const row = await this.prisma.cinema.findFirst({
-      where: { id, status: CinemaStatus.ACTIVE },
+      where: { id, ...shownCinema(this.config.get('DEMO_MODE')) },
     });
     if (!row) throw cinemaNotFound();
     return toPublic(row);

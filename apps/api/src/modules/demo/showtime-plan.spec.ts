@@ -1,6 +1,6 @@
 import { cinemaDateOf, cinemaTimeOf } from '@ticketify/shared';
-import { buildRoomLayout, ROOMS } from './data';
-import { type PlanMovie, planShowtimes } from './showtimes';
+import { buildRoomLayout, ROOMS } from '../../../prisma/seed/data';
+import { type PlanMovie, planShowtimes } from './showtime-plan';
 
 /** Every case the planner meets: on show, released mid-week, ended, released after the week. */
 const MOVIES: PlanMovie[] = [

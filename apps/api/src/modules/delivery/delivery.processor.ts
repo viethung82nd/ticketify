@@ -26,6 +26,7 @@ import { SeatEvents } from '../realtime/seat-events';
 import { TicketPdfStorage } from '../tickets/ticket-pdf.storage';
 import { ticketToken } from '../tickets/ticket-token';
 import { BookingDelivery, BookingGoneError, type DeliveryBooking } from './booking-delivery';
+import { isDemoEmail } from '../demo/demo-accounts';
 import { confirmedEmail, needsReviewEmail } from './email-templates';
 import {
   bookingChangedText,
@@ -208,6 +209,11 @@ export class DeliveryProcessor implements OnApplicationBootstrap {
       this.logger.debug(
         `Booking ${booking.code}: email already sent at ${booking.emailSentAt.toISOString()}`,
       );
+      return;
+    }
+    // Demo accounts (docs/development/demo.md) have no mailbox: nothing leaves for them.
+    if (isDemoEmail(booking.user.email)) {
+      this.logger.debug(`Booking ${booking.code}: demo account, no email`);
       return;
     }
 

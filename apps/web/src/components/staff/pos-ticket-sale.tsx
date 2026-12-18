@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input';
 import { holdErrorMessage } from '@/features/bookings/booking-errors';
 import { pendingBookingOf, type TimedBooking } from '@/features/bookings/bookings-api';
 import { formatCountdown, useCountdown } from '@/features/bookings/use-countdown';
+import { useOvertimeRefusal } from '@/features/cinema-ops/ops-api';
 import { useCombos } from '@/features/combos/combos-api';
 import { SeatLegend, SeatMap } from '@/features/seats/seat-map';
 import { dropTaken, takenMessage, toggleSeat } from '@/features/seats/seat-selection';
@@ -160,6 +161,7 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
     if (!result.refused) setNotice(null);
   };
 
+  const overtime = useOvertimeRefusal();
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
     setNotice(null);
@@ -171,7 +173,7 @@ export function PosTicketSale({ showtime, onBack, onSold }: Props) {
         await reload();
       }
       setNotice({
-        text: posErrorMessage(error),
+        text: overtime(error) ?? posErrorMessage(error),
         pendingId: pendingBookingOf(error)?.existingBookingId,
       });
     } finally {

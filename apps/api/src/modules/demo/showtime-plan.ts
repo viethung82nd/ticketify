@@ -1,10 +1,69 @@
 import { addDays, cinemaDateOf, cinemaInstantOf } from '@ticketify/shared';
-import type { PrismaClient } from '../../src/generated/prisma/client';
-import { CinemaCalendar, classifyDay } from '../../src/modules/pricing/cinema-calendar';
-import { showtimeEndsAt } from '../../src/modules/showtimes/showtime-rules';
+import type { PrismaClient } from '../../generated/prisma/client';
+import type { SeatType } from '../../generated/prisma/enums';
+import { CinemaCalendar, classifyDay } from '../pricing/cinema-calendar';
+import { showtimeEndsAt } from '../showtimes/showtime-rules';
 
-/** The seed keeps this many days of showtimes ahead, starting today (cinema wall clock). */
-export const SHOWTIME_DAYS = 7;
+export interface SeedRoom {
+  cinemaCode: string;
+  name: string;
+  rows: number;
+  cols: number;
+}
+
+/**
+ * The seeded rooms of the real cinemas (prisma/seed/data.ts re-exports them), the only rooms the
+ * seed plans showtimes in: a room an admin or the video demo made is never filled. The demo
+ * cinemas have rooms of their own (config.ts).
+ */
+export const ROOMS: SeedRoom[] = [
+  { cinemaCode: 'MAIN', name: 'Phòng 1', rows: 10, cols: 12 },
+  { cinemaCode: 'MAIN', name: 'Phòng 2', rows: 9, cols: 10 },
+  { cinemaCode: 'MAIN', name: 'Phòng 3', rows: 10, cols: 14 },
+  { cinemaCode: 'THUDUC', name: 'Phòng A', rows: 9, cols: 12 },
+];
+
+export interface SeatSpec {
+  row: string;
+  number: number;
+  type: SeatType;
+  coupleGroup: number | null;
+}
+
+/**
+ * Layout of a rows×cols room:
+ * - last row: couple seats, adjacent pairs share a coupleGroup (1, 2, 3...)
+ * - rows 5–8 (E–H): VIP in the centre, STANDARD on the two outer seats of each side
+ * - everything else: STANDARD
+ */
+export function buildRoomLayout(rows: number, cols: number): SeatSpec[] {
+  if (rows < 9 || cols < 6 || cols % 2 !== 0) {
+    throw new RangeError('Layout needs at least 9 rows and an even number (>= 6) of columns');
+  }
+  const seats: SeatSpec[] = [];
+  for (let r = 0; r < rows; r++) {
+    const row = String.fromCharCode('A'.charCodeAt(0) + r);
+    const isCoupleRow = r === rows - 1;
+    const isVipRow = r >= 4 && r <= 7;
+    for (let number = 1; number <= cols; number++) {
+      if (isCoupleRow) {
+        seats.push({ row, number, type: 'COUPLE', coupleGroup: Math.ceil(number / 2) });
+      } else {
+        const isCentre = number > 2 && number <= cols - 2;
+        seats.push({
+          row,
+          number,
+          type: isVipRow && isCentre ? 'VIP' : 'STANDARD',
+          coupleGroup: null,
+        });
+      }
+    }
+  }
+  return seats;
+}
+
+/** Showtimes are kept this many days ahead: today and the next 14 (cinema wall clock). */
+export const SHOWTIME_DAYS = 15;
 /** First showtime of the day in the first room; each next room starts 30 minutes later. */
 const OPENING_MINUTES = 9 * 60;
 const ROOM_STAGGER_MINUTES = 30;
@@ -70,37 +129,56 @@ export function planShowtimes(input: {
   return plan;
 }
 
+/** The films showtimes are planned for: open for scheduling and not ENDED (simple scheduling). */
+export async function plannedMovies(prisma: PrismaClient): Promise<PlanMovie[]> {
+  const movies = await prisma.movie.findMany({
+    where: { scheduleOpen: true, status: { not: 'ENDED' } },
+    select: { slug: true, duration: true, releaseDate: true, status: true },
+    orderBy: { slug: 'asc' },
+  });
+  // A release date is stored as midnight UTC of its day.
+  return movies.map((movie) => ({ ...movie, releaseDate: cinemaDateOf(movie.releaseDate, 'UTC') }));
+}
+
 /**
- * Creates the planned showtimes that are still in the future, as `POST /admin/showtimes` would:
- * a ShowtimeSeat for every active seat, at the price of its seat type on that day type (holiday
- * beats weekend). A slot whose room already has a non-cancelled showtime overlapping it is
- * skipped, so re-runs add only the new days and showtimes an admin made are never touched.
+ * Creates the planned showtimes of `days` days from `from` (default: today) that start after
+ * `now`, in `rooms` (default: the seeded rooms, ROOMS; planned together, each next room 30 min
+ * later), as `POST /admin/showtimes` would: a ShowtimeSeat for every active seat, at the price of
+ * its seat type on that day type (holiday beats weekend). A slot whose room already has a
+ * non-cancelled showtime overlapping it is skipped, so re-runs add only the new days and
+ * showtimes an admin made are never touched.
  */
-export async function seedShowtimes(
+export async function scheduleShowtimes(
   prisma: PrismaClient,
   options: {
     now: Date;
     timeZone: string;
     cleanupMinutes: number;
-    rooms: string[];
     movies: PlanMovie[];
+    from?: string;
+    days?: number;
+    rooms?: SeedRoom[];
   },
-): Promise<string> {
+): Promise<{ created: number; skipped: number }> {
   const calendar = new CinemaCalendar(options.timeZone);
+  const keyOf = (room: { cinemaCode: string; name: string }) => `${room.cinemaCode}/${room.name}`;
+  const planned = options.rooms ?? ROOMS;
   const plan = planShowtimes({
-    today: cinemaDateOf(options.now, options.timeZone),
-    days: SHOWTIME_DAYS,
+    today: options.from ?? cinemaDateOf(options.now, options.timeZone),
+    days: options.days ?? SHOWTIME_DAYS,
     timeZone: options.timeZone,
     cleanupMinutes: options.cleanupMinutes,
-    rooms: options.rooms,
+    rooms: planned.map(keyOf),
     movies: options.movies,
   });
 
   const rooms = new Map(
-    (await prisma.room.findMany({ where: { name: { in: options.rooms } } })).map((room) => [
-      room.name,
-      room,
-    ]),
+    (
+      await prisma.room.findMany({
+        where: { cinema: { code: { in: planned.map((room) => room.cinemaCode) } } },
+        include: { cinema: { select: { code: true } } },
+      })
+    ).map((room) => [keyOf({ cinemaCode: room.cinema.code, name: room.name }), room]),
   );
   const movies = new Map(
     (
@@ -156,7 +234,14 @@ export async function seedShowtimes(
     });
     await prisma.$transaction(async (tx) => {
       const showtime = await tx.showtime.create({
-        data: { movieId: movie.id, roomId: room.id, startsAt: slot.startsAt, endsAt },
+        data: {
+          movieId: movie.id,
+          roomId: room.id,
+          startsAt: slot.startsAt,
+          endsAt,
+          createdAt: options.now,
+          updatedAt: options.now,
+        },
         select: { id: true },
       });
       await tx.showtimeSeat.createMany({
@@ -169,5 +254,5 @@ export async function seedShowtimes(
     });
     created++;
   }
-  return `${created} showtimes created, ${skipped} skipped (past, overlapping or ended)`;
+  return { created, skipped };
 }

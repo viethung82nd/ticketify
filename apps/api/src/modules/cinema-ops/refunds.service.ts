@@ -19,6 +19,7 @@ import {
 } from '@ticketify/shared';
 import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import { apiException } from '../../common/errors/api-error';
+import { AppConfig } from '../../config/app-config.service';
 import { assertRoomInScope } from '../../common/room-scope';
 import { Prisma } from '../../generated/prisma/client';
 import { AuditAction, AuditEntity, writeAuditLog } from '../../infra/audit/audit-log';
@@ -28,7 +29,7 @@ import { BookingChange } from '../../infra/outbox/outbox-payloads';
 import { PrismaErrorCode } from '../../infra/prisma/prisma-errors';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { returnConsumedStock } from '../combos/combo-stock';
-import { openShiftOf } from './pos-shift-link';
+import { refundTillOf } from './pos-shift-link';
 import { SeatEvents } from '../realtime/seat-events';
 import { reversePoints } from '../users/loyalty';
 import { ManagerApprovalService } from './manager-approval.service';
@@ -92,6 +93,7 @@ export class RefundsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: ClockService,
+    private readonly config: AppConfig,
     private readonly approvals: ManagerApprovalService,
     private readonly seatEvents: SeatEvents,
   ) {}
@@ -414,17 +416,22 @@ export class RefundsService {
     const points = await reversePoints(tx, booking.id, now);
     const amount = payment?.amount ?? 0;
 
-    // UC-M08: counter money goes back from the till of whoever asked, if they have one open
-    // at this cinema, else from the till of whoever made the refund (opened if needed).
+    // UC-M08: counter money goes back from the till of whoever asked, else of whoever made the
+    // refund; cash only from a till at a counter (refundTillOf).
     let posShiftId: string | null = null;
     if (method === RefundMethod.COUNTER) {
-      const [asker] = await tx.$queryRaw<{ id: string }[]>`
-        SELECT ps.id FROM refund_requests rr
-        JOIN pos_shifts ps ON ps.staff_id = rr.requested_by_id
-        WHERE rr.id = ${input.requestId}::uuid AND ps.cinema_id = ${booking.cinema_id}::uuid
-          AND ps.status = 'OPEN'
-        FOR SHARE OF ps`;
-      posShiftId = asker?.id ?? (await openShiftOf(tx, input.actorId, booking.cinema_id, now));
+      const { requestedById } = await tx.refundRequest.findUniqueOrThrow({
+        where: { id: input.requestId },
+        select: { requestedById: true },
+      });
+      posShiftId = await refundTillOf(tx, {
+        askerId: requestedById,
+        actorId: input.actorId,
+        cinemaId: booking.cinema_id,
+        cash: payment!.provider === PaymentProvider.CASH,
+        now,
+        timeZone: this.config.get('CINEMA_TZ'),
+      });
     }
     await tx.refundRequest.update({
       where: { id: input.requestId },

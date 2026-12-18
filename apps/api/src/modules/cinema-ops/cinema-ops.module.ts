@@ -8,7 +8,11 @@ import { RealtimeModule } from '../realtime/realtime.module';
 import { EmployeesService } from './employees.service';
 import { InventoryController } from './inventory.controller';
 import { InventoryService } from './inventory.service';
-import { ManagerPosShiftsController, StaffPosShiftsController } from './pos-shifts.controller';
+import {
+  ManagerCountersController,
+  ManagerPosShiftsController,
+  StaffPosShiftsController,
+} from './pos-shifts.controller';
 import { PosShiftsService } from './pos-shifts.service';
 import { PerformanceController } from './performance.controller';
 import {
@@ -41,6 +45,7 @@ import { RoomOpsService } from './room-ops.service';
     StaffRefundsController,
     InventoryController,
     ManagerPosShiftsController,
+    ManagerCountersController,
     StaffPosShiftsController,
     PerformanceController,
     CustomerFeedbackController,

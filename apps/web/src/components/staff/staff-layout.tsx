@@ -118,7 +118,9 @@ function ShiftStatus() {
       )}
     >
       <Clock3 className="size-4" aria-hidden />
-      {open ? `Trong ca từ ${cinemaTime(open.openedAt)}` : 'Chưa mở ca'}
+      {open
+        ? `${open.counter ? `Quầy ${open.counter.code} · ` : ''}Trong ca từ ${cinemaTime(open.openedAt)}`
+        : 'Chưa mở ca'}
     </p>
   );
 }

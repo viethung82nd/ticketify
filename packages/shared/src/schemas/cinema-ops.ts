@@ -14,7 +14,7 @@ import {
   Role,
   RoomStatus,
   SalesChannel,
-  ShiftSlot,
+  ShiftAssignmentStatus,
   TicketStatus,
 } from '../enums.js';
 import { AUTH_LIMITS, PHONE_PATTERN } from './auth.js';
@@ -72,8 +72,14 @@ export const CinemaOpsErrorCode = {
   STAFF_NOT_FOUND: 'STAFF_NOT_FOUND',
   /** UC-M10: a manager may only give the roles POS_STAFF and TICKET_CHECKER. */
   ROLE_NOT_ALLOWED: 'ROLE_NOT_ALLOWED',
-  /** UC-M10: a shift outside the week being planned, or for a suspended employee. */
+  /** UC-M10: some roster changes are refused; `details.errors`: ShiftChangeIssue[]. */
   INVALID_SHIFTS: 'INVALID_SHIFTS',
+  /** 409 (UC-M10): locking refused, the employee has a till OPEN (`details.counterCode`). */
+  STAFF_TILL_OPEN: 'STAFF_TILL_OPEN',
+  /** 404 (UC-M10): no ACTIVE assignment with this id at this cinema. */
+  SHIFT_ASSIGNMENT_NOT_FOUND: 'SHIFT_ASSIGNMENT_NOT_FOUND',
+  /** 422 (UC-M10): the extension is refused; `message` says why, for the manager. */
+  SHIFT_EXTENSION_REFUSED: 'SHIFT_EXTENSION_REFUSED',
   /** UC-M03 (MC-17): the room has scheduled showtimes still to come in that period. */
   ROOM_HAS_UPCOMING_SHOWTIMES: 'ROOM_HAS_UPCOMING_SHOWTIMES',
   /** UC-M03 3a: some seats are held or sold in showtimes to come; `details.affected`. */
@@ -125,27 +131,98 @@ export const cinemaEmployeeSchema = z.object({
 });
 export type CinemaEmployee = z.infer<typeof cinemaEmployeeSchema>;
 
-export const staffShiftSchema = z.object({
+/**
+ * A shift template of a cinema (UC-M10): `HH:mm`–`HH:mm` on the wall clock; an end not after
+ * the start is on the next day (Tối 18:00–01:00).
+ */
+export const shiftTemplateSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  startTime: z.string(),
+  endTime: z.string(),
+  isActive: z.boolean(),
+  /** Counter staff the shift needs (0..20); fewer is shown as short. 0: none needed. */
+  minCounterStaff: z.number().int(),
+});
+export type ShiftTemplate = z.infer<typeof shiftTemplateSchema>;
+
+/** One employee working one shift template on one cinema day: what a roster save adds or cancels. */
+export const shiftChangeSchema = z.object({
   userId: z.uuid(),
-  /** Cinema calendar day, YYYY-MM-DD. */
+  /** Cinema calendar day the shift starts on, YYYY-MM-DD. */
   date: z.iso.date(),
-  slot: z.enum(ShiftSlot),
+  shiftId: z.uuid(),
+});
+export type ShiftChange = z.infer<typeof shiftChangeSchema>;
+
+/** An ACTIVE shift assignment. */
+export const staffShiftSchema = shiftChangeSchema.extend({
+  id: z.uuid(),
+  fullName: z.string(),
+  status: z.enum(ShiftAssignmentStatus),
+  startAt: z.iso.datetime(),
+  endAt: z.iso.datetime(),
+  /** The counter shift opened from it: OPEN still selling ("Đang làm"), DONE ended ("Đã làm"). */
+  till: z.enum(['OPEN', 'DONE']).nullable(),
 });
 export type StaffShiftEntry = z.infer<typeof staffShiftSchema>;
 
-/** `PUT …/shifts`: replaces every shift of the cinema in the week starting on `weekStart`. */
-export const setWeekShiftsRequestSchema = z.object({
-  /** A Monday. */
+/**
+ * `PATCH …/shifts`: only what changed in the week starting on `weekStart` (a Monday). All or
+ * nothing: one refused change saves none (422 INVALID_SHIFTS, `details.errors`).
+ */
+export const saveWeekShiftsRequestSchema = z.object({
   weekStart: z.iso.date(),
-  entries: z.array(staffShiftSchema).max(STAFF_LIMITS.weekEntriesMax),
+  add: z.array(shiftChangeSchema).max(STAFF_LIMITS.weekEntriesMax),
+  cancel: z.array(shiftChangeSchema).max(STAFF_LIMITS.weekEntriesMax),
 });
-export type SetWeekShiftsRequest = z.infer<typeof setWeekShiftsRequestSchema>;
+export type SaveWeekShiftsRequest = z.infer<typeof saveWeekShiftsRequestSchema>;
 
 export const weekShiftsSchema = z.object({
   weekStart: z.iso.date(),
-  entries: z.array(staffShiftSchema.extend({ fullName: z.string() })),
+  /** Server time: a shift that started at or before it cannot be changed any more. */
+  now: z.iso.datetime(),
+  /** Every active template, plus inactive ones an assignment of the week still uses. */
+  shifts: z.array(shiftTemplateSchema),
+  /** ACTIVE assignments of the week. */
+  entries: z.array(staffShiftSchema),
+  /** Most hours one employee may work on one cinema day, shifts added up (cinema setting). */
+  maxDailyShiftHours: z.number().int(),
 });
 export type WeekShifts = z.infer<typeof weekShiftsSchema>;
+
+/**
+ * `PATCH …/shifts/:assignmentId`: a started ACTIVE assignment ends later (a till then sells on until
+ * the new end). Never earlier, never someone else, never over another shift of the employee.
+ */
+export const extendShiftRequestSchema = z.object({ endAt: z.iso.datetime() });
+export type ExtendShiftRequest = z.infer<typeof extendShiftRequestSchema>;
+
+/** Why one change of a roster save was refused. */
+export const ShiftChangeError = {
+  /** The day is not in the week being saved. */
+  OUTSIDE_WEEK: 'OUTSIDE_WEEK',
+  /** Not an unlocked POS_STAFF or TICKET_CHECKER of this cinema. */
+  NOT_ASSIGNABLE: 'NOT_ASSIGNABLE',
+  /** No such template at this cinema, or it is no longer active (adding only). */
+  SHIFT_UNAVAILABLE: 'SHIFT_UNAVAILABLE',
+  /** The shift has started (or is over): it stays as it is. */
+  STARTED: 'STARTED',
+  /** The employee would work two shifts at the same time. */
+  OVERLAP: 'OVERLAP',
+  /** A counter shift was opened from this assignment. */
+  IN_USE: 'IN_USE',
+  /** The employee's shifts of that day would add up to more than the cinema's daily limit. */
+  DAILY_HOURS: 'DAILY_HOURS',
+} as const;
+export type ShiftChangeError = (typeof ShiftChangeError)[keyof typeof ShiftChangeError];
+
+/** One refused change, in `details.errors` of 422 INVALID_SHIFTS; `message` is for the manager. */
+export interface ShiftChangeIssue extends ShiftChange {
+  action: 'add' | 'cancel';
+  reason: ShiftChangeError;
+  message: string;
+}
 
 // ─── UC-M03 room status and long-term seat maintenance ───
 
@@ -575,11 +652,66 @@ export const POS_SHIFT_LIMITS = {
   floatMax: 100_000_000,
   explanationMin: 5,
   explanationMax: 500,
+  /** Managers are offered to extend a till's shift from this long before its end (UC-M08). */
+  extendOfferMinutes: 30,
 } as const;
+
+export const COUNTER_LIMITS = { nameMax: 60 } as const;
+/** Q01, Q02…: upper-case letters, digits and '-' (CHECK counters_code_check). */
+export const COUNTER_CODE_PATTERN = /^[A-Z0-9-]{1,10}$/;
+
+/** A till counter of a cinema (quầy). Never deleted, only switched off. */
+export const counterSchema = z.object({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  isActive: z.boolean(),
+  /** Whose till holds it (OPEN, or handed over and not closed yet); null when free. */
+  heldBy: z.string().nullable(),
+  /** The till holding it is CLOSE_REQUESTED: free once a manager closes it. */
+  awaitingClose: z.boolean(),
+});
+export type Counter = z.infer<typeof counterSchema>;
+
+/** `POST /manager/cinemas/:cinemaId/counters`. */
+export const createCounterRequestSchema = z.object({
+  code: z.string().trim().toUpperCase().regex(COUNTER_CODE_PATTERN),
+  name: z.string().trim().min(1).max(COUNTER_LIMITS.nameMax),
+});
+export type CreateCounterRequest = z.infer<typeof createCounterRequestSchema>;
+
+/** `PATCH /manager/cinemas/:cinemaId/counters/:counterId`: rename, switch on or off. */
+export const updateCounterRequestSchema = z.object({
+  name: z.string().trim().min(1).max(COUNTER_LIMITS.nameMax).optional(),
+  isActive: z.boolean().optional(),
+});
+export type UpdateCounterRequest = z.infer<typeof updateCounterRequestSchema>;
+
+/** The roster assignment a till belongs to: "Ca Chiều 14:00–20:00". */
+export const tillAssignmentSchema = z.object({
+  id: z.uuid(),
+  shiftName: z.string(),
+  /** Cinema day the shift starts on. */
+  date: z.iso.date(),
+  startAt: z.iso.datetime(),
+  endAt: z.iso.datetime(),
+});
+export type TillAssignment = z.infer<typeof tillAssignmentSchema>;
+
+/** `GET /staff/pos-shifts/options?cinemaId=`: what the open-a-till form shows. */
+export const tillOptionsSchema = z.object({
+  /** The seller's assignment covering now; null when not rostered now (or a manager, an admin). */
+  assignment: tillAssignmentSchema.nullable(),
+  /** Active counters of the cinema, by code. */
+  counters: z.array(counterSchema),
+});
+export type TillOptions = z.infer<typeof tillOptionsSchema>;
 
 /** `POST /staff/pos-shifts`: open a till with its float. Nothing is sold before one is open. */
 export const openPosShiftSchema = z.object({
   cinemaId: z.uuid(),
+  /** An active counter of that cinema nobody has a till open at. */
+  counterId: z.uuid(),
   openingFloat: z.number().int().min(0).max(POS_SHIFT_LIMITS.floatMax),
 });
 export type OpenPosShift = z.infer<typeof openPosShiftSchema>;
@@ -672,6 +804,21 @@ export const posShiftSchema = z.object({
   diff: z.number().int().nullable(),
   explanation: z.string().nullable(),
   cinemaName: z.string(),
+  /** Counter it was opened at; null for older tills and for those a refund or exchange opened. */
+  counter: z.object({ id: z.uuid(), code: z.string(), name: z.string() }).nullable(),
+  /** The roster assignment a POS_STAFF opened it in (its current end, extensions included). */
+  assignment: tillAssignmentSchema.nullable(),
+  /**
+   * Where the shift ends, read now: the last of the employee's back-to-back ACTIVE assignments at
+   * this cinema from `assignment` (Sáng 08–14 + Chiều 14–20: Chiều, 20:00), the one a manager
+   * extends. Null without an assignment.
+   */
+  shiftEnd: z.object({ id: z.uuid(), endAt: z.iso.datetime() }).nullable(),
+  /**
+   * shiftEnd.endAt + the cinema's overtime grace: after it the till takes no sale, refund or
+   * exchange, only the hand-over. Null: no limit (no assignment).
+   */
+  sellUntil: z.iso.datetime().nullable(),
   /** What the seller counted when ending the shift; null before. Variance = counted − expected. */
   handover: z
     .object({
@@ -692,12 +839,32 @@ export const PosShiftErrorCode = {
   POS_SHIFT_ALREADY_OPEN: 'POS_SHIFT_ALREADY_OPEN',
   /** 409: a counter sale needs the seller's OPEN shift at this cinema; open one first. */
   POS_SHIFT_REQUIRED: 'POS_SHIFT_REQUIRED',
+  /** 409: a POS_STAFF opens a till only inside a shift they are rostered for at this cinema. */
+  SHIFT_ASSIGNMENT_REQUIRED: 'SHIFT_ASSIGNMENT_REQUIRED',
   /** 409: the shift is CLOSED already (or, for a close request, not OPEN). */
   POS_SHIFT_NOT_OPEN: 'POS_SHIFT_NOT_OPEN',
   /** 422 (6a): the counted cash differs (details.diff, details.cashSystem): explain it. */
   POS_SHIFT_DIFF_NEEDS_EXPLANATION: 'POS_SHIFT_DIFF_NEEDS_EXPLANATION',
   /** 400: the counted notes do not add up to cashActual. */
   POS_SHIFT_DENOMINATIONS_MISMATCH: 'POS_SHIFT_DENOMINATIONS_MISMATCH',
+  /**
+   * 409: past the shift's end (`shiftEnd`) + grace (`details.sellUntil`): hand the till over
+   * first. On a refund approval it is the asker's till: `details` adds staffName, counterCode,
+   * assignmentId (the one to extend), endAt.
+   */
+  POS_SHIFT_OVERTIME: 'POS_SHIFT_OVERTIME',
+  /** 409: cash moves only through a till OPEN at a counter (a refund, an exchange top-up). */
+  CASH_TILL_REQUIRED: 'CASH_TILL_REQUIRED',
+  /** 404: no counter with this id at this cinema. */
+  COUNTER_NOT_FOUND: 'COUNTER_NOT_FOUND',
+  /** 409: the counter is switched off. */
+  COUNTER_INACTIVE: 'COUNTER_INACTIVE',
+  /** 409: a till not closed yet holds this counter (`details.heldBy`, `details.awaitingClose`). */
+  COUNTER_BUSY: 'COUNTER_BUSY',
+  /** 409: a counter held by a till not closed yet cannot be switched off. */
+  COUNTER_IN_USE: 'COUNTER_IN_USE',
+  /** 409: the cinema already has a counter with this code. */
+  COUNTER_CODE_TAKEN: 'COUNTER_CODE_TAKEN',
 } as const;
 export type PosShiftErrorCode = (typeof PosShiftErrorCode)[keyof typeof PosShiftErrorCode];
 

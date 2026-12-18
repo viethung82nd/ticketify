@@ -35,6 +35,11 @@ export class PricingService {
     this.calendar = new CinemaCalendar(config.get('CINEMA_TZ'));
   }
 
+  /** The cinema wall clock's IANA zone (CINEMA_TZ). */
+  get timeZone(): string {
+    return this.calendar.timeZone;
+  }
+
   /** The calendar day of `at` on the cinema's wall clock. */
   cinemaDay(at: Date): CinemaDay {
     return this.calendar.dayOf(at);

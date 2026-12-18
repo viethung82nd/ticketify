@@ -20,6 +20,7 @@ import { AuditAction, AuditEntity, writeAuditLog } from '../../infra/audit/audit
 import { ClockService } from '../../infra/clock/clock.service';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { cinemaNotFound } from '../cinemas/cinemas.service';
+import { releaseRosterOnLock } from '../cinema-ops/pos-shift-link';
 import type { AdminUsersQueryDto } from './dto/admin-users.dto';
 
 type Tx = Prisma.TransactionClient;
@@ -256,7 +257,10 @@ export class AdminUsersService {
     });
   }
 
-  /** Locks the account and revokes every refresh token; its access tokens lapse within 15 min. */
+  /**
+   * Locks the account and revokes every refresh token; its access tokens lapse within 15 min.
+   * Roster assignments not over yet are cancelled; a till still OPEN refuses it (UC-M10).
+   */
   async lock(actor: AuthUser, id: string, reason: string): Promise<AdminUser> {
     const actorId = actor.id;
     if (actorId === id) throw actor.role === Role.ADMIN ? cannotChangeSelf() : outOfScope();
@@ -265,6 +269,7 @@ export class AdminUsersService {
       if (user.lockedAt) return this.view(tx, id);
       if (user.role === Role.ADMIN) await this.assertOtherAdmin(tx, id);
       const now = this.clock.now();
+      const shiftsCancelled = await releaseRosterOnLock(tx, id, actorId, now);
       await tx.user.update({ where: { id }, data: { lockedAt: now, lockedReason: reason } });
       await tx.refreshToken.updateMany({
         where: { userId: id, revokedAt: null },
@@ -279,7 +284,7 @@ export class AdminUsersService {
           actorId,
           note: reason,
           before: { lockedAt: null },
-          after: { lockedAt: now.toISOString(), lockedReason: reason },
+          after: { lockedAt: now.toISOString(), lockedReason: reason, shiftsCancelled },
         },
         now,
       );

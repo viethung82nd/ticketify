@@ -2,6 +2,8 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   AdminUserErrorCode,
   type ClosePosShift,
+  type Counter,
+  type CreateCounterRequest,
   type HandOverPosShift,
   type OpenPosShift,
   POS_SHIFT_RECENT_LIMIT,
@@ -10,7 +12,12 @@ import {
   PosShiftStatus,
   type PosShiftSummary,
   type PosShiftView,
+  ShiftAssignmentStatus,
+  type TillAssignment,
+  type TillOptions,
+  type UpdateCounterRequest,
 } from '@ticketify/shared';
+import { formatIsoDate } from '../../common/calendar-date';
 import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import { apiException } from '../../common/errors/api-error';
 import { roomsInScope, type ScopedActor } from '../../common/room-scope';
@@ -20,14 +27,38 @@ import { ClockService } from '../../infra/clock/clock.service';
 import { isPrismaError, PrismaErrorCode } from '../../infra/prisma/prisma-errors';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { ManagerApprovalService } from './manager-approval.service';
+import { rosteredShift, shiftEndOf } from './pos-shift-link';
 
 type Tx = Prisma.TransactionClient;
+
+/** A till not closed yet keeps its counter: the cash of a handed-over one is still in the drawer. */
+const HOLDING = [PosShiftStatus.OPEN, PosShiftStatus.CLOSE_REQUESTED];
+
 type Db = Tx | PrismaService;
 
+const ASSIGNMENT_SELECT = {
+  id: true,
+  date: true,
+  startAt: true,
+  endAt: true,
+  shift: { select: { name: true } },
+} as const;
+type AssignmentRow = Prisma.StaffShiftGetPayload<{ select: typeof ASSIGNMENT_SELECT }>;
+
+const assignmentView = (row: AssignmentRow): TillAssignment => ({
+  id: row.id,
+  shiftName: row.shift.name,
+  date: formatIsoDate(row.date),
+  startAt: row.startAt.toISOString(),
+  endAt: row.endAt.toISOString(),
+});
+
 const SHIFT_INCLUDE = {
-  cinema: { select: { name: true } },
+  cinema: { select: { name: true, overtimeGraceMinutes: true } },
   staff: { select: { id: true, fullName: true } },
   closedBy: { select: { fullName: true } },
+  counter: { select: { id: true, code: true, name: true } },
+  shiftAssignment: { select: ASSIGNMENT_SELECT },
 } as const;
 type ShiftRow = Prisma.PosShiftGetPayload<{ include: typeof SHIFT_INCLUDE }>;
 
@@ -50,8 +81,20 @@ const countsOf = ({
   managerDiscountOrders,
 });
 
+const alreadyOpen = () =>
+  apiException(
+    HttpStatus.CONFLICT,
+    PosShiftErrorCode.POS_SHIFT_ALREADY_OPEN,
+    'You already have an open shift',
+  );
 const shiftNotFound = () =>
   apiException(HttpStatus.NOT_FOUND, PosShiftErrorCode.POS_SHIFT_NOT_FOUND, 'Shift not found');
+const counterNotFound = () =>
+  apiException(
+    HttpStatus.NOT_FOUND,
+    PosShiftErrorCode.COUNTER_NOT_FOUND,
+    'Không tìm thấy quầy này ở rạp.',
+  );
 const notOpen = (status: string) =>
   apiException(
     HttpStatus.CONFLICT,
@@ -95,26 +138,52 @@ export class PosShiftsService {
   async open(actor: ScopedActor, dto: OpenPosShift): Promise<PosShiftView> {
     await this.assertWorksAt(actor, dto.cinemaId);
     try {
-      const row = await this.prisma.posShift.create({
-        data: {
-          cinemaId: dto.cinemaId,
-          staffId: actor.id,
-          openingFloat: dto.openingFloat,
-          openedAt: this.clock.now(),
-        },
-        include: SHIFT_INCLUDE,
+      const row = await this.prisma.$transaction(async (tx) => {
+        const now = this.clock.now();
+        const open = { staffId: actor.id, status: PosShiftStatus.OPEN };
+        if ((await tx.posShift.count({ where: open })) > 0) throw alreadyOpen();
+        const shiftAssignmentId = await rosteredShift(tx, actor.id, dto.cinemaId, now);
+        await this.lockFreeCounter(tx, dto.cinemaId, dto.counterId);
+        return tx.posShift.create({
+          data: {
+            cinemaId: dto.cinemaId,
+            staffId: actor.id,
+            counterId: dto.counterId,
+            openingFloat: dto.openingFloat,
+            openedAt: now,
+            shiftAssignmentId,
+          },
+          include: SHIFT_INCLUDE,
+        });
       });
       return this.view(this.prisma, row);
     } catch (error) {
-      if (isPrismaError(error, PrismaErrorCode.uniqueViolation)) {
-        throw apiException(
-          HttpStatus.CONFLICT,
-          PosShiftErrorCode.POS_SHIFT_ALREADY_OPEN,
-          'You already have an open shift',
-        );
-      }
+      // Two opens of one person racing: the partial unique index on staff_id (a counter is
+      // already taken under its row lock in lockFreeCounter).
+      if (isPrismaError(error, PrismaErrorCode.uniqueViolation)) throw alreadyOpen();
       throw error;
     }
+  }
+
+  /** What the open-a-till form shows: the seller's assignment now, the counters and who holds them. */
+  async options(actor: ScopedActor, cinemaId: string): Promise<TillOptions> {
+    await this.assertWorksAt(actor, cinemaId);
+    const now = this.clock.now();
+    const assignment = await this.prisma.staffShift.findFirst({
+      where: {
+        userId: actor.id,
+        cinemaId,
+        status: ShiftAssignmentStatus.ACTIVE,
+        startAt: { lte: now },
+        endAt: { gt: now },
+      },
+      select: ASSIGNMENT_SELECT,
+      orderBy: { startAt: 'asc' },
+    });
+    return {
+      assignment: assignment ? assignmentView(assignment) : null,
+      counters: (await this.counters(cinemaId)).filter((counter) => counter.isActive),
+    };
   }
 
   /**
@@ -166,9 +235,13 @@ export class PosShiftsService {
 
   // ─── Manager ───
 
-  async list(cinemaId: string, status?: PosShiftStatus): Promise<PosShiftView[]> {
+  async list(
+    cinemaId: string,
+    status?: PosShiftStatus,
+    counterId?: string,
+  ): Promise<PosShiftView[]> {
     const rows = await this.prisma.posShift.findMany({
-      where: { cinemaId, ...(status ? { status } : {}) },
+      where: { cinemaId, ...(status ? { status } : {}), ...(counterId ? { counterId } : {}) },
       include: SHIFT_INCLUDE,
       orderBy: { openedAt: 'desc' },
       take: 200,
@@ -265,6 +338,125 @@ export class PosShiftsService {
       );
     });
     return this.get(cinemaId, shiftId);
+  }
+
+  // ─── Counters ───
+
+  /** Every counter of the cinema by code, with who has a till open at it. */
+  async counters(cinemaId: string): Promise<Counter[]> {
+    const rows = await this.prisma.counter.findMany({
+      where: { cinemaId },
+      orderBy: { code: 'asc' },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        isActive: true,
+        posShifts: {
+          where: { status: { in: HOLDING } },
+          select: { status: true, staff: { select: { fullName: true } } },
+        },
+      },
+    });
+    return rows.map(({ posShifts: [till], ...counter }) => ({
+      ...counter,
+      heldBy: till ? (till.staff.fullName ?? 'Nhân viên') : null,
+      awaitingClose: till?.status === PosShiftStatus.CLOSE_REQUESTED,
+    }));
+  }
+
+  async createCounter(cinemaId: string, dto: CreateCounterRequest): Promise<Counter[]> {
+    try {
+      await this.prisma.counter.create({ data: { cinemaId, code: dto.code, name: dto.name } });
+    } catch (error) {
+      if (isPrismaError(error, PrismaErrorCode.uniqueViolation)) {
+        throw apiException(
+          HttpStatus.CONFLICT,
+          PosShiftErrorCode.COUNTER_CODE_TAKEN,
+          `Rạp đã có quầy mã ${dto.code}.`,
+          { field: 'code' },
+        );
+      }
+      throw error;
+    }
+    return this.counters(cinemaId);
+  }
+
+  /**
+   * Renames, switches on or off. Switching off a counter held by a till not closed yet is refused:
+   * under the counter's row lock, which opening a till there takes too.
+   */
+  async updateCounter(
+    cinemaId: string,
+    counterId: string,
+    dto: UpdateCounterRequest,
+  ): Promise<Counter[]> {
+    await this.prisma.$transaction(async (tx) => {
+      const [counter] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM counters WHERE id = ${counterId}::uuid AND cinema_id = ${cinemaId}::uuid
+        FOR NO KEY UPDATE`;
+      if (!counter) throw counterNotFound();
+      if (dto.isActive === false && (await this.holderOf(tx, counterId))) {
+        throw apiException(
+          HttpStatus.CONFLICT,
+          PosShiftErrorCode.COUNTER_IN_USE,
+          'Quầy đang có ca chưa chốt. Chốt hoặc đóng hộ ca đó trước khi tắt quầy.',
+        );
+      }
+      await tx.counter.update({
+        where: { id: counterId },
+        data: { name: dto.name, isActive: dto.isActive },
+      });
+    });
+    return this.counters(cinemaId);
+  }
+
+  /**
+   * Opening a till at `counterId`: it must be an active counter of the cinema no till holds (OPEN,
+   * or handed over with its cash still to be counted). Locked FOR NO KEY UPDATE until the till is created, so two cashiers picking the same
+   * counter (or a manager switching it off) take turns; the partial unique index is the backstop.
+   */
+  private async lockFreeCounter(tx: Tx, cinemaId: string, counterId: string): Promise<void> {
+    const [counter] = await tx.$queryRaw<{ code: string; is_active: boolean }[]>`
+      SELECT code, is_active FROM counters
+      WHERE id = ${counterId}::uuid AND cinema_id = ${cinemaId}::uuid
+      FOR NO KEY UPDATE`;
+    if (!counter) throw counterNotFound();
+    if (!counter.is_active) {
+      throw apiException(
+        HttpStatus.CONFLICT,
+        PosShiftErrorCode.COUNTER_INACTIVE,
+        `Quầy ${counter.code} đang tạm ngừng. Chọn quầy khác.`,
+      );
+    }
+    const holder = await this.holderOf(tx, counterId);
+    if (holder) {
+      throw apiException(
+        HttpStatus.CONFLICT,
+        PosShiftErrorCode.COUNTER_BUSY,
+        holder.awaitingClose
+          ? `Quầy ${counter.code} đang chờ quản lý chốt ca của ${holder.heldBy}. Chọn quầy khác.`
+          : `Quầy ${counter.code} đang có ${holder.heldBy} mở ca. Chọn quầy khác.`,
+        holder,
+      );
+    }
+  }
+
+  /** The till holding the counter (OPEN or CLOSE_REQUESTED), if any. */
+  private async holderOf(
+    tx: Tx,
+    counterId: string,
+  ): Promise<{ heldBy: string; awaitingClose: boolean } | undefined> {
+    const [row] = await tx.$queryRaw<{ full_name: string | null; status: string }[]>`
+      SELECT u.full_name, ps.status::text AS status FROM pos_shifts ps
+      JOIN users u ON u.id = ps.staff_id
+      WHERE ps.counter_id = ${counterId}::uuid AND ps.status IN ('OPEN', 'CLOSE_REQUESTED')`;
+    return row
+      ? {
+          heldBy: row.full_name ?? 'Nhân viên',
+          awaitingClose: row.status === PosShiftStatus.CLOSE_REQUESTED,
+        }
+      : undefined;
   }
 
   // ─── Shared ───
@@ -394,6 +586,13 @@ export class PosShiftsService {
             cashSystem: row.cashSystem ?? 0,
           }
         : await this.summary(db, row.id, row.openingFloat);
+    const end = row.shiftAssignment
+      ? await shiftEndOf(db, {
+          ...row.shiftAssignment,
+          userId: row.staffId,
+          cinemaId: row.cinemaId,
+        })
+      : null;
     return {
       id: row.id,
       cinemaId: row.cinemaId,
@@ -409,6 +608,12 @@ export class PosShiftsService {
       diff: row.diff,
       explanation: row.explanation,
       cinemaName: row.cinema.name,
+      counter: row.counter,
+      assignment: row.shiftAssignment ? assignmentView(row.shiftAssignment) : null,
+      shiftEnd: end && { id: end.id, endAt: end.endAt.toISOString() },
+      sellUntil: end
+        ? new Date(end.endAt.getTime() + row.cinema.overtimeGraceMinutes * 60_000).toISOString()
+        : null,
       handover:
         row.handoverCash === null
           ? null

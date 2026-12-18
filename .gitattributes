@@ -1,5 +1,19 @@
 * text=auto eol=lf
+
+# Binary: never touch line endings, never diff as text.
 *.png binary
 *.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
 *.ico binary
+*.pdf binary
+*.docx binary
+*.xlsx binary
+*.zip binary
+*.mp4 binary
+*.webm binary
+*.ttf binary
+*.otf binary
+*.woff binary
 *.woff2 binary

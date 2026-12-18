@@ -3,6 +3,7 @@ import {
   PosShiftStatus,
   type PosShiftView,
   RefundReason,
+  Role,
 } from '@ticketify/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
@@ -10,11 +11,26 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { FormAlert } from '@/features/auth/auth-card';
-import { handOverTill, openTill, requestRefund, useMyTills } from '@/features/cinema-ops/ops-api';
-import { PinInput, REFUND_REASON_LABELS, useAction, vnd, when } from '@/features/cinema-ops/ops-ui';
+import { useAuthStore } from '@/features/auth/auth-store';
+import {
+  handOverTill,
+  openTill,
+  requestRefund,
+  useMyTills,
+  useTillOptions,
+} from '@/features/cinema-ops/ops-api';
+import {
+  assignmentLabel,
+  PinInput,
+  REFUND_REASON_LABELS,
+  useAction,
+  vnd,
+  when,
+} from '@/features/cinema-ops/ops-ui';
 import { useStaffScope } from '@/features/staff/staff-api';
 import { TableScroll } from '@/components/ui/table-scroll';
 import { cinemaTime } from '@/lib/cinema-time';
+import { cn } from '@/lib/utils';
 
 const METHOD_LABELS: Record<string, string> = { CASH: 'Tiền mặt', CARD_POS: 'Thẻ / CK' };
 
@@ -83,7 +99,9 @@ function HandOver({ till, onDone }: { till: PosShiftView; onDone: () => Promise<
       aria-label="Kết ca"
       className="space-y-3 border-t border-line/8 pt-4"
     >
-      <h3 className="font-medium text-cream">Kết ca</h3>
+      <h3 className="font-medium text-cream">
+        Kết ca{till.counter && ` · Quầy ${till.counter.code}`}
+      </h3>
       <div className="flex flex-wrap items-end gap-2">
         <label className="space-y-1 text-sm">
           <span className="block text-muted-foreground">Tiền mặt đếm được</span>
@@ -126,11 +144,20 @@ function TillCard({ till, onChange }: { till: PosShiftView; onChange: () => Prom
     >
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-medium text-cream">
+          {till.counter && `Quầy ${till.counter.code} · `}
           {till.cinemaName} · vào ca {when(till.openedAt)}
         </h2>
         <p className="text-sm text-muted-foreground">
           {open ? 'Đang mở' : 'Đã kết ca, chờ quản lý chốt'}
         </p>
+        {till.assignment && (
+          <p className="w-full text-sm text-muted-foreground">
+            {assignmentLabel(till.assignment)}
+            {till.shiftEnd &&
+              till.shiftEnd.id !== till.assignment.id &&
+              ` · nối ca đến ${cinemaTime(till.shiftEnd.endAt)}`}
+          </p>
+        )}
       </header>
       <dl className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <Figure label={`Vé · ${summary.ticketOrders} đơn`} value={vnd(summary.ticketRevenue)} />
@@ -230,30 +257,45 @@ function TillCard({ till, onChange }: { till: PosShiftView; onChange: () => Prom
 }
 
 /**
- * UC-M08 at the counter: open the shift with the float, follow its totals (all from the API), end
- * it with the counted cash. Nothing is sold without an open shift.
+ * UC-M08 at the counter: open the shift at a free counter with the float, follow its totals (all
+ * from the API), end it with the counted cash. Nothing is sold without an open shift.
  */
 export function PosTill() {
   const { data: scope } = useStaffScope();
   const { data: tills, isPending } = useMyTills();
+  const rostered = useAuthStore((state) => state.user?.role === Role.POS_STAFF);
   const client = useQueryClient();
   const cinemas = scope?.cinemas ?? [];
   const [cinemaId, setCinemaId] = useState('');
+  const [counterId, setCounterId] = useState('');
   const [float, setFloat] = useState('');
   const action = useAction();
-  const refresh = () => client.invalidateQueries({ queryKey: ['staff', 'tills'] });
   const target = cinemaId || cinemas[0]?.id || '';
+  const current = tills ?? [];
+  const hasOpen = current.some((till) => till.status === PosShiftStatus.OPEN);
+  const options = useTillOptions(hasOpen ? '' : target);
+  const counters = options.data?.counters ?? [];
+  const assignment = options.data?.assignment ?? null;
+  // The cashier's pick while it stays free, else the first free counter.
+  const counter =
+    counters.find((c) => c.id === counterId && !c.heldBy)?.id ??
+    counters.find((c) => !c.heldBy)?.id ??
+    '';
+  const refresh = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: ['staff', 'tills'] }),
+      client.invalidateQueries({ queryKey: ['staff', 'till-options'] }),
+    ]);
 
   const open = async (event: FormEvent) => {
     event.preventDefault();
-    if (await action.run(() => openTill({ cinemaId: target, openingFloat: Number(float) || 0 }))) {
-      setFloat('');
-      await refresh();
-    }
+    const opened = await action.run(() =>
+      openTill({ cinemaId: target, counterId: counter, openingFloat: Number(float) || 0 }),
+    );
+    if (opened) setFloat('');
+    // Opened, or refused because a counter was taken meanwhile: show the counters as they are.
+    await refresh();
   };
-
-  const current = tills ?? [];
-  const hasOpen = current.some((till) => till.status === PosShiftStatus.OPEN);
   return (
     <div className="mx-auto max-w-4xl space-y-4 p-4">
       {!isPending && !hasOpen && (
@@ -268,6 +310,56 @@ export function PosTill() {
               Tài khoản chưa được gắn rạp. Liên hệ quản trị viên.
             </p>
           )}
+          {assignment ? (
+            <p className="text-cream">{assignmentLabel(assignment)}</p>
+          ) : (
+            rostered &&
+            options.data && (
+              <p className="text-sm text-destructive">
+                Bạn chưa được xếp ca ở rạp này vào giờ này nên chưa mở được ca quầy. Nhờ quản lý xếp
+                ca.
+              </p>
+            )
+          )}
+          <fieldset className="space-y-2">
+            <legend className="text-sm text-muted-foreground">Quầy</legend>
+            {options.data && counters.length === 0 && (
+              <p className="text-sm text-destructive">
+                Rạp chưa có quầy nào đang hoạt động. Báo quản lý rạp.
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {counters.map((c) => (
+                <label
+                  key={c.id}
+                  className={cn(
+                    'flex min-h-11 items-center gap-2 rounded-lg border border-line/15 px-3 py-1.5 text-sm',
+                    c.heldBy ? 'opacity-60' : 'cursor-pointer',
+                    counter === c.id && 'border-brand bg-brand/10',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="counter"
+                    value={c.id}
+                    checked={counter === c.id}
+                    disabled={c.heldBy !== null}
+                    onChange={() => setCounterId(c.id)}
+                  />
+                  <span>
+                    <span className="font-medium text-cream">{c.code}</span> · {c.name}
+                    {c.heldBy && (
+                      <span className="block text-xs text-muted-foreground">
+                        {c.awaitingClose
+                          ? `Chờ quản lý chốt ca của ${c.heldBy}`
+                          : `${c.heldBy} đang mở ca`}
+                      </span>
+                    )}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="flex flex-wrap items-end gap-2">
             {cinemas.length > 1 ? (
               <Select
@@ -294,7 +386,11 @@ export function PosTill() {
                 className="h-11 w-44"
               />
             </label>
-            <Button type="submit" className="h-11" disabled={action.busy || !target}>
+            <Button
+              type="submit"
+              className="h-11"
+              disabled={action.busy || !target || !counter || (rostered && !assignment)}
+            >
               Mở ca
             </Button>
           </div>

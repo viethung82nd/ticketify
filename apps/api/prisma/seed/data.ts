@@ -27,6 +27,20 @@ export const USERS: SeedUser[] = [
     role: 'POS_STAFF',
     passwordEnv: 'SEED_STAFF_PASSWORD',
   },
+  // A second cashier for the evening shift: Chiều and Tối overlap 18:00–20:00 (SEED_ROSTER).
+  {
+    email: 'quay.toi@ticketify.local',
+    fullName: 'Thu ngân ca tối',
+    role: 'POS_STAFF',
+    passwordEnv: 'SEED_STAFF_PASSWORD',
+  },
+  // Dev and test only (the seed refuses NODE_ENV=production): rostered for "Ca test", all day.
+  {
+    email: 'quay.test@ticketify.local',
+    fullName: 'Thu ngân test',
+    role: 'POS_STAFF',
+    passwordEnv: 'SEED_STAFF_PASSWORD',
+  },
   {
     email: 'soatve@ticketify.local',
     fullName: 'Nhân viên cửa',
@@ -53,6 +67,24 @@ export const USERS: SeedUser[] = [
     passwordEnv: 'SEED_USER_PASSWORD',
   },
 ];
+
+/**
+ * UC-M10, dev and test only: a shift covering the whole day (but 23:59–00:00), created by the seed
+ * at the cinema of each cashier rostered for it, never by a migration. It overlaps every other
+ * shift, so only quay.test@ has it.
+ */
+export const SEED_TEST_SHIFT = { name: 'Ca test', start: '00:00', end: '23:59' } as const;
+
+/**
+ * UC-M10: the seed cashiers' shifts (template names) every day from yesterday to 14 days ahead (ROSTER_DAYS_AHEAD):
+ * quay@ and quay.toi@ open a till from 08:00 to 01:00 as a real cinema would; quay.test@ at any
+ * hour (SEED_TEST_SHIFT), for testing out of those hours.
+ */
+export const SEED_ROSTER: Record<string, string[]> = {
+  'quay@ticketify.local': ['Sáng', 'Chiều'],
+  'quay.toi@ticketify.local': ['Tối'],
+  'quay.test@ticketify.local': [SEED_TEST_SHIFT.name],
+};
 
 /** Prices in VND per seat (a couple seat is two seats sharing a coupleGroup). */
 export const SEAT_PRICES: Record<SeatType, Record<DayType, number>> = {
@@ -91,60 +123,13 @@ export const CINEMAS: SeedCinema[] = [
   },
 ];
 
-export interface SeedRoom {
-  cinemaCode: string;
-  /** Distinct across seeded cinemas too: the showtime seed finds rooms by name. */
-  name: string;
-  rows: number;
-  cols: number;
-}
-
-/** Rooms of different sizes; the layout of each comes from buildRoomLayout. */
-export const ROOMS: SeedRoom[] = [
-  { cinemaCode: 'MAIN', name: 'Phòng 1', rows: 10, cols: 12 },
-  { cinemaCode: 'MAIN', name: 'Phòng 2', rows: 9, cols: 10 },
-  { cinemaCode: 'MAIN', name: 'Phòng 3', rows: 10, cols: 14 },
-  { cinemaCode: 'THUDUC', name: 'Phòng A', rows: 9, cols: 12 },
-];
-
-export interface SeatSpec {
-  row: string;
-  number: number;
-  type: SeatType;
-  coupleGroup: number | null;
-}
-
-/**
- * Layout of a rows×cols room:
- * - last row: couple seats, adjacent pairs share a coupleGroup (1, 2, 3...)
- * - rows 5–8 (E–H): VIP in the centre, STANDARD on the two outer seats of each side
- * - everything else: STANDARD
- */
-export function buildRoomLayout(rows: number, cols: number): SeatSpec[] {
-  if (rows < 9 || cols < 6 || cols % 2 !== 0) {
-    throw new RangeError('Layout needs at least 9 rows and an even number (>= 6) of columns');
-  }
-  const seats: SeatSpec[] = [];
-  for (let r = 0; r < rows; r++) {
-    const row = String.fromCharCode('A'.charCodeAt(0) + r);
-    const isCoupleRow = r === rows - 1;
-    const isVipRow = r >= 4 && r <= 7;
-    for (let number = 1; number <= cols; number++) {
-      if (isCoupleRow) {
-        seats.push({ row, number, type: 'COUPLE', coupleGroup: Math.ceil(number / 2) });
-      } else {
-        const isCentre = number > 2 && number <= cols - 2;
-        seats.push({
-          row,
-          number,
-          type: isVipRow && isCentre ? 'VIP' : 'STANDARD',
-          coupleGroup: null,
-        });
-      }
-    }
-  }
-  return seats;
-}
+// Rooms of different sizes and their layout, shared with the demo tools.
+export {
+  buildRoomLayout,
+  ROOMS,
+  type SeatSpec,
+  type SeedRoom,
+} from '../../src/modules/demo/showtime-plan';
 
 /** Products in the concessions catalogue (names are unique); each cinema starts with this stock. */
 export const PRODUCTS = [

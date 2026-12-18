@@ -30,6 +30,11 @@ erDiagram
     cinemas ||--o{ cinema_staff : "employs"
     users ||--o| cinema_staff : "works at"
     cinema_staff ||--o{ staff_shifts : "plans"
+    cinemas ||--o{ shift_templates : "has"
+    shift_templates ||--o{ staff_shifts : "worked as"
+    staff_shifts |o--o{ pos_shifts : "opened in"
+    cinemas ||--o{ counters : "has"
+    counters |o--o{ pos_shifts : "opened at"
     bookings ||--o{ refund_requests : "UC-M04"
     cinemas ||--o{ refund_requests : ""
     payments |o--o{ refund_requests : "the payment refunded"
@@ -114,8 +119,20 @@ erDiagram
         text email "nullable"
         cinema_status status "ACTIVE | INACTIVE (no new bookings)"
         int closing_minutes "minutes after 00:00 of the cinema day, default 1440, CHECK 600..1800"
+        int overtime_grace_minutes "default 30, CHECK 0..240; a till sells until its shift's end + this (back-to-back assignments chain)"
+        int max_daily_shift_hours "default 12, CHECK 1..24; most rostered hours per employee per date"
+        boolean is_demo "made by the demo tools (docs/development/demo.md); public only with DEMO_MODE"
         timestamptz created_at
         timestamptz updated_at
+    }
+
+    counters {
+        uuid id PK
+        uuid cinema_id FK "UK (cinema_id, code); ON DELETE CASCADE"
+        text code "Q01, Q02 (trigger on cinemas inserts both); CHECK ^[A-Z0-9-]{1,10}$"
+        text name
+        boolean is_active "never deleted, only switched off"
+        timestamptz created_at
     }
 
     cinema_managers {
@@ -133,19 +150,35 @@ erDiagram
         timestamptz assigned_at
     }
 
+    shift_templates {
+        uuid id PK
+        uuid cinema_id FK "UK (cinema_id, name); ON DELETE CASCADE"
+        text name "Sáng, Chiều, Tối (trigger on cinemas inserts these three)"
+        time start_time "cinema wall clock"
+        time end_time "CHECK <> start_time; not after start_time = next day"
+        boolean is_active
+        int min_counter_staff "default 1, CHECK 0..20; POS_STAFF the shift needs (grid warning only), 0 = none"
+        timestamptz created_at
+    }
+
     staff_shifts {
         uuid id PK
         uuid cinema_id FK "(user_id, cinema_id) → cinema_staff: always the employee's cinema"
-        uuid user_id FK "UK (user_id, date, slot)"
-        date date "cinema calendar day; index (cinema_id, date)"
-        shift_slot slot "MORNING | AFTERNOON | EVENING"
+        uuid user_id FK "partial UK (user_id, date, shift_id) WHERE ACTIVE"
+        date date "cinema day the shift starts on; index (cinema_id, date)"
+        uuid shift_id FK "shift_templates, RESTRICT"
+        timestamptz start_at "date + start_time; index (user_id, start_at)"
+        timestamptz end_at "CHECK > start_at"
+        shift_assignment_status status "ACTIVE | CANCELLED; never deleted by the roster"
         uuid created_by_id FK "nullable, users ON DELETE SET NULL"
         timestamptz created_at
+        uuid cancelled_by_id FK "nullable, users ON DELETE SET NULL"
+        timestamptz cancelled_at "CHECK set exactly when CANCELLED"
     }
 
     refund_requests {
         uuid id PK
-        uuid pos_shift_id FK "nullable; UC-M08 till a counter refund came out of"
+        uuid pos_shift_id FK "nullable; UC-M08 till a counter refund came out of (cash: a till at a counter)"
         uuid cinema_id FK "the booking's cinema, never the client's"
         uuid booking_id FK "one PENDING and one APPROVED per booking (partial UK)"
         refund_status status "PENDING | APPROVED | REJECTED"
@@ -464,6 +497,8 @@ erDiagram
         int handover_expected "nullable; cash_system at that moment"
         int handover_variance "nullable; = handover_cash - handover_expected (CHECK)"
         text handover_note "nullable"
+        uuid shift_assignment_id FK "nullable; staff_shifts a POS_STAFF opened it in, SET NULL"
+        uuid counter_id FK "nullable (older tills, card refund/exchange ones); UK(counter_id) WHERE OPEN or CLOSE_REQUESTED"
     }
 
     inventory_transactions {
