@@ -419,6 +419,18 @@ describe('DeliveryProcessor', () => {
       expect(marked).toEqual([]);
     });
 
+    it('sends nothing to a demo account (docs/development/demo.md)', async () => {
+      jest.spyOn(processor['bookings'], 'read').mockResolvedValue({
+        ...booking,
+        user: { ...booking.user, email: 'khach001@demo.local' },
+      });
+
+      await processor.process(confirmedJob());
+
+      expect(mailer.sent).toEqual([]);
+      expect(marked).toEqual([]);
+    });
+
     it('sends the apology of a booking under review, with no attachment', async () => {
       await processor.process(reviewJob());
 

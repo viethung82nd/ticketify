@@ -31,35 +31,40 @@ import { TicketsModule } from './modules/tickets/tickets.module';
 import { UsersModule } from './modules/users/users.module';
 import { VouchersModule } from './modules/vouchers/vouchers.module';
 
+/**
+ * Everything the API runs on but the clock. The demo tools (main.demo.ts) boot the same modules
+ * with their own clock (DemoAppModule).
+ */
+export const API_MODULES = [
+  AppConfigModule,
+  pinoLoggerModule(),
+  PrismaModule,
+  RedisModule,
+  QueueModule,
+  StorageModule,
+  HealthModule,
+  AuthModule,
+  UsersModule,
+  MoviesModule,
+  ReviewsModule,
+  RoomsModule,
+  CinemasModule,
+  CinemaOpsModule,
+  PricingModule,
+  ShowtimesModule,
+  StaffModule,
+  CombosModule,
+  VouchersModule,
+  ReportsModule,
+  BookingsModule,
+  PaymentsModule,
+  RealtimeModule,
+  NotificationsModule,
+  TicketsModule,
+];
+
 @Module({
-  imports: [
-    AppConfigModule,
-    pinoLoggerModule(),
-    ClockModule,
-    PrismaModule,
-    RedisModule,
-    QueueModule,
-    StorageModule,
-    HealthModule,
-    AuthModule,
-    UsersModule,
-    MoviesModule,
-    ReviewsModule,
-    RoomsModule,
-    CinemasModule,
-    CinemaOpsModule,
-    PricingModule,
-    ShowtimesModule,
-    StaffModule,
-    CombosModule,
-    VouchersModule,
-    ReportsModule,
-    BookingsModule,
-    PaymentsModule,
-    RealtimeModule,
-    NotificationsModule,
-    TicketsModule,
-  ],
+  imports: [ClockModule, ...API_MODULES],
   providers: [
     {
       provide: APP_PIPE,

@@ -2,6 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { BookingStatus, PaymentErrorCode } from '@ticketify/shared';
 import { apiException } from '../../common/errors/api-error';
 import type { Prisma } from '../../generated/prisma/client';
+import { customerSees } from '../cinemas/shown-cinema';
 
 type Tx = Prisma.TransactionClient;
 
@@ -33,6 +34,7 @@ export const PaymentErrors = {
 
 interface PayableBookingRow {
   code: string;
+  cinema_is_demo: boolean;
   status: BookingStatus;
   total: number;
   expires_at: Date;
@@ -49,6 +51,8 @@ export interface PayableBookingInput {
   userId: string;
   bookingId: string;
   now: Date;
+  /** DEMO_MODE: without it a booking at a demo cinema is "not found" (shown-cinema.ts). */
+  demoMode: boolean;
 }
 
 /**
@@ -68,10 +72,16 @@ export async function lockPayableBooking(
 ): Promise<PayableBooking> {
   const { userId, bookingId, now } = input;
   const [booking] = await tx.$queryRaw<PayableBookingRow[]>`
-    SELECT code, status::text AS status, total, expires_at FROM bookings
-    WHERE id = ${bookingId}::uuid AND user_id = ${userId}::uuid
-    FOR NO KEY UPDATE`;
-  if (!booking) throw PaymentErrors.bookingNotFound();
+    SELECT b.code, b.status::text AS status, b.total, b.expires_at, c.is_demo AS cinema_is_demo
+    FROM bookings b
+    JOIN showtimes s ON s.id = b.showtime_id
+    JOIN rooms r ON r.id = s.room_id
+    JOIN cinemas c ON c.id = r.cinema_id
+    WHERE b.id = ${bookingId}::uuid AND b.user_id = ${userId}::uuid
+    FOR NO KEY UPDATE OF b`;
+  if (!booking || !customerSees({ isDemo: booking.cinema_is_demo }, input.demoMode)) {
+    throw PaymentErrors.bookingNotFound();
+  }
 
   if (booking.status !== BookingStatus.PENDING) throw PaymentErrors.notPayable();
   if (now >= booking.expires_at) {

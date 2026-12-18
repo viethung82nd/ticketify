@@ -6,6 +6,7 @@ node_modules/
 dist/
 build/
 apps/web/dist-demo/
+apps/api/dist-demo/
 *.tsbuildinfo
 
 # Generated code

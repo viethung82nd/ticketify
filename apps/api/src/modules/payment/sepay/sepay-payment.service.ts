@@ -8,6 +8,7 @@ import {
 import type { Prisma } from '../../../generated/prisma/client';
 import { ClockService } from '../../../infra/clock/clock.service';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
+import { isDemoEmail } from '../../demo/demo-accounts';
 import { SeatEvents } from '../../realtime/seat-events';
 import { type ConfirmOutcome, settlePayment } from '../confirm-payment';
 import { lockPayableBooking, PaymentErrors } from '../payable-booking';
@@ -149,7 +150,7 @@ export class SepayPaymentService {
     settings: SepaySettings,
     now: Date,
   ): Promise<Attempt> {
-    const booking = await lockPayableBooking(tx, { ...input, now });
+    const booking = await lockPayableBooking(tx, { ...input, now, demoMode: settings.demoMode });
     const base = { amount: booking.total, expiresAt: booking.expiresAt };
 
     // The booking row lock above makes this read and the insert below one step for every other
@@ -191,7 +192,9 @@ export class SepayPaymentService {
    * until step 5:
    * 1. SePay configured → else 503 (SePay's retry policy decides whether it calls again);
    * 2. `X-SePay-Signature` is the HMAC of `{X-SePay-Timestamp}.{raw body}` and the timestamp is
-   *    within 300 s → else 401;
+   *    within 300 s → else 401. With DEMO_MODE, a signature made with DEMO_SEPAY_WEBHOOK_SECRET is
+   *    accepted too, but only for a transfer naming a payment of a @demo.local customer (after
+   *    step 4) → else 401;
    * 3. JSON body with every field we act on, well typed → else 400;
    * 4. classify: money out, another account, or no Ticketify payment code → recorded, settles
    *    nothing; otherwise the payment code names the attempt to settle;
@@ -207,14 +210,19 @@ export class SepayPaymentService {
       return { status: 503, reason: 'SePay is not configured' };
     }
 
-    const auth = verifySepaySignature({
-      secret: settings.webhookSecret,
-      signature: delivery.headers[SEPAY_HEADERS.signature],
-      timestamp: delivery.headers[SEPAY_HEADERS.timestamp],
-      rawBody: delivery.rawBody,
-      now: this.clock.now(),
-    });
-    if (!auth.ok) {
+    const signedWith = (secret: string) =>
+      verifySepaySignature({
+        secret,
+        signature: delivery.headers[SEPAY_HEADERS.signature],
+        timestamp: delivery.headers[SEPAY_HEADERS.timestamp],
+        rawBody: delivery.rawBody,
+        now: this.clock.now(),
+      });
+    const auth = signedWith(settings.webhookSecret);
+    // The demo tools sign with their own secret (DEMO_MODE only): held to demo orders below.
+    const demoSigned =
+      !auth.ok && settings.demoWebhookSecret !== null && signedWith(settings.demoWebhookSecret).ok;
+    if (!auth.ok && !demoSigned) {
       this.logger.warn(`SePay webhook 401: ${auth.reason}; nothing changed`);
       return { status: 401, reason: 'Invalid signature' };
     }
@@ -234,6 +242,10 @@ export class SepayPaymentService {
     const { webhook } = parsed;
 
     const plan = this.plan(webhook, settings);
+    if (demoSigned && !(plan.settle && (await this.isDemoOrder(plan.reference)))) {
+      this.logger.warn('SePay webhook 401: demo signature on an order that is not a demo one');
+      return { status: 401, reason: 'Invalid signature' };
+    }
     const now = this.clock.now();
     const done = await this.prisma.$transaction(
       (tx) => this.record(tx, webhook, plan, now),
@@ -253,6 +265,15 @@ export class SepayPaymentService {
     }
     this.logRecorded(webhook, plan.reference, outcome, settlement);
     return { status: 200, outcome };
+  }
+
+  /** Whether the SePay payment of this code belongs to a demo customer (@demo.local). */
+  private async isDemoOrder(reference: string): Promise<boolean> {
+    const [row] = await this.prisma.$queryRaw<{ email: string }[]>`
+      SELECT u.email FROM payments p
+      JOIN bookings b ON b.id = p.booking_id JOIN users u ON u.id = b.user_id
+      WHERE p.txn_ref = ${reference} AND p.provider = 'SEPAY'`;
+    return row !== undefined && isDemoEmail(row.email);
   }
 
   /** Step 4: which transfers may settle a payment at all. Pure, reads no database. */

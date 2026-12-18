@@ -23,9 +23,10 @@
     "db:seed": "pnpm --filter @ticketify/api db:seed",
     "demo:check": "pnpm --filter @ticketify/api demo:check",
     "demo:setup": "pnpm --filter @ticketify/api demo:setup",
+    "demo:restore": "pnpm --filter @ticketify/api demo:restore",
     "demo:reset": "pnpm --filter @ticketify/api demo:reset",
-    "demo:run": "pnpm demo:reset && pnpm --filter @ticketify/api build && pnpm --filter @ticketify/web exec playwright test -c demo/playwright.demo.config.ts --project=run",
-    "demo:record": "pnpm demo:reset && pnpm --filter @ticketify/api build && pnpm --filter @ticketify/web exec playwright test -c demo/playwright.demo.config.ts --project=record",
+    "demo:run": "pnpm demo:restore && pnpm --filter @ticketify/api build && pnpm --filter @ticketify/web exec playwright test -c demo/playwright.demo.config.ts --project=run",
+    "demo:record": "pnpm demo:restore && pnpm --filter @ticketify/api build && pnpm --filter @ticketify/web exec playwright test -c demo/playwright.demo.config.ts --project=record",
     "demo:compose": "node apps/web/demo/compose.ts",
     "demo:validate": "node apps/web/demo/validate.ts"
   },

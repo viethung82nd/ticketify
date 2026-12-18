@@ -30,6 +30,14 @@ export async function stockNeedsOf(
   return needs;
 }
 
+/**
+ * Names the order (booking or snack order code) in the `reference` of the history rows the
+ * trigger writes for this transaction's next stock changes (MC-23), so they can be traced to it.
+ */
+async function referTo(tx: Tx, code: string): Promise<void> {
+  await tx.$queryRaw`SELECT set_config('ticketify.inventory_ref', ${code}, true)`;
+}
+
 /** Product ids in a fixed order, so every flow locks product rows in the same order. */
 const ordered = (needs: StockNeeds): [string, number][] =>
   [...needs].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -41,15 +49,17 @@ const ordered = (needs: StockNeeds): [string, number][] =>
  * A product switched off, paused at that cinema (UC-M07), or without a stock row there, is short
  * too. Returns the ids of
  * the short products; the caller then throws, which rolls back the units already taken. Nothing
- * is taken for an empty `needs`.
+ * is taken for an empty `needs`. `orderCode`: the booking or snack order taking them.
  */
 export async function takeStock(
   tx: Tx,
   cinemaId: string,
   needs: StockNeeds,
   now: Date,
+  orderCode: string,
 ): Promise<string[]> {
   const short: string[] = [];
+  if (needs.size > 0) await referTo(tx, orderCode);
   for (const [productId, quantity] of ordered(needs)) {
     const updated = await tx.$executeRaw`
       UPDATE product_stocks s
@@ -63,13 +73,17 @@ export async function takeStock(
   return short;
 }
 
-/** The cinema of a booking (showtime → room → cinema): its stock is that cinema's. */
+/**
+ * The cinema of a booking (showtime → room → cinema): its stock is that cinema's. The booking's
+ * code is named in the history rows of the changes that follow (`referTo`).
+ */
 async function cinemaOfBooking(tx: Tx, bookingId: string): Promise<string> {
-  const [row] = await tx.$queryRaw<{ cinema_id: string }[]>`
-    SELECT r.cinema_id FROM bookings b
+  const [row] = await tx.$queryRaw<{ cinema_id: string; code: string }[]>`
+    SELECT r.cinema_id, b.code FROM bookings b
     JOIN showtimes s ON s.id = b.showtime_id JOIN rooms r ON r.id = s.room_id
     WHERE b.id = ${bookingId}::uuid`;
   if (!row) throw new Error(`Booking ${bookingId} not found`);
+  await referTo(tx, row.code);
   return row.cinema_id;
 }
 

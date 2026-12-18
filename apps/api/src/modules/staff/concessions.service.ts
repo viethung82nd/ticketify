@@ -182,7 +182,9 @@ export class ConcessionsService {
       now,
       this.config.get('CINEMA_TZ'),
     );
-    const short = await takeStock(tx, request.cinemaId, await stockNeedsOf(tx, request.items), now);
+    const code = bookingCode();
+    const needs = await stockNeedsOf(tx, request.items);
+    const short = await takeStock(tx, request.cinemaId, needs, now, code);
     if (short.length > 0) {
       throw apiException(
         HttpStatus.CONFLICT,
@@ -194,7 +196,7 @@ export class ConcessionsService {
 
     return tx.concessionOrder.create({
       data: {
-        code: bookingCode(),
+        code,
         staffId,
         cinemaId: request.cinemaId,
         idempotencyKey,

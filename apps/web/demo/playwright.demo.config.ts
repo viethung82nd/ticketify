@@ -4,7 +4,7 @@ import { DEMO } from '../../api/prisma/demo/config';
 
 /**
  * The portfolio demo (docs/development/demo.md), separate from the e2e suite: real user journeys
- * against a real API, worker and web build, on the demo database (`pnpm demo:reset` first).
+ * against a real API, worker and web build, on the demo database (`pnpm demo:restore` first).
  *
  * Two projects run the same scenarios:
  * - `run`: fast, no video, no captions — checks that every journey still works;

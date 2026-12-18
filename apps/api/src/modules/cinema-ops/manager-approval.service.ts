@@ -18,7 +18,7 @@ const invalid = () =>
     'Manager approval refused: wrong PIN, or not a manager of this cinema',
   );
 
-const pinKey = (approverKey: string) => `rl:manager-pin:${approverKey}`;
+export const pinKey = (approverKey: string): string => `rl:manager-pin:${approverKey}`;
 
 /**
  * The approval step of every privileged cinema action (MC-5, MC-6): a manager of the cinema

@@ -5,7 +5,6 @@ import {
   CATALOG_LIMITS,
   cinemaInstantOf,
   CatalogErrorCode,
-  CinemaStatus,
   MovieStatus,
   type Movie as MovieView,
   onSaleOnlineAfter,
@@ -21,6 +20,7 @@ import { ClockService } from '../../infra/clock/clock.service';
 import type { Prisma } from '../../generated/prisma/client';
 import { isPrismaError, PrismaErrorCode } from '../../infra/prisma/prisma-errors';
 import { PrismaService } from '../../infra/prisma/prisma.service';
+import { shownCinema } from '../cinemas/shown-cinema';
 import { StorageService } from '../../infra/storage/storage.service';
 import type { ListMoviesQueryDto } from './dto/list-movies-query.dto';
 import type { CreateMovieDto, UpdateMovieDto } from './dto/movie.dto';
@@ -221,7 +221,7 @@ export class MoviesService {
         some: {
           status: ShowtimeStatus.SCHEDULED,
           startsAt: { gt: onSaleOnlineAfter(this.clock.now()) },
-          room: { cinemaId: query.cinemaId, cinema: { status: CinemaStatus.ACTIVE } },
+          room: { cinemaId: query.cinemaId, cinema: shownCinema(this.config.get('DEMO_MODE')) },
         },
       };
     }
