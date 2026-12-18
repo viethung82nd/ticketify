@@ -471,6 +471,9 @@ model Cinema {
   /// UC-M10: most hours one employee may be rostered for on one cinema day (shifts added up by
   /// their date). CHECK 1..24. No screen edits it yet.
   maxDailyShiftHours   Int          @default(12) @map("max_daily_shift_hours")
+  /// Made by the demo tools (docs/development/demo.md), which write only here; shown to
+  /// customers only with DEMO_MODE=true.
+  isDemo               Boolean      @default(false) @map("is_demo")
   createdAt            DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 

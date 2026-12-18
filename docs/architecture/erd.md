@@ -121,6 +121,7 @@ erDiagram
         int closing_minutes "minutes after 00:00 of the cinema day, default 1440, CHECK 600..1800"
         int overtime_grace_minutes "default 30, CHECK 0..240; a till sells until its shift's end + this (back-to-back assignments chain)"
         int max_daily_shift_hours "default 12, CHECK 1..24; most rostered hours per employee per date"
+        boolean is_demo "made by the demo tools (docs/development/demo.md); public only with DEMO_MODE"
         timestamptz created_at
         timestamptz updated_at
     }
